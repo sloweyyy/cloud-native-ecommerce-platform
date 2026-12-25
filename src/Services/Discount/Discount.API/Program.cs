@@ -1,3 +1,4 @@
+using Common.Api;
 using Common.Mediator;
 using Common.Logging;
 using Discount.API.Interceptors;
@@ -47,7 +48,11 @@ builder.Services.AddScoped<IDiscountRepository, DiscountRepository>();
 // Map exceptions to proper gRPC status codes (NotFound, AlreadyExists, InvalidArgument, Internal)
 builder.Services.AddGrpc(options => options.Interceptors.Add<ExceptionInterceptor>());
 
+// Checks the tokens. No call requires sign-in yet.
+builder.Services.AddApiAuthentication();
+
 var app = builder.Build();
+app.CheckApiAuthentication();
 
 //Migrate Database
 await app.MigrateDatabaseAsync<Program>();
@@ -59,6 +64,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.UseEndpoints(endpoints =>
 {
