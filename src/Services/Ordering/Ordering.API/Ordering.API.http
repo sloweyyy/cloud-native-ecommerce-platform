@@ -41,9 +41,5 @@ Content-Type: application/json
   "country": "USA",
   "state": "CA",
   "zipCode": "12345",
-  "cardName": "Test User",
-  "cardNumber": "1234567890123456",
-  "expiration": "12/25",
-  "cvv": "123",
   "paymentMethod": 1
 }

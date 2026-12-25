@@ -41,10 +41,6 @@ export const CheckoutBasketCommandSchema = z.object({
   Country: z.string().optional(),
   State: z.string().optional(),
   ZipCode: z.string().optional(),
-  CardName: z.string().optional(),
-  CardNumber: z.string().optional(),
-  Expiration: z.string().optional(),
-  CVV: z.string().optional(),
   PaymentMethod: z.number().optional(),
 });
 

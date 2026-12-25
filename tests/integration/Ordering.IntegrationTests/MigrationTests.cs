@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -14,6 +15,8 @@ namespace Ordering.IntegrationTests;
 public class MigrationTests(SqlServerFixture sql) : IClassFixture<SqlServerFixture>
 {
     private const string InitialCreate = "20240725154011_InitialCreate";
+    private const string AddOrderCorrelationId = "20260927181650_AddOrderCorrelationId";
+    private static readonly string[] CardColumns = ["CardName", "CardNumber", "Expiration", "Cvv"];
 
     [Fact]
     public void Model_has_no_pending_changes()
@@ -69,6 +72,42 @@ public class MigrationTests(SqlServerFixture sql) : IClassFixture<SqlServerFixtu
     }
 
     [Fact]
+    public async Task Card_columns_are_dropped_and_the_order_keeps_its_other_fields()
+    {
+        await using var context = SqlServerFixture.CreateContext(sql.NewDatabaseConnectionString());
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync(AddOrderCorrelationId);
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO [Orders] ([UserName],[TotalPrice],[FirstName],[LastName],[EmailAddress],[AddressLine],[Country],
+                [State],[ZipCode],[CardName],[CardNumber],[Expiration],[Cvv],[PaymentMethod],[CorrelationId],
+                [CreatedBy],[CreatedDate],[LastModifiedBy],[LastModifiedDate])
+            VALUES ('alice', 12.50, 'Alice', 'Smith', 'alice@example.com', '1 Test Street', 'VN',
+                'HCM', '700000', 'Alice Smith', '4111111111111111', '12/30', '123', 1, 'checkout-1',
+                'creator', '2026-01-02', 'editor', '2026-01-03')
+            """);
+        var before = await OrderRowAsync(context);
+        before.Keys.ShouldBe(CardColumns.Union(before.Keys), ignoreOrder: true);
+        before.Values.ShouldNotContain((string?)null);
+
+        await migrator.MigrateAsync();
+
+        var after = await OrderRowAsync(context);
+        after.ShouldBe(before.Where(column => !CardColumns.Contains(column.Key)), ignoreOrder: true);
+        (await context.Orders.SingleAsync()).EmailAddress.ShouldBe("alice@example.com");
+
+        // Down restores the columns. The data is gone.
+        await migrator.MigrateAsync(AddOrderCorrelationId);
+        var restored = await OrderRowAsync(context);
+        restored.Keys.ShouldBe(before.Keys, ignoreOrder: true);
+        foreach (var column in CardColumns)
+            restored[column].ShouldBeNull();
+        restored["EmailAddress"].ShouldBe("alice@example.com");
+
+        await migrator.MigrateAsync();
+        (await OrderRowAsync(context)).ShouldBe(after, ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task Startup_migration_seeds_once_and_can_run_again()
     {
         using var host = BuildHost(sql.NewDatabaseConnectionString());
@@ -108,6 +147,20 @@ public class MigrationTests(SqlServerFixture sql) : IClassFixture<SqlServerFixtu
         });
         builder.Services.AddInfraServices(builder.Configuration);
         return builder.Build();
+    }
+
+    /// <summary>All columns of the only order, read without the EF model.</summary>
+    private static async Task<Dictionary<string, string?>> OrderRowAsync(OrderContext context)
+    {
+        await using var connection = new SqlConnection(context.Database.GetConnectionString());
+        await connection.OpenAsync();
+        await using var command = new SqlCommand("SELECT * FROM [Orders]", connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        (await reader.ReadAsync()).ShouldBeTrue();
+        var row = Enumerable.Range(0, reader.FieldCount)
+            .ToDictionary(reader.GetName, i => reader.IsDBNull(i) ? null : reader.GetValue(i).ToString());
+        (await reader.ReadAsync()).ShouldBeFalse();
+        return row;
     }
 
     private static async Task<List<string>> TablesAsync(OrderContext context) =>

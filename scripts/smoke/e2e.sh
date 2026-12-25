@@ -166,8 +166,7 @@ import json,sys
 print(json.dumps({"userName": sys.argv[1], "totalPrice": 0,
   "firstName": "Smoke", "lastName": "Test", "emailAddress": sys.argv[2],
   "addressLine": "1 Test Street", "country": "VN", "state": "HCM", "zipCode": "700000",
-  "cardName": "Smoke Test", "cardNumber": "4111111111111111", "expiration": "12/30",
-  "cvv": "123", "paymentMethod": 1}))
+  "paymentMethod": 1}))
 ' "$USER_NAME" "$1"
 }
 

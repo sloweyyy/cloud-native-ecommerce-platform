@@ -13,7 +13,7 @@ import Src from '../../../components/Src.astro';
 | Type | File | Payload |
 |---|---|---|
 | `BaseIntegrationEvent` | <Src path="src/BuildingBlocks/EventBus.Messages/Events/BaseIntegrationEvent.cs" /> | `CorrelationId` (new GUID string), `CreationDate` (UTC) |
-| `BasketCheckoutEvent` | <Src path="src/BuildingBlocks/EventBus.Messages/Events/BasketCheckoutEvent.cs" /> | User name, total, name, email, address, card name, number, expiry, CVV, payment method |
+| `BasketCheckoutEvent` | <Src path="src/BuildingBlocks/EventBus.Messages/Events/BasketCheckoutEvent.cs" /> | User name, total, name, email, address, payment method |
 | `BasketCheckoutEventV2` | <Src path="src/BuildingBlocks/EventBus.Messages/Events/BasketCheckoutEventV2.cs" /> | User name, total |
 | `ProductActivityEvent` | <Src path="src/BuildingBlocks/EventBus.Messages/Events/ProductActivityEvent.cs" /> | `EventId` (idempotency key), `ActivityType` (Created, Updated, Deleted), product ID and name, actor, `OccurredAt`, metadata |
 | `OrderActivityEvent` | <Src path="src/BuildingBlocks/EventBus.Messages/Events/OrderActivityEvent.cs" /> | `EventId`, `ActivityType` (Created, Updated, Cancelled), order ID, actor, total, `OccurredAt`, metadata |

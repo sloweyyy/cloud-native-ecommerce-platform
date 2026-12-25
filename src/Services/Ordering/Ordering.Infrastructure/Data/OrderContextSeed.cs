@@ -33,12 +33,7 @@ public class OrderContextSeed
                 TotalPrice = 750,
                 State = "Ho Chi Minh",
                 ZipCode = "700000",
-
-                CardName = "Visa",
-                CardNumber = "1234567890",
                 CreatedBy = "slowey",
-                Expiration = "12/25",
-                Cvv = "123",
                 PaymentMethod = 1,
                 LastModifiedBy = "slowey",
                 LastModifiedDate = new DateTime()

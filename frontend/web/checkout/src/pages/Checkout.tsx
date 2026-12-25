@@ -127,10 +127,6 @@ export default function Checkout(props: CheckoutProps) {
         country: shippingInfo.country || 'Vietnam',
         state: shippingInfo.city || 'N/A',
         zipCode: shippingInfo.zipCode || '00000',
-        cardName: 'N/A',
-        cardNumber: '0000000000000000',
-        expiration: '12/99',
-        cvv: '000',
         paymentMethod: paymentMethod,
       },
       {

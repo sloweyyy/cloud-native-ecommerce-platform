@@ -12,7 +12,8 @@ using Ordering.Infrastructure.Extensions;
 
 namespace Ordering.IntegrationTests;
 
-public class BasketOrderingConsumerTests(SqlServerFixture sql) : IClassFixture<SqlServerFixture>, IAsyncLifetime
+[Collection(SqlServerCollection.Name)]
+public class BasketOrderingConsumerTests(SqlServerFixture sql) : IAsyncLifetime
 {
     private ServiceProvider _provider = null!;
     private ITestHarness _harness = null!;
@@ -137,10 +138,6 @@ public class BasketOrderingConsumerTests(SqlServerFixture sql) : IClassFixture<S
         Country = "Vietnam",
         State = "Ho Chi Minh",
         ZipCode = "700000",
-        CardName = "Visa",
-        CardNumber = "1234567890",
-        Expiration = "12/25",
-        Cvv = "123",
         PaymentMethod = 1
     };
 }

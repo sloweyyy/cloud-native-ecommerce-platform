@@ -32,7 +32,6 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 |---|---|
 | No authentication or authorization on any API | No `AddAuthentication` or `[Authorize]` anywhere in `src/`; `UseAuthorization()` has nothing to enforce |
 | CORS allows any origin | `AllowAnyOrigin()` in every `Program.cs` and the gateway |
-| Card number and CVV travel in events and are stored in plain text | <Src path="src/BuildingBlocks/EventBus.Messages/Events/BasketCheckoutEvent.cs" />, <Src path="src/Services/Ordering/Ordering.Core/Entities/Order.cs" /> |
 | Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
 | Basket trusts client prices | `ShoppingCartItem.Price` comes from the request body |
 | mTLS permissive only; Ordering outside the mesh | No `PeerAuthentication` in <Src path="deploy/istio" tree />; `sidecar.istio.io/inject: "false"` for Ordering |
@@ -51,7 +50,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| Test gates are soft in CI | 115 backend tests exist, but the CI integration job is still `continue-on-error` |
+| Test gates are soft in CI | 121 backend tests exist, but the CI integration job is still `continue-on-error` |
 | Security scans and CD smoke test never block | `exit-code: 0`, `fail-build: false`, smoke test exits 0 when the LB is not ready |
 | Two IaC paths that disagree | Terraform provisions managed data stores; CD deploys in-cluster databases with Helm; resource names differ |
 | Terraform state is local | Backend block commented out in <Src path="deploy/terraform/backend.tf" /> |

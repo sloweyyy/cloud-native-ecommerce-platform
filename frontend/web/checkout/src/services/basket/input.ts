@@ -48,10 +48,6 @@ export const checkoutInput = createApiInputFactory(
     country: z.string().optional(),
     state: z.string().optional(),
     zipCode: z.string().optional(),
-    cardName: z.string().optional(),
-    cardNumber: z.string().optional(),
-    expiration: z.string().optional(),
-    cvv: z.string().optional(),
     paymentMethod: z.number().optional(),
   })
 );

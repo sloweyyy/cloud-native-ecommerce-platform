@@ -54,10 +54,6 @@ erDiagram
     nvarchar Country
     nvarchar State
     nvarchar ZipCode
-    nvarchar CardName
-    nvarchar CardNumber
-    nvarchar Expiration
-    nvarchar Cvv
     int PaymentMethod
     nvarchar CreatedBy
     datetime2 CreatedDate
@@ -127,7 +123,6 @@ Errors are mapped by the shared `Common.Api` handler: `ValidationException` beco
 
 <Aside type="caution" title="Known issues">
 - Because validation runs outside the exception-logging behaviour, validation failures are **not** logged by it.
-- Card number and CVV are stored in plain text in `Orders`.
 - The v2 consumer does not publish an `OrderActivityEvent`, so v2 checkouts do not appear in the activity feed.
 </Aside>
 

@@ -38,3 +38,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
             .UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure())
             .Options);
 }
+
+/// <summary>Test classes that share one SQL Server container, to use less memory.</summary>
+[CollectionDefinition(Name)]
+public class SqlServerCollection : ICollectionFixture<SqlServerFixture>
+{
+    public const string Name = "SQL Server";
+}

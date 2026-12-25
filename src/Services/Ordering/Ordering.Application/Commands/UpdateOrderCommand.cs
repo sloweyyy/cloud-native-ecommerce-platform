@@ -14,9 +14,5 @@ public class UpdateOrderCommand : IRequest<Unit>
     public string? Country { get; set; }
     public string? State { get; set; }
     public string? ZipCode { get; set; }
-    public string? CardName { get; set; }
-    public string? CardNumber { get; set; }
-    public string? Expiration { get; set; }
-    public string? Cvv { get; set; }
     public int? PaymentMethod { get; set; }
 }
