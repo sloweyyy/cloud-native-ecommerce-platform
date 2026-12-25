@@ -6,6 +6,8 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [main]
+  # release.yml starts this on the version tag.
+  workflow_dispatch:
 
 concurrency:
   group: docker-${{ github.ref }}
@@ -62,6 +64,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/${{ matrix.service.name }}
+          # Only main sets latest. A version tag can be older than main.
+          flavor: latest=false
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -126,6 +130,10 @@ jobs:
           elif [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
             TAG="latest"
             echo "Using latest tag for main branch"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # Image tags have no v prefix.
+            TAG="${GITHUB_REF_NAME#v}"
+            echo "Using version tag: $TAG"
           else
             # For other branches use the branch name
             BRANCH_NAME=${GITHUB_REF#refs/heads/}
