@@ -16,6 +16,9 @@ CYAN='\033[0;36m'
 WHITE='\033[1;37m'
 NC='\033[0m' # No Color
 
+# Command line of the web app dev servers (npm start in frontend/web)
+WEB_APP_PROCESS="nx run-many --target=serve"
+
 # Service configuration arrays (compatible with older Bash)
 SERVICES_KEYS="frontend api-gateway localstack prometheus grafana jaeger kiali rabbitmq kibana elasticsearch minikube-dashboard portainer portainer-edge pgadmin"
 
@@ -43,7 +46,7 @@ get_service_url() {
 # Function to get service description
 get_service_description() {
     case $1 in
-        "frontend") echo "Angular E-Commerce Frontend Application" ;;
+        "frontend") echo "React E-Commerce Web App" ;;
         "api-gateway") echo "Ocelot API Gateway - Main entry point for all APIs" ;;
         "localstack") echo "LocalStack S3 - Local AWS S3 emulator for product images" ;;
         "prometheus") echo "Prometheus Monitoring - Metrics collection and alerting" ;;
@@ -176,12 +179,14 @@ start_port_forwards() {
         fi
     done
 
-    # Start Angular frontend if not running
-    if ! pgrep -f "ng serve" > /dev/null; then
-        log_info "Starting Angular frontend..."
-        cd frontend/legacy-angular
-        npm start > /dev/null 2>&1 &
-        cd ../..
+    # Start the web app if not running
+    if ! pgrep -f "$WEB_APP_PROCESS" > /dev/null; then
+        if [ -d "frontend/web/node_modules" ]; then
+            log_info "Starting web app dev servers..."
+            (cd frontend/web && NX_API_BASE_URL=http://localhost:8010 npm start > /dev/null 2>&1 &)
+        else
+            log_warning "Web app not started. Run 'npm ci' in frontend/web first."
+        fi
     fi
 
     sleep 5
@@ -192,7 +197,7 @@ start_port_forwards() {
 stop_port_forwards() {
     log_info "Stopping all port forwards..."
     pkill -f "kubectl port-forward" || true
-    pkill -f "ng serve" || true
+    pkill -f "$WEB_APP_PROCESS" || true
     log_success "All port forwards stopped!"
 }
 
@@ -244,7 +249,7 @@ display_menu() {
     echo ""
     
     echo -e "${CYAN}📱 APPLICATION SERVICES:${NC}"
-    echo "  1) Frontend Application    - Angular E-Commerce UI"
+    echo "  1) Frontend Application    - React E-Commerce UI"
     echo "  2) API Gateway             - Main API entry point"
     echo "  3) LocalStack S3           - Local AWS S3 storage"
     echo ""

@@ -40,7 +40,7 @@ The browser application signs users in against Azure AD B2C through MSAL (<Src p
 | <Src path="src/ApiGateways/Ocelot.ApiGateway" tree /> | The Ocelot gateway, with one route file per environment |
 | <Src path="src/BuildingBlocks" tree /> | `Common.Mediator` (CQRS dispatcher), `Common.Logging` (Serilog setup), `EventBus.Messages` (integration event contracts) |
 | <Src path="deploy" tree /> | Kubernetes manifests, Helm charts, Istio, Grafana dashboards, Terraform, CloudFormation |
-| <Src path="frontend" tree /> | `web/` (React micro-frontends, current) and `legacy-angular/` (deprecated SPA) |
+| <Src path="frontend" tree /> | `web/` (React micro-frontends) |
 | <Src path="tests/load/k6" tree /> | k6 load-test scripts |
 
 NuGet versions are centrally managed in <Src path="Directory.Packages.props" />, so no `.csproj` states a version.

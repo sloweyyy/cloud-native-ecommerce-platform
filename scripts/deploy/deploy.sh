@@ -260,7 +260,7 @@ deploy_localstack() {
         fi
 
         # Create bucket and upload images TO LocalStack S3
-        bash scripts/init-localstack-s3.sh ecommerce-product-images http://localhost:4566 frontend/legacy-angular/src/images/products
+        bash scripts/init-localstack-s3.sh ecommerce-product-images http://localhost:4566 assets/product-images
 
         kill $PF_PID 2>/dev/null || true
     else
@@ -469,35 +469,14 @@ deploy_monitoring() {
     log_success "Monitoring stack deployed"
 }
 
-# Function to configure Angular client
+# Function to install the web app dependencies
 configure_frontend() {
-    log_info "Configuring Angular frontend..."
-    
-    cd frontend/legacy-angular
-    
-    # Update API endpoints to use localhost:8010
-    log_info "Updating API endpoints..."
-    
-    # Update store service
-    sed -i.bak 's|baseUrl = .*|baseUrl = '\''http://localhost:8010/'\'';|g' src/app/store/store.service.ts
-    
-    # Update discount service
-    sed -i.bak 's|private baseUrl = .*|private baseUrl = '\''http://localhost:8010/'\'';|g' src/app/shared/services/discount.service.ts
-    
-    # Update basket service
-    sed -i.bak 's|baseUrl = .*|baseUrl = '\''http://localhost:8010'\'';|g' src/app/basket/basket.service.ts
-    sed -i.bak 's|http://.*:31823/api/v2/Basket/Checkout|http://localhost:8010/api/v2/Basket/Checkout|g' src/app/basket/basket.service.ts
-    
-    # Update constants
-    sed -i.bak 's|public static apiRoot = .*|public static apiRoot = '\''http://localhost:8010'\'';|g' src/app/account/constants.ts
-    
-    # Install dependencies
-    log_info "Installing npm dependencies..."
-    npm install --legacy-peer-deps
-    
-    cd ../..
-    
-    log_success "Angular frontend configured"
+    log_info "Installing web app dependencies..."
+
+    # npm ci also builds the shared packages.
+    (cd frontend/web && npm ci)
+
+    log_success "Web app dependencies installed"
 }
 
 # Function to setup port forwards
@@ -532,18 +511,14 @@ setup_port_forwards() {
     log_success "Port forwards configured"
 }
 
-# Function to start Angular dev server
+# Function to start the web app dev servers
 start_frontend() {
-    log_info "Starting Angular development server..."
-    
-    cd frontend/legacy-angular
-    
-    # Start Angular in background
-    npm start > /dev/null 2>&1 &
-    
-    cd ../..
-    
-    log_success "Angular development server started"
+    log_info "Starting web app dev servers..."
+
+    # Starts the host and all remotes on ports 4200 to 4204.
+    (cd frontend/web && NX_API_BASE_URL=http://localhost:8010 npm start > /dev/null 2>&1 &)
+
+    log_success "Web app dev servers starting in the background"
 }
 
 # Function to verify deployment
@@ -590,7 +565,7 @@ display_access_info() {
     echo "🎉 ==============================================="
     echo ""
     echo "🌐 FRONTEND APPLICATION:"
-    echo "   Angular Client: http://localhost:4200"
+    echo "   Web App: http://localhost:4200"
     echo ""
     echo "🔗 API GATEWAY:"
     echo "   API Gateway: http://localhost:8010"

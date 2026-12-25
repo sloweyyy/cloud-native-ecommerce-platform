@@ -73,7 +73,7 @@ Portainer exposes two different services on different ports:
 
 | Service | External Port | Internal Port | Development |
 |---------|---------------|---------------|-------------|
-| **Angular Frontend** | 4200 | 4200 | npm start |
+| **Web App (host)** | 4200 | 4200 | `npm start` in `frontend/web` |
 
 ## 🔧 Port Forward Commands
 

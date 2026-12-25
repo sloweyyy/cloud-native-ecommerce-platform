@@ -1,11 +1,10 @@
 # Frontend
 
-This folder contains the platform's two web applications. **New work goes into `web/`.**
+This folder contains the platform's web application.
 
 | Folder | Status | Stack | What it is |
 |---|---|---|---|
 | [`web/`](web/) | ✅ Current | React 18, Nx, Webpack Module Federation, Ant Design | The storefront and admin dashboard, split into independently deployable micro-frontends |
-| [`legacy-angular/`](legacy-angular/) | 🗄️ Deprecated | Angular | The original single-page app. Kept as a reference for the migration to micro-frontends; not actively developed |
 
 ## `web/`: micro-frontends
 
@@ -24,15 +23,11 @@ Shared libraries live in `web/packages/` (`app-injector`, `auth-provider`, `shar
 ```bash
 cd frontend/web
 npm ci
-npx nx serve host   # starts the shell; remotes are served alongside it
+npm start           # starts the host and all remotes
 ```
 
 All apps call the backend through the Ocelot API gateway (`src/ApiGateways/Ocelot.ApiGateway`, port 8010 by default). See [`web/README.md`](web/README.md) for details.
 
-## `legacy-angular/`
+## The old Angular app
 
-```bash
-cd frontend/legacy-angular
-npm install
-npm start           # http://localhost:4200
-```
+The original Angular single-page app (`legacy-angular/`) was removed. The last commit that has it is [`c01d0814`](https://github.com/sloweyyy/cloud-native-ecommerce-platform/tree/c01d0814/frontend/legacy-angular).

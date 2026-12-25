@@ -29,41 +29,6 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
-  # npm packages for frontend
-  - package-ecosystem: "npm"
-    directory: "/frontend/legacy-angular"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "06:00"
-    open-pull-requests-limit: 10
-    reviewers:
-      - "sloweyyy"
-    assignees:
-      - "sloweyyy"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-    labels:
-      - "dependencies"
-      - "frontend"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-    ignore:
-      # nx must be upgraded as a coordinated set via `nx migrate`, not piecemeal.
-      # Individual @nx/* bumps leave nx core and its plugins on mismatched versions
-      # and generate a lockfile that `npm ci` rejects (missing nested @nx/*@NN
-      # transitive deps), which repeatedly broke the frontend CI (see #468 / #474).
-      - dependency-name: "nx"
-      - dependency-name: "@nx/*"
-      - dependency-name: "@nrwl/*"
-      # Ignore major version updates for stability
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
   # npm packages for micro-frontend
   - package-ecosystem: "npm"
     directory: "/frontend/web"

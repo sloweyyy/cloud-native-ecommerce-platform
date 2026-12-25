@@ -104,7 +104,7 @@ Catalog stores product images in S3. Locally, LocalStack emulates it on port 456
 - <Src path="scripts/migrate-images-to-localstack.sh" />
 - <Src path="scripts/verify-localstack.sh" />
 
-The legacy Angular app's product images are mounted read-only into the Catalog container at `/app/images/products`. That is where `MigrateImagesToS3` reads from.
+The product images in <Src path="assets/product-images" tree /> are mounted read-only into the Catalog container at `/app/images/products`. That is where `MigrateImagesToS3` reads from.
 
 <Aside type="caution" title="Development-only credentials">
 <Src path=".env.example" /> and the Compose override contain plain-text default passwords (`admin1234`, `SqlPassword123`, `guest/guest`). The MongoDB container is initialised with a root user, but the default `MONGODB_URL` connects without credentials. These are fine for a laptop and must never reach a shared environment.

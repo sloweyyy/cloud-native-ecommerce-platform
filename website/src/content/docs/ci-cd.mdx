@@ -61,13 +61,12 @@ Path filtering keeps PRs fast. A frontend-only change skips the .NET build, and 
 
 ## Dependabot policy
 
-<Src path=".github/dependabot.yml" /> covers five ecosystems every Monday at 06:00. The rationale is written up in <Src path="docs/dependency-management.md" />.
+<Src path=".github/dependabot.yml" /> covers four ecosystems every Monday at 06:00. The rationale is written up in <Src path="docs/dependency-management.md" />.
 
 | Ecosystem | Directory | Grouping | Ignored |
 |---|---|---|---|
 | NuGet | `/` (central `Directory.Packages.props`) | `dotnet-minor-and-patch` | semver-major |
 | npm | `/frontend/web` | `minor-and-patch` | `nx`, `@nx/*`, `@nrwl/*`, semver-major |
-| npm | `/frontend/legacy-angular` | `minor-and-patch` | `nx`, `@nx/*`, `@nrwl/*`, semver-major |
 | Docker | `/src/Services/*/*.API`, `/src/ApiGateways/*` | `docker-images` | |
 | GitHub Actions | `/` | `github-actions` | |
 
