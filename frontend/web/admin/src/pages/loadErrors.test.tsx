@@ -16,6 +16,12 @@ jest.mock('@tanstack/react-router', () => ({
   useRouteContext: () => ({ auth: { user: { username: 'john' } } }),
 }));
 
+// These parts do not depend on the failed request and are slow to render.
+jest.mock('../components/Activities/ActivitiesHeader', () => () => null);
+jest.mock('../components/Activities/ActivitiesFilters', () => () => null);
+jest.mock('../components/Activities/ActivityDetailModal', () => () => null);
+jest.mock('../components/Activities/ExportModal', () => () => null);
+
 const Dashboard = (
   DashboardRoute as unknown as { options: { component: ComponentType } }
 ).options.component;
@@ -33,9 +39,6 @@ function renderPage(Page: ComponentType) {
   );
 }
 
-// These render full pages, which is slow on a busy CI machine.
-jest.setTimeout(20000);
-
 describe('admin pages when a request fails', () => {
   let api: MockAdapter;
 
@@ -49,12 +52,16 @@ describe('admin pages when a request fails', () => {
       addEventListener: jest.fn(),
       removeEventListener: jest.fn(),
     })) as unknown as typeof window.matchMedia;
+    // jsdom reads every antd style sheet on each call, which is slow and noisy.
+    const noStyle = document.createElement('div').style;
+    jest.spyOn(window, 'getComputedStyle').mockReturnValue(noStyle);
     api = new MockAdapter(axiosClient);
     api.onAny().reply(500);
   });
 
   afterEach(() => {
     api.restore();
+    jest.restoreAllMocks();
   });
 
   function answerWithEmptyLists() {
