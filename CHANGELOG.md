@@ -1,4 +1,42 @@
 # Changelog
+## [0.11.14] - 2026-12-25
+
+## What's Changed
+
+### 🚀 Features
+- No new features
+
+### 🐛 Bug Fixes
+- fix: add health endpoints to the gateway, Catalog, Basket and Ordering (#670) (a3d3c2e)
+
+### 🔧 Improvements
+- No improvements
+
+### 📚 Documentation
+- No documentation updates
+
+### 🔐 Security
+- No security updates
+
+### 🏗️ Infrastructure
+- No infrastructure changes
+
+### Other Changes
+- chore: remove the deprecated Angular app (#664) (bb5030a)
+
+## Docker Images
+All services are available as Docker images:
+- 
+- 
+- 
+- 
+- 
+
+## Helm Deployment
+
+
+**Full Changelog**: https://github.com/sloweyyy/cloud-native-ecommerce-platform/compare/v0.11.13...0.11.14
+
 ## [0.11.12] - 2026-11-01
 
 ## What's Changed
