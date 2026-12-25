@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -8,7 +9,11 @@ namespace Discount.Infrastructure.Extensions;
 
 public static class DbExtension
 {
-    private const int MaxAttempts = 6;
+    /// <summary>
+    /// A failure after this time is final. It is shorter than the 180 seconds of the startup
+    /// probe. A new database can need more than two minutes when its image must be pulled.
+    /// </summary>
+    private static readonly TimeSpan RetryBudget = TimeSpan.FromSeconds(150);
 
     // Arbitrary application-wide key for pg_advisory_xact_lock; serialises schema
     // initialisation across replicas that start at the same time.
@@ -45,6 +50,7 @@ public static class DbExtension
     public static async Task ApplyMigrationsAsync(string connectionString, ILogger logger,
         CancellationToken cancellationToken = default)
     {
+        var elapsed = Stopwatch.StartNew();
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -53,9 +59,9 @@ public static class DbExtension
                 await EnsureSchemaAndSeedAsync(connectionString, logger, cancellationToken);
                 return;
             }
-            catch (Exception ex) when (attempt < MaxAttempts && IsTransient(ex))
+            catch (Exception ex) when (elapsed.Elapsed < RetryBudget && IsTransient(ex))
             {
-                var delay = TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, attempt)));
+                var delay = TimeSpan.FromSeconds(Math.Min(10, Math.Pow(2, attempt)));
                 logger.LogWarning(ex, "Discount DB migration attempt {Attempt} failed; retrying in {Delay}",
                     attempt, delay);
                 await Task.Delay(delay, cancellationToken);

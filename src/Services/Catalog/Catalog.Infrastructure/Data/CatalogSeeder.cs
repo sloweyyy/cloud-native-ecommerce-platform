@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Catalog.Core.Entities;
 using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
+using Polly;
+using Polly.Retry;
 
 namespace Catalog.Infrastructure.Data;
 
@@ -16,6 +19,12 @@ public class CatalogSeeder
     // Case-insensitive comparison, matching the ToLower() checks in ProductRepository.
     public static readonly Collation CaseInsensitive = new("en", strength: CollationStrength.Secondary);
 
+    /// <summary>
+    /// A failure after this time is final. It is shorter than the 180 seconds of the startup
+    /// probe. A new database can need more than two minutes when its image must be pulled.
+    /// </summary>
+    private static readonly TimeSpan RetryBudget = TimeSpan.FromSeconds(150);
+
     private const int DuplicateKeyErrorCode = 11000;
 
     private readonly ICatalogContext _context;
@@ -27,25 +36,58 @@ public class CatalogSeeder
         _logger = logger;
     }
 
+    /// <summary>
+    /// Creates the indexes and the seed data. Retries while MongoDB is not reachable. Any other
+    /// failure, or one that persists after the retry budget, is logged and rethrown so the
+    /// process exits.
+    /// </summary>
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
+        var elapsed = Stopwatch.StartNew();
+        var pipeline = new ResiliencePipelineBuilder()
+            .AddRetry(new RetryStrategyOptions
+            {
+                // The driver throws TimeoutException when it finds no server. A wrong password is not retried.
+                ShouldHandle = new PredicateBuilder().Handle<Exception>(ex =>
+                    elapsed.Elapsed < RetryBudget &&
+                    ex is (TimeoutException or MongoConnectionException) and not MongoAuthenticationException),
+                MaxRetryAttempts = int.MaxValue,
+                BackoffType = DelayBackoffType.Exponential,
+                Delay = TimeSpan.FromSeconds(2),
+                MaxDelay = TimeSpan.FromSeconds(10),
+                UseJitter = true,
+                OnRetry = args =>
+                {
+                    _logger.LogWarning(args.Outcome.Exception,
+                        "Catalog database initialisation failed (attempt {Attempt}); retrying in {Delay}",
+                        args.AttemptNumber + 1, args.RetryDelay);
+                    return default;
+                }
+            })
+            .Build();
+
         try
         {
-            await EnsureUniqueNameIndexAsync(_context.Brands, cancellationToken);
-            await EnsureUniqueNameIndexAsync(_context.Types, cancellationToken);
-
-            await SeedCollectionAsync(_context.Brands, "brands.json", cancellationToken);
-            await SeedCollectionAsync(_context.Types, "types.json", cancellationToken);
-
-            var useLocalStack = Environment.GetEnvironmentVariable("USE_LOCALSTACK")?.ToLower() == "true";
-            await SeedCollectionAsync(_context.Products, useLocalStack ? "products-local.json" : "products.json",
-                cancellationToken);
+            await pipeline.ExecuteAsync(async token => await InitialiseAsync(token), cancellationToken);
         }
         catch (Exception ex)
         {
             _logger.LogCritical(ex, "Catalog database initialisation failed; shutting down");
             throw;
         }
+    }
+
+    private async Task InitialiseAsync(CancellationToken cancellationToken)
+    {
+        await EnsureUniqueNameIndexAsync(_context.Brands, cancellationToken);
+        await EnsureUniqueNameIndexAsync(_context.Types, cancellationToken);
+
+        await SeedCollectionAsync(_context.Brands, "brands.json", cancellationToken);
+        await SeedCollectionAsync(_context.Types, "types.json", cancellationToken);
+
+        var useLocalStack = Environment.GetEnvironmentVariable("USE_LOCALSTACK")?.ToLower() == "true";
+        await SeedCollectionAsync(_context.Products, useLocalStack ? "products-local.json" : "products.json",
+            cancellationToken);
     }
 
     private async Task EnsureUniqueNameIndexAsync<T>(IMongoCollection<T> collection,
