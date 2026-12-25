@@ -61,6 +61,14 @@ spec:
       ports:
         - protocol: TCP
           port: 9200
+    # Keys that sign the access tokens
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
     # OpenTelemetry traces -> Jaeger collector in istio-system (Otlp__Endpoint)
     - to:
         - namespaceSelector:
@@ -126,6 +134,14 @@ spec:
       ports:
         - protocol: TCP
           port: 9200
+    # Keys that sign the access tokens
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
     # OpenTelemetry traces -> Jaeger collector in istio-system (Otlp__Endpoint)
     - to:
         - namespaceSelector:
@@ -180,6 +196,14 @@ spec:
       ports:
         - protocol: TCP
           port: 9200
+    # Keys that sign the access tokens
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
     # OpenTelemetry traces -> Jaeger collector in istio-system (Otlp__Endpoint)
     - to:
         - namespaceSelector:
@@ -238,6 +262,14 @@ spec:
       ports:
         - protocol: TCP
           port: 9200
+    # Keys that sign the access tokens
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
     # OpenTelemetry traces -> Jaeger collector in istio-system (Otlp__Endpoint)
     - to:
         - namespaceSelector:

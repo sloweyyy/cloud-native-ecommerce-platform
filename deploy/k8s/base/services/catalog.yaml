@@ -64,6 +64,8 @@ spec:
               protocol: TCP
           envFrom:
             - configMapRef:
+                name: authentication-config
+            - configMapRef:
                 name: catalog-config
             - secretRef:
                 name: catalog-secrets

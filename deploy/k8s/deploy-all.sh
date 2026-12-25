@@ -47,6 +47,8 @@ log() { printf '\n==> %s\n' "$*"; }
 command -v kubectl >/dev/null || { echo "kubectl not found on PATH" >&2; exit 1; }
 kubectl cluster-info >/dev/null || { echo "Cannot reach the Kubernetes cluster (check your kubeconfig context)" >&2; exit 1; }
 
+"${SCRIPT_DIR}/check-sign-in-defaults.sh"
+
 target="overlays/${OVERLAY}"
 if [[ "${WITH_ISTIO}" == "true" ]]; then
   [[ "${OVERLAY}" == "local" ]] || { echo "--with-istio is only supported with --overlay local" >&2; exit 2; }
@@ -94,7 +96,7 @@ if [[ "${WAIT}" == "true" ]]; then
       kubectl rollout status "${obj}" -n "${ns}" --timeout="${TIMEOUT}"
     done
   }
-  for component in database messaging storage logging api gateway; do
+  for component in database messaging storage identity logging api gateway; do
     wait_all "${NAMESPACE}" statefulset "app.kubernetes.io/component=${component}"
     wait_all "${NAMESPACE}" deployment "app.kubernetes.io/component=${component}"
   done
@@ -113,6 +115,7 @@ cat <<EOF
 
 Access (port-forward all with ./port-forward.sh):
   API gateway   kubectl -n ${NAMESPACE} port-forward svc/eshopping-ocelotapigw 8010:80
+  Keycloak      kubectl -n ${NAMESPACE} port-forward svc/eshopping-keycloak 8180:8080
   RabbitMQ UI   kubectl -n ${NAMESPACE} port-forward svc/eshopping-rabbitmq 15672:15672
   Kibana        kubectl -n ${NAMESPACE} port-forward svc/eshopping-kibana 5601:5601   (local overlay)
   With ingress-nginx installed: http://api.localhost, http://rabbitmq.localhost, http://kibana.localhost

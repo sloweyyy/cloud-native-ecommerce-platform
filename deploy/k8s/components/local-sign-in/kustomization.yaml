@@ -1,0 +1,20 @@
+# Test users, the password-grant client for scripts and the admin console account of Keycloak.
+# All passwords here are public. Use this component only on a laptop and in CI.
+#
+# ecommerce-realm.json is the realm file of the base plus the users and the client
+# "ecommerce-scripts". A test in tests/integration/Authentication.IntegrationTests compares
+# the two files. Docker Compose uses this file too.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+configMapGenerator:
+  - name: keycloak-realm
+    behavior: replace
+    files:
+      - ecommerce-realm.json
+
+secretGenerator:
+  - name: keycloak-admin
+    literals:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=admin1234
