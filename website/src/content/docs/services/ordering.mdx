@@ -115,7 +115,7 @@ services.AddTransient(typeof(IPipelineBehavior<,>), typeof(UnhandledExceptionBeh
 The in-house mediator runs the **first-registered behaviour outermost** (see [Mediator](/building-blocks/mediator/)), so a request flows through `ValidationBehaviour`, then `UnhandledExceptionBehaviour`, then the handler.
 
 - `ValidationBehaviour` resolves every `IValidator<TRequest>`, validates them in parallel with `Task.WhenAll`, and throws the application's `ValidationException` with errors grouped by property.
-- `UnhandledExceptionBehaviour` logs any exception from the handler with the request name, then rethrows.
+- `UnhandledExceptionBehaviour` logs any exception from the handler with the request name and the order id or correlation id, then rethrows. It does not log the request, which holds personal data.
 
 Validators (<Src path="src/Services/Ordering/Ordering.Application/Validators" tree />) require `UserName` (70 characters max), `TotalPrice` (not negative), `EmailAddress`, `FirstName` and `LastName` for v1 checkout and update. The v2 validator checks only user name and price.
 

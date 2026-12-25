@@ -1,7 +1,7 @@
 using EventBus.Messages.Common;
+using FluentValidation;
 using MassTransit;
 using Ordering.API.EventBusConsumer;
-using Ordering.Application.Exceptions;
 
 namespace Ordering.API.Extensions;
 
@@ -28,6 +28,7 @@ public static class MassTransitExtensions
         cfg.UseMessageRetry(r =>
         {
             r.Exponential(5, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(2));
+            // ValidationBehaviour throws the exception of FluentValidation. A retry cannot help.
             r.Ignore<ValidationException>();
         });
 

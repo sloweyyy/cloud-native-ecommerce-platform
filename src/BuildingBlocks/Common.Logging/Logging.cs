@@ -3,6 +3,8 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 using Serilog.Events;
 using Serilog.Exceptions;
+using Serilog.Exceptions.Core;
+using Serilog.Exceptions.Filters;
 using Serilog.Sinks.Elasticsearch;
 
 namespace Common.Logging;
@@ -17,7 +19,11 @@ public static class Logging
                 .Enrich.FromLogContext()
                 .Enrich.WithProperty("ApplicationName", env.ApplicationName)
                 .Enrich.WithProperty("EnvironmentName", env.EnvironmentName)
-                .Enrich.WithExceptionDetails()
+                // An EF Core DbUpdateException holds the entities that it could not save, with
+                // all their values. They can contain personal data, so they are not logged.
+                .Enrich.WithExceptionDetails(new DestructuringOptionsBuilder()
+                    .WithDefaultDestructurers()
+                    .WithFilter(new IgnorePropertyByNameExceptionFilter("Entries")))
                 .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
                 .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Warning)
                 .WriteTo.Console();

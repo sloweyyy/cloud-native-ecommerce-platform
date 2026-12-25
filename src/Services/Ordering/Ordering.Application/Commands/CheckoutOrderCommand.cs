@@ -2,7 +2,7 @@
 
 namespace Ordering.Application.Commands;
 
-public class CheckoutOrderCommand : IRequest<int>
+public class CheckoutOrderCommand : IRequest<int>, ILogIdentifier
 {
     public string? UserName { get; set; }
     public decimal? TotalPrice { get; set; }
@@ -17,4 +17,6 @@ public class CheckoutOrderCommand : IRequest<int>
 
     /// <summary>Idempotency key: the originating integration event's CorrelationId.</summary>
     public string? CorrelationId { get; set; }
+
+    string ILogIdentifier.LogIdentifier => $"CorrelationId {CorrelationId}";
 }
