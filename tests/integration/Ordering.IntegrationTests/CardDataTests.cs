@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Asp.Versioning;
 using Common.Api;
+using Common.Logging;
 using Ordering.API.Controllers;
 using Ordering.API.Extensions;
 using Ordering.Application.Extensions;
@@ -50,12 +51,17 @@ public class CardDataTests(SqlServerFixture sql) : IAsyncLifetime
             await context.Database.MigrateAsync();
 
         // Same controllers, application, infrastructure and endpoints as Program.cs, with the
-        // in-memory transport instead of RabbitMQ. All log levels are collected.
+        // in-memory transport instead of RabbitMQ. Same logger too, but all log levels are collected.
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["ConnectionStrings:OrderingConnectionString"] = _connectionString;
+        builder.Configuration["ElasticConfiguration:Uri"] = "";
         builder.Logging.ClearProviders();
-        builder.Services.AddSerilog(new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(_logs).CreateLogger());
+        builder.Host.UseSerilog((context, configuration) =>
+        {
+            Logging.ConfigureLogger(context, configuration);
+            configuration.MinimumLevel.Verbose().WriteTo.Sink(_logs);
+        });
         builder.Services.AddControllers().AddApplicationPart(typeof(OrderController).Assembly);
         builder.Services.AddApiProblemDetails();
         builder.Services.AddApiVersioning(options => options.DefaultApiVersion = new ApiVersion(1, 0));
@@ -119,14 +125,41 @@ public class CardDataTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Failed_request_does_not_log_card_fields()
+    public async Task Failed_request_logs_the_order_id_and_no_personal_data()
     {
-        // The handler fails for a missing order, and the failure is logged with the whole command.
-        (await SendAsync(HttpMethod.Put, Body("client", "missing@example.com", id: 4242))).ShouldBe(HttpStatusCode.NotFound);
+        // The handler fails for a missing order.
+        (await SendAsync(HttpMethod.Put, PersonalBody(id: 4242))).ShouldBe(HttpStatusCode.NotFound);
 
-        _logs.Text.ShouldContain("missing@example.com");
+        _logs.Text.ShouldContain("\"RequestName\":\"UpdateOrderCommand\",\"RequestIdentifier\":\"OrderId 4242\"");
+        ShouldNotLogPersonalData();
         await ShouldNotKeepCardDataAsync();
     }
+
+    [Fact]
+    public async Task Failed_database_write_logs_no_personal_data()
+    {
+        // The price is valid, but too large for the column. The exception of EF Core holds the order.
+        (await SendAsync(HttpMethod.Post, PersonalBody(price: "100000000000000000000", correlationId: "checkout-42")))
+            .ShouldBe(HttpStatusCode.InternalServerError);
+
+        _logs.Text.ShouldContain("DbUpdateException");
+        _logs.Text.ShouldContain("\"RequestName\":\"CheckoutOrderCommand\",\"RequestIdentifier\":\"CorrelationId checkout-42\"");
+        ShouldNotLogPersonalData();
+    }
+
+    private void ShouldNotLogPersonalData()
+    {
+        foreach (var value in new[] { "FIRST-SENTINEL", "LAST-SENTINEL", "person@example.com", "ADDRESS-SENTINEL", "ZIP-SENTINEL" })
+            _logs.Text.ShouldNotContain(value);
+    }
+
+    private static string PersonalBody(int id = 0, string price = "10", string correlationId = "") => $$"""
+        {
+          "id": {{id}}, "userName": "client", "totalPrice": {{price}}, "firstName": "FIRST-SENTINEL",
+          "lastName": "LAST-SENTINEL", "emailAddress": "person@example.com", "addressLine": "ADDRESS-SENTINEL",
+          "zipCode": "ZIP-SENTINEL", "correlationId": "{{correlationId}}", "paymentMethod": 1, "cvv": "{{Cvv}}"
+        }
+        """;
 
     private async Task ShouldNotKeepCardDataAsync()
     {

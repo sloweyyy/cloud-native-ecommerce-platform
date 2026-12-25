@@ -2,7 +2,7 @@
 
 namespace Ordering.Application.Commands;
 
-public class UpdateOrderCommand : IRequest<Unit>
+public class UpdateOrderCommand : IRequest<Unit>, ILogIdentifier
 {
     public int Id { get; set; }
     public string? UserName { get; set; }
@@ -15,4 +15,6 @@ public class UpdateOrderCommand : IRequest<Unit>
     public string? State { get; set; }
     public string? ZipCode { get; set; }
     public int? PaymentMethod { get; set; }
+
+    string ILogIdentifier.LogIdentifier => $"OrderId {Id}";
 }

@@ -1,5 +1,7 @@
-﻿using Common.Mediator;
+﻿using Common.Logging;
+using Common.Mediator;
 using Microsoft.Extensions.Logging;
+using Ordering.Application.Commands;
 
 namespace Ordering.Application.Behaviour;
 
@@ -22,8 +24,9 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavio
         }
         catch (Exception ex)
         {
-            var requestName = typeof(TRequest).Name;
-            _logger.LogError(ex, "Unhandled exception occurred with Request Name: {RequestName}, {@Request}", requestName, request);
+            // Do not log the request: it holds names, email addresses and postal addresses.
+            var identifier = LogSanitizer.Sanitize((request as ILogIdentifier)?.LogIdentifier ?? "a request without an identifier");
+            _logger.LogError(ex, "{RequestName} failed for {RequestIdentifier}", typeof(TRequest).Name, identifier);
             throw;
         }
     }
