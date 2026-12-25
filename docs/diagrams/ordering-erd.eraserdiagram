@@ -23,10 +23,6 @@ Orders [icon: table, color: blue] {
   ZipCode nvarchar
   
   // Payment Info
-  CardName nvarchar
-  CardNumber nvarchar
-  Expiration nvarchar
-  Cvv nvarchar
   PaymentMethod int
   
   // Audit Fields (from EntityBase)

@@ -59,7 +59,7 @@ The Playwright suite is not wired into CI yet.
 
 ## Backend tests
 
-`dotnet test Ecommerce.sln` runs **115 tests** (95 unit, 20 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
+`dotnet test Ecommerce.sln` runs **121 tests** (95 unit, 26 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
 
 | Project | Tests | What it covers |
 |---|---|---|
@@ -68,9 +68,9 @@ The Playwright suite is not wired into CI yet.
 | `tests/unit/Basket.Application.Tests` | 25 | Discount application, gRPC failure fallback, empty basket for new users, checkout validation |
 | `tests/unit/Catalog.Application.Tests` | 14 | Not-found handling, paging clamps |
 | `tests/unit/Ordering.Application.Tests` | 27 | Validators, not-found handling in handlers |
-| `tests/integration/Ordering.IntegrationTests` | 9 | Migrations on a fresh and a legacy SQL Server (Testcontainers), fail-fast startup, readiness, consumer idempotency via the MassTransit test harness |
+| `tests/integration/Ordering.IntegrationTests` | 13 | Migrations on a fresh and a legacy SQL Server (Testcontainers), dropped card columns, card fields from old clients and messages are ignored, fail-fast startup, readiness, consumer idempotency via the MassTransit test harness |
 | `tests/integration/Catalog.IntegrationTests` | 4 | Seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
-| `tests/integration/Basket.IntegrationTests` | 2 | Readiness with Redis (Testcontainers) |
+| `tests/integration/Basket.IntegrationTests` | 4 | Checkout with and without card fields, readiness with Redis (Testcontainers) |
 | `tests/integration/Discount.IntegrationTests` | 5 | Coupons survive restart, idempotent seeding, concurrent startups, startup waits for a late database (Testcontainers PostgreSQL) |
 
 ### End-to-end smoke test

@@ -99,7 +99,6 @@ The total price in the event comes from the stored cart, not the request body, w
 
 <Aside type="caution" title="Known issues">
 - Publish and delete are two independent steps with no outbox. If the process dies after the publish, the cart survives and a retry re-publishes; Ordering's consumer is idempotent on the event's `CorrelationId`, so this cannot create a duplicate order. The request is validated **before** anything is published, so an invalid checkout returns 400 and keeps the cart.
-- The v1 event carries card number, expiry and CVV in clear text through RabbitMQ, and Ordering stores them. A real system would tokenize payment data before it reaches the backend.
 - Discount calls have a gRPC deadline, so a hung Discount service cannot hang basket creation; on failure the cart is priced without a discount.
 - The gateway rate-limits checkout to one request per 3-second window (see [API Gateway](/api-gateway/)).
 </Aside>
