@@ -89,6 +89,17 @@ tolerations: []
 
 affinity: {}
 
+# Sign-in provider (OpenID Connect). The service does not start while authority is empty.
+authentication:
+  # Public address of the provider, for example https://login.example.com/realms/ecommerce
+  authority: ""
+  # Only when the issuer in the tokens differs from the one in the metadata of the provider.
+  validIssuer: ""
+  # Only when the service must read the metadata from another address. It must use HTTPS.
+  metadataAddress: ""
+  audience: ecommerce-api
+  roleClaim: roles
+
 # env defines the environment variables that will be declared in the pod
 env:
   values:

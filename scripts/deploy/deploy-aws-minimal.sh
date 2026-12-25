@@ -29,6 +29,9 @@ NC='\033[0m' # No Color
 # Configuration
 ENV_NAME="${1:-dev}"
 AWS_REGION="${2:-ap-southeast-1}"
+
+# Public address of the sign-in provider. The four services do not start without it.
+: "${OIDC_AUTHORITY:?Set OIDC_AUTHORITY, for example https://login.example.com/realms/ecommerce}"
 NAMESPACE="${ENV_NAME}"
 
 # AWS Configuration
@@ -430,6 +433,7 @@ for service in "${MICROSERVICES[@]}"; do
         helm upgrade --install "eshopping-${service}" \
             "./${service}" \
             -n "${NAMESPACE}" \
+            --set-string authentication.authority="${OIDC_AUTHORITY}" \
             --set image.registry="${ECR_REGISTRY}" \
             --set serviceAccount.annotations."eks\.amazonaws\.com/role-arn"="arn:aws:iam::${AWS_ACCOUNT_ID}:role/${ROLE_NAME}" \
             --set configmap.AWS__S3__BucketName="${S3_BUCKET}" \
@@ -441,6 +445,7 @@ for service in "${MICROSERVICES[@]}"; do
         helm upgrade --install "eshopping-${service}" \
             "./${service}" \
             -n "${NAMESPACE}" \
+            --set-string authentication.authority="${OIDC_AUTHORITY}" \
             --set image.registry="${ECR_REGISTRY}" \
             --wait \
             --timeout 300s &>/dev/null || log_warning "    ${service} deployment may need manual check"
