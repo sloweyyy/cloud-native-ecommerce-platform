@@ -71,13 +71,13 @@ The [architecture page](/architecture/) covers service boundaries, data ownershi
 | Concern | Technology (version pinned in the repo) | Where |
 |---|---|---|
 | Runtime | .NET SDK 10.0.300, `net10.0` target | <Src path="global.json" /> |
-| Web APIs | ASP.NET Core controllers, `Asp.Versioning.Mvc` 10.2, Swashbuckle 6.9 | <Src path="Directory.Packages.props" /> |
+| Web APIs | ASP.NET Core controllers, `Asp.Versioning.Mvc` 10.2, Swashbuckle 10.3 | <Src path="Directory.Packages.props" /> |
 | CQRS / dispatch | In-house `Common.Mediator` (replaced MediatR) | <Src path="src/BuildingBlocks/Common.Mediator" tree /> |
 | Mapping | Riok.Mapperly 4.3 (source-generated, replaced AutoMapper) | per-service `Mappers/` folders |
-| Validation | FluentValidation 11.12 (Ordering) | <Src path="src/Services/Ordering/Ordering.Application/Validators" tree /> |
+| Validation | FluentValidation 12.2 (Ordering) | <Src path="src/Services/Ordering/Ordering.Application/Validators" tree /> |
 | Messaging | MassTransit 8.5 on RabbitMQ 3 | <Src path="src/BuildingBlocks/EventBus.Messages" tree /> |
 | Sync RPC | gRPC (`Grpc.AspNetCore` 2.83), protobuf contract | <Src path="src/Services/Discount/Discount.Application/Protos/discount.proto" /> |
-| Gateway | Ocelot 23.4 | <Src path="src/ApiGateways/Ocelot.ApiGateway" tree /> |
+| Gateway | Ocelot 24.0 | <Src path="src/ApiGateways/Ocelot.ApiGateway" tree /> |
 | Data | MongoDB.Driver 3.12, StackExchange.Redis cache, Npgsql 10 + Dapper, EF Core 10 (SQL Server) | service `Infrastructure` projects |
 | Object storage | AWSSDK.S3, with LocalStack for local development | <Src path="src/Services/Catalog/Catalog.Infrastructure/Services/S3ImageStorageService.cs" /> |
 | Logging | Serilog 8 with Console and Elasticsearch sinks | <Src path="src/BuildingBlocks/Common.Logging/Logging.cs" /> |

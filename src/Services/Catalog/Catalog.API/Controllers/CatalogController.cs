@@ -139,7 +139,7 @@ public class CatalogController : ApiController
     [Route("UploadProductImage")]
     [ProducesResponseType(typeof(ImageUploadResponse), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.BadRequest)]
-    public async Task<ActionResult<ImageUploadResponse>> UploadProductImage([FromForm] IFormFile imageFile)
+    public async Task<ActionResult<ImageUploadResponse>> UploadProductImage(IFormFile imageFile)
     {
         var command = new UploadProductImageCommand { ImageFile = imageFile };
         var result = await _mediator.Send(command);
