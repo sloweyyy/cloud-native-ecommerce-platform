@@ -1,5 +1,5 @@
 import { createMapper } from '../factory/createMapper';
-import { ZodSchema } from 'zod';
+import { ZodType } from 'zod';
 
 import {
   Product,
@@ -33,7 +33,7 @@ export const productMapper = createMapper<ProductResponse, Product>(
       price: entity.price,
     };
   },
-  productResponseSchema as ZodSchema<ProductResponse>
+  productResponseSchema as ZodType<ProductResponse>
 );
 
 export const productsMapper = createMapper<ProductsResponse, PaginatedProducts>(
@@ -47,7 +47,7 @@ export const productsMapper = createMapper<ProductsResponse, PaginatedProducts>(
         .filter((product): product is Product => product !== null),
     };
   },
-  productsResponseSchema as ZodSchema<ProductsResponse>
+  productsResponseSchema as ZodType<ProductsResponse>
 );
 
 export const brandMapper = createMapper<BrandResponse, Brand>((entity) => {
@@ -55,7 +55,7 @@ export const brandMapper = createMapper<BrandResponse, Brand>((entity) => {
     id: entity.id,
     name: entity.name,
   };
-}, brandResponseSchema as ZodSchema<BrandResponse>);
+}, brandResponseSchema as ZodType<BrandResponse>);
 
 export const brandArrayMapper = createMapper<BrandResponse[], Brand[]>(
   (entity) => {
@@ -63,7 +63,7 @@ export const brandArrayMapper = createMapper<BrandResponse[], Brand[]>(
       .map((brandResponse) => brandMapper.toDto(brandResponse))
       .filter((brand): brand is Brand => brand !== null);
   },
-  brandArrayResponseSchema as ZodSchema<BrandResponse[]>
+  brandArrayResponseSchema as ZodType<BrandResponse[]>
 );
 
 export const productTypeMapper = createMapper<ProductTypeResponse, ProductType>(
@@ -73,7 +73,7 @@ export const productTypeMapper = createMapper<ProductTypeResponse, ProductType>(
       name: entity.name,
     };
   },
-  productTypeResponseSchema as ZodSchema<ProductTypeResponse>
+  productTypeResponseSchema as ZodType<ProductTypeResponse>
 );
 
 export const productTypeArrayMapper = createMapper<
@@ -83,7 +83,7 @@ export const productTypeArrayMapper = createMapper<
   return entity
     .map((typeResponse) => productTypeMapper.toDto(typeResponse))
     .filter((type): type is ProductType => type !== null);
-}, productTypeArrayResponseSchema as ZodSchema<ProductTypeResponse[]>);
+}, productTypeArrayResponseSchema as ZodType<ProductTypeResponse[]>);
 
 export const productDetailMapper = createMapper<ProductDetailResponse, Product>(
   (entity) => {
@@ -98,5 +98,5 @@ export const productDetailMapper = createMapper<ProductDetailResponse, Product>(
       price: entity.price,
     };
   },
-  productDetailResponseSchema as ZodSchema<ProductDetailResponse>
+  productDetailResponseSchema as ZodType<ProductDetailResponse>
 );

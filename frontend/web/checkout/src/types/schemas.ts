@@ -36,7 +36,7 @@ export const CheckoutBasketCommandSchema = z.object({
   TotalPrice: z.number().min(0),
   FirstName: z.string().optional(),
   LastName: z.string().optional(),
-  EmailAddress: z.string().email().optional(),
+  EmailAddress: z.email().optional(),
   AddressLine: z.string().optional(),
   Country: z.string().optional(),
   State: z.string().optional(),

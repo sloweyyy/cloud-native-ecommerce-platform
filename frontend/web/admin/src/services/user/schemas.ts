@@ -12,7 +12,7 @@ export const getUserProfileRequestSchema = z.object({
 export const updateUserProfileRequestSchema = z.object({
   firstName: z.string().min(1).max(100).optional(),
   lastName: z.string().min(1).max(100).optional(),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   phone: z.string().optional(),
   useMock: z.boolean().optional(),
 });
@@ -30,7 +30,7 @@ export const userResponseSchema = z.object({
   userName: z.string(),
   firstName: z.string().optional().nullable(),
   lastName: z.string().optional().nullable(),
-  email: z.string().email().optional().nullable(),
+  email: z.email().optional().nullable(),
   phone: z.string().optional().nullable(),
   role: z.string().optional().nullable(),
   avatar: z.string().optional().nullable(),
@@ -48,7 +48,7 @@ export const userSchema = z.object({
   userName: z.string(),
   firstName: z.string().optional().nullable(),
   lastName: z.string().optional().nullable(),
-  email: z.string().email().optional().nullable(),
+  email: z.email().optional().nullable(),
   phone: z.string().optional().nullable(),
   role: z.string().optional().nullable(),
   avatar: z.string().optional().nullable(),

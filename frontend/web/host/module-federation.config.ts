@@ -6,10 +6,16 @@ const SINGLETON_LIBRARIES = ['react', 'react-dom', 'react-router'];
 
 const config: ModuleFederationConfig = {
   name: 'host',
-  shared: (libraryName, sharedConfig) =>
-    SINGLETON_LIBRARIES.includes(libraryName)
+  shared: (libraryName, sharedConfig) => {
+    // This library sets up the share scope, so it cannot be loaded from it.
+    // Sharing it makes the production host crash at startup.
+    if (libraryName === '@module-federation/runtime') {
+      return false;
+    }
+    return SINGLETON_LIBRARIES.includes(libraryName)
       ? { ...sharedConfig, singleton: true }
-      : sharedConfig,
+      : sharedConfig;
+  },
   // Always share react-router; Nx derives singleton/strictVersion/requiredVersion
   // from the root package.json for string entries.
   additionalShared: ['react-router'],

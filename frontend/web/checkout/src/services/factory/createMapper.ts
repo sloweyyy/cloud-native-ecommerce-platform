@@ -1,5 +1,5 @@
 import { Nullable } from '../types';
-import { ZodSchema } from 'zod';
+import { ZodType } from 'zod';
 
 /**
  * Create Mapper Factory
@@ -20,7 +20,7 @@ export type Mapper<Entity, Dto, ExtraParams> = {
 
 export const createMapper = <Entity, Dto, ExtraParams = Record<string, never>>(
   mapFunction: (entity: Entity, extraParams?: ExtraParams) => Dto,
-  schema: ZodSchema<Entity>
+  schema: ZodType<Entity>
 ): Mapper<Entity, Dto, ExtraParams> => {
   const baseMapper: Mapper<Entity, Dto, ExtraParams> = {
     toDto: (entity: Nullable<Entity>, extraParams?: ExtraParams) => {

@@ -1,5 +1,5 @@
 import { createMapper } from '../factory/createMapper';
-import { ZodSchema } from 'zod';
+import { ZodType } from 'zod';
 
 import {
   Basket,
@@ -23,7 +23,7 @@ export const basketItemMapper = createMapper<BasketItemResponse, BasketItem>(
       itemTotal: entity.price * entity.quantity,
     };
   },
-  basketItemResponseSchema as ZodSchema<BasketItemResponse>
+  basketItemResponseSchema as ZodType<BasketItemResponse>
 );
 
 export const basketMapper = createMapper<BasketResponse, Basket>((entity) => {
@@ -48,4 +48,4 @@ export const basketMapper = createMapper<BasketResponse, Basket>((entity) => {
     itemCount: items.length,
     isEmpty: items.length === 0,
   };
-}, basketResponseSchema as ZodSchema<BasketResponse>);
+}, basketResponseSchema as ZodType<BasketResponse>);
