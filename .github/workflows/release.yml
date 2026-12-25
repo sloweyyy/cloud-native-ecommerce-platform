@@ -39,11 +39,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '18.x'
+          node-version: '24.x'
       
       - name: Install semantic-release
+        # Majors are pinned. A newer Node version would otherwise pull in new majors.
         run: |
-          npm install -g semantic-release @semantic-release/changelog @semantic-release/git @semantic-release/github
+          npm install -g semantic-release@25 @semantic-release/changelog@7 @semantic-release/git@11 @semantic-release/github@12
       
       - name: Run semantic-release
         id: semantic
@@ -255,7 +256,8 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           branch: changelog/${{ needs.analyze-changes.outputs.new_version }}
           title: "docs: update changelog for ${{ needs.analyze-changes.outputs.new_version }}"
-          commit-message: "docs: update changelog for ${{ needs.analyze-changes.outputs.new_version }} [skip ci]"
+          # No skip instruction here: a skipped ci-gate would block this PR.
+          commit-message: "docs: update changelog for ${{ needs.analyze-changes.outputs.new_version }}"
           body: |
             Automated changelog update for ${{ needs.analyze-changes.outputs.new_version }}.
           add-paths: |
