@@ -56,7 +56,11 @@ export function mapOrder(response: OrderResponse): Order | null {
     }
   }
 
-  const totalItems = mappedItems.reduce((sum, item) => sum + item.quantity, 0);
+  // The API does not send items yet, so the count can be unknown.
+  const totalItems =
+    mappedItems.length > 0
+      ? mappedItems.reduce((sum, item) => sum + item.quantity, 0)
+      : undefined;
 
   return {
     id: data.id,

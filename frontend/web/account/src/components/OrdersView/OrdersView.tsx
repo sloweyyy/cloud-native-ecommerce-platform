@@ -52,20 +52,24 @@ function OrdersView(props: OrdersViewProps) {
         title: 'Items',
         dataIndex: 'totalItems',
         key: 'totalItems',
-        render: (items: number | undefined) => items || 0,
+        render: (items: number | undefined) => items ?? 'N/A',
       },
       {
         title: 'Total',
         dataIndex: 'totalPrice',
         key: 'totalPrice',
-        render: (total: number) => `$${total?.toFixed(2) || '0.00'}`,
+        render: (total: number | null) =>
+          total === null ? 'N/A' : `$${total.toFixed(2)}`,
       },
       {
         title: 'Status',
         dataIndex: 'status',
         key: 'status',
         render: (status: string | null | undefined) => {
-          const normalizedStatus = (status || 'pending').toLowerCase();
+          if (!status) {
+            return 'N/A';
+          }
+          const normalizedStatus = status.toLowerCase();
           return (
             <Tag color={STATUS_COLORS[normalizedStatus] || 'default'}>
               {normalizedStatus.toUpperCase()}

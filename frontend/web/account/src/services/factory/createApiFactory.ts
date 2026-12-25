@@ -127,15 +127,22 @@ export function createApiFactory(
       throw error;
     }
 
-    if (options?.responseSchema && isApiResponse(response)) {
+    // The gateway returns plain arrays and objects, without a "data" wrapper.
+    const wrappedResponse =
+      response && typeof response === 'object' && !isApiResponse(response)
+        ? ({ data: response } as ApiResponse<TResponse>)
+        : response;
+
+    if (options?.responseSchema && isApiResponse(wrappedResponse)) {
       const apiResponseSchema = createApiResponseSchemaFactory(
         options.responseSchema,
       );
-      validResponse = parseResponse(response, apiResponseSchema) as Nullable<
-        ApiResult<TResponse>
-      >;
-    } else if (response && typeof response === 'object' && 'data' in response) {
-      validResponse = response as ApiResult<TResponse>;
+      validResponse = parseResponse(
+        wrappedResponse,
+        apiResponseSchema,
+      ) as Nullable<ApiResult<TResponse>>;
+    } else if (wrappedResponse && typeof wrappedResponse === 'object') {
+      validResponse = wrappedResponse;
     }
 
     if (validResponse === null && method !== 'DELETE') {

@@ -8,7 +8,7 @@ applications:
             - echo "=== Cleaning old package builds (keep node_modules cache) ==="
             - rm -rf packages/*/dist
             - echo "=== Installing dependencies (fast/ci) ==="
-            - npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund --prefer-offline
+            - npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
             - echo "=== Building shared packages ==="
             - npm run build:packages
             - echo "=== Ensuring local packages override registry ==="
