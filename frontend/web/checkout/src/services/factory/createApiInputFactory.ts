@@ -15,7 +15,7 @@ export const createApiInputFactory = <T extends z.ZodRawShape>(
     ...dataSchema.shape,
     page: z.number().optional(),
     limit: z.number().optional(),
-    orderBy: z.record(z.string(), z.nativeEnum(SortOrder)).optional(),
+    orderBy: z.record(z.string(), z.enum(SortOrder)).optional(),
   });
 };
 

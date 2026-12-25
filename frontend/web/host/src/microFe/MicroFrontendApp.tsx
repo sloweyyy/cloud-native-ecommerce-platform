@@ -91,7 +91,8 @@ const MicroFrontendContent: React.FC<{ appName: string }> = ({ appName }) => {
 
         // Initialize Module Federation runtime
         init({
-          name: '@ecommerce-host',
+          // Must match the name in module-federation.config.ts.
+          name: 'host',
           remotes: [
             {
               name: microFrontendConfig.remoteName,

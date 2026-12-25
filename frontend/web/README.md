@@ -79,6 +79,10 @@ npm run test:coverage
 
 # Run E2E tests
 npm run test:e2e
+
+# Check that the production builds start and load every remote
+npm run build:prod
+npm run test:smoke
 ```
 
 ### Linting & Formatting
