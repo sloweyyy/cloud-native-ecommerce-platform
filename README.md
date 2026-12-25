@@ -636,7 +636,7 @@ Triggered on: Pull requests, pushes to main
 
 1. **Code Quality**
    - Build .NET 10 backend
-   - Run backend unit tests (with Cobertura coverage)
+   - Run backend unit and integration tests (with Cobertura coverage)
    - Run frontend tests via Nx affected
    - ESLint and Prettier
 
@@ -649,11 +649,7 @@ Triggered on: Pull requests, pushes to main
    - Multi-arch support (linux/amd64)
    - Cache integration for speed
 
-4. **Integration Tests**
-   - Start service containers (Redis, PostgreSQL, MongoDB, RabbitMQ)
-   - Run integration test suite
-
-5. **Deployment Validation**
+4. **Deployment Validation**
    - Helm chart linting
    - Kubernetes manifest validation
 

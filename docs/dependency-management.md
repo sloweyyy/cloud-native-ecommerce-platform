@@ -40,16 +40,16 @@ Then commit the regenerated `package.json` + `package-lock.json` together.
 
 ## Regenerating the micro-frontends lockfile
 
-CI runs `npm ci` in `frontend/web/` under **Node 20.x / npm 10.x**. If the
+CI runs `npm ci` in `frontend/web/` under **Node 24.x / npm 11.x**. If the
 lockfile ever falls out of sync with `package.json`, regenerate it with the same
-npm major CI uses (a newer npm can produce a lock that npm 10's `npm ci`
+npm major CI uses (a newer npm can produce a lock that npm 11's `npm ci`
 rejects):
 
 ```bash
 cd frontend/web
-npx -y npm@10 install --package-lock-only --no-audit --no-fund
+npx -y npm@11 install --package-lock-only --no-audit --no-fund
 # verify it is in sync the way CI will see it:
-npx -y npm@10 ci --dry-run
+npx -y npm@11 ci --dry-run
 ```
 
 Commit only `package-lock.json`. Verify locally with

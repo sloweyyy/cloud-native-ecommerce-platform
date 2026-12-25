@@ -13,7 +13,7 @@ concurrency:
 
 env:
   DOTNET_VERSION: "10.0.x"
-  NODE_VERSION: "20.19.0"
+  NODE_VERSION: "24.x"
   DOCKER_BUILDKIT: 1
 
 jobs:
@@ -24,6 +24,7 @@ jobs:
       frontend: ${{ steps.changes.outputs.frontend }}
       docker: ${{ steps.changes.outputs.docker }}
       k8s: ${{ steps.changes.outputs.k8s }}
+      ci: ${{ steps.changes.outputs.ci }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -34,16 +35,30 @@ jobs:
               - 'src/**'
               - '*.sln'
               - '**/*.csproj'
+              - 'Directory.Packages.props'
+              - 'global.json'
+              - '.config/**'
+              - 'tests/**'
+              - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/web/**'
+              - '.github/workflows/ci.yml'
             docker:
               - 'docker-compose*.yml'
               - '**/Dockerfile'
             k8s:
               - 'deploy/**'
+              - '.github/scripts/validate-k8s-manifests.sh'
+              - '.github/workflows/ci.yml'
+            ci:
+              - '.github/workflows/ci.yml'
 
   code-quality:
     runs-on: ubuntu-latest
+    # Dependabot runs get a read-only token unless the job asks for more.
+    permissions:
+      contents: read
+      pull-requests: write
     needs: detect-changes
     if: needs.detect-changes.outputs.backend == 'true'
     steps:
@@ -60,7 +75,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'tests/Directory.Build.props', 'global.json') }}
           restore-keys: |
             ${{ runner.os }}-nuget-
 
@@ -70,6 +85,7 @@ jobs:
       - name: Build solution
         run: dotnet build Ecommerce.sln --no-restore --configuration Release
 
+      # Includes the Testcontainers tests in tests/integration.
       - name: Run tests
         run: dotnet test Ecommerce.sln --no-build --configuration Release --verbosity normal --collect:"XPlat Code Coverage" --results-directory ./coverage
 
@@ -93,17 +109,31 @@ jobs:
           output: both
           thresholds: "60 80"
 
-      - name: Add Coverage PR Comment
+      # Only the comment may fail here. Fork PRs get a read-only token.
+      - name: Update coverage PR comment
         if: github.event_name == 'pull_request'
-        run: |
-          if [ -f "code-coverage-results.md" ]; then
-            echo "Posting code coverage results to PR"
-            gh pr comment ${{ github.event.pull_request.number }} --body-file code-coverage-results.md
-          else
-            echo "No code coverage results file found - skipping PR comment"
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'code-coverage-results.md';
+            if (!fs.existsSync(file)) {
+              core.info('No code coverage results file found, skipping PR comment');
+              return;
+            }
+            const marker = '<!-- ci-coverage -->';
+            const body = `${marker}\n${fs.readFileSync(file, 'utf8')}`;
+            const target = { owner: context.repo.owner, repo: context.repo.repo };
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...target, issue_number: context.issue.number, per_page: 100
+            });
+            const old = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.includes(marker));
+            if (old) {
+              await github.rest.issues.updateComment({ ...target, comment_id: old.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...target, issue_number: context.issue.number, body });
+            }
 
   security-scan:
     runs-on: ubuntu-latest
@@ -153,6 +183,10 @@ jobs:
     defaults:
       run:
         working-directory: ./frontend/web
+    env:
+      # Nx sees no affected project when only ci.yml changes, so run them all.
+      # "nx affected" reads NX_BASE and NX_HEAD from the environment.
+      NX_MODE: ${{ needs.detect-changes.outputs.ci == 'true' && 'run-many' || 'affected' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -183,13 +217,13 @@ jobs:
         uses: nrwl/nx-set-shas@v5
 
       - name: Lint affected
-        run: npx nx affected --target=lint --base=$NX_BASE --head=$NX_HEAD
+        run: npx nx "$NX_MODE" --target=lint
 
       - name: Run tests affected
-        run: npx nx affected --target=test --base=$NX_BASE --head=$NX_HEAD --passWithNoTests
+        run: npx nx "$NX_MODE" --target=test --passWithNoTests
 
       - name: Build affected
-        run: npx nx affected --target=build --base=$NX_BASE --head=$NX_HEAD
+        run: npx nx "$NX_MODE" --target=build
 
   docker-build:
     runs-on: ubuntu-latest
@@ -220,66 +254,6 @@ jobs:
           tags: ${{ matrix.service.name }}:ci-${{ github.run_number }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-  integration-tests:
-    runs-on: ubuntu-latest
-    needs: docker-build
-    if: github.event_name == 'pull_request'
-    continue-on-error: true
-    services:
-      redis:
-        image: redis:alpine
-        ports:
-          - 6379:6379
-      postgres:
-        image: postgres:13
-        env:
-          POSTGRES_DB: discountdb
-          POSTGRES_USER: admin
-          POSTGRES_PASSWORD: ${{ secrets.TEST_DB_PASSWORD || 'ci-test-password-only' }}
-        ports:
-          - 5432:5432
-      mongodb:
-        image: mongo:latest
-        ports:
-          - 27017:27017
-      rabbitmq:
-        image: rabbitmq:3-management-alpine
-        ports:
-          - 5672:5672
-          - 15672:15672
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-
-      - name: Run integration tests
-        run: |
-          # Make sure TestResults directory exists
-          mkdir -p ./TestResults
-
-          # Run test with solution file explicitly specified
-          dotnet test Ecommerce.sln \
-            --configuration Release \
-            --filter "Category=Integration" \
-            --logger "trx;LogFileName=integration-tests.trx" \
-            --results-directory ./TestResults || true
-
-          # List the test results to confirm they exist
-          ls -la ./TestResults || echo "No test results generated"
-
-      - name: Publish test results
-        uses: dorny/test-reporter@v3
-        if: always()
-        continue-on-error: true
-        with:
-          name: Integration Tests
-          path: ./TestResults/*.trx
-          reporter: dotnet-trx
-          fail-on-error: false
 
   kubernetes-validation:
     runs-on: ubuntu-latest
@@ -328,7 +302,18 @@ jobs:
           sudo mv kubeconform /usr/local/bin/
           kubeconform -v
 
+      # Keeps downloaded schemas, so most runs do not need the network for them.
+      - name: Cache Kubernetes schemas
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/kubeconform
+          key: ${{ runner.os }}-kubeconform-${{ hashFiles('deploy/**', '.github/scripts/validate-k8s-manifests.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-kubeconform-
+
       - name: Validate Kubernetes manifests
+        env:
+          KUBECONFORM_CACHE: /home/runner/.cache/kubeconform
         run: |
           chmod +x .github/scripts/validate-k8s-manifests.sh
           .github/scripts/validate-k8s-manifests.sh
@@ -362,9 +347,41 @@ jobs:
               .filter(result => result !== 'skipped')
               .every(result => result === 'success') ? '✅ All checks passed!' : '❌ Some checks failed';
 
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `## CI Pipeline Results\n\n${overallStatus}\n\n### Job Results:\n${results}\n\nCheck the [Actions tab](${context.payload.repository.html_url}/actions/runs/${context.runId}) for details.`
+            const marker = '<!-- ci-status -->';
+            const body = `${marker}\n## CI Pipeline Results\n\n${overallStatus}\n\n### Job Results:\n${results}\n\nCheck the [Actions tab](${context.payload.repository.html_url}/actions/runs/${context.runId}) for details.`;
+
+            // Update the comment from an earlier push if there is one.
+            const target = { owner: context.repo.owner, repo: context.repo.repo };
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...target, issue_number: context.issue.number, per_page: 100
             });
+            const old = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.includes(marker));
+            if (old) {
+              await github.rest.issues.updateComment({ ...target, comment_id: old.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...target, issue_number: context.issue.number, body });
+            }
+
+  # Required check. It runs on every PR, also when other jobs are skipped.
+  # Add every new job to "needs", except jobs that only report.
+  ci-gate:
+    runs-on: ubuntu-latest
+    needs:
+      - detect-changes
+      - code-quality
+      - security-scan
+      - frontend-quality
+      - docker-build
+      - kubernetes-validation
+    if: always()
+    permissions: {}
+    steps:
+      - name: Check job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          if ! jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null; then
+            echo "::error::A needed job failed or was cancelled."
+            exit 1
+          fi
