@@ -8,9 +8,6 @@
 **/dist/
 **/build/
 **/target/
-frontend/legacy-angular/node_modules/
-frontend/legacy-angular/dist/
-frontend/legacy-angular/.angular/
 frontend/web/node_modules/
 frontend/web/dist/
 
@@ -74,7 +71,7 @@ istio-*/
 *.key
 
 # Product images (not needed for build, only for migration)
-frontend/legacy-angular/src/images/products/
+assets/product-images/
 
 # Postman collections
 PostmanCollection/

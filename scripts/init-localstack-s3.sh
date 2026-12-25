@@ -7,7 +7,7 @@ set -e
 
 BUCKET_NAME="${1:-ecommerce-product-images}"
 LOCALSTACK_ENDPOINT="${2:-http://localhost:4566}"
-IMAGES_DIR="${3:-./client/src/images/products}"
+IMAGES_DIR="${3:-./assets/product-images}"
 
 echo "🚀 Initializing LocalStack S3..."
 echo "   Bucket: $BUCKET_NAME"

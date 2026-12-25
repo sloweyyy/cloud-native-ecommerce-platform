@@ -79,7 +79,7 @@ chmod +x ./scripts/deploy/deploy.sh
 - ✅ Deploy all infrastructure services (databases, RabbitMQ)
 - ✅ Deploy all API microservices
 - ✅ Deploy monitoring stack (Prometheus, Grafana, Jaeger)
-- ✅ Configure Angular client with correct API endpoints
+- ✅ Install and start the web app (`frontend/web`)
 - ✅ Start all port-forwards for easy access
 - ✅ Display access URLs and credentials
 
@@ -270,13 +270,13 @@ kubectl apply -f https://raw.githubusercontent.com/istio/istio/release-1.20/samp
 ### **Step 6: Configure Frontend**
 
 ```bash
-cd client
+cd frontend/web
 
 # Install dependencies
-npm install --legacy-peer-deps
+npm ci
 
-# Start development server
-npm start
+# Start the host and all remotes
+NX_API_BASE_URL=http://localhost:8010 npm start
 ```
 
 ### **Step 7: Setup Port Forwards**
@@ -303,7 +303,7 @@ kubectl port-forward svc/rabbitmq 15672:15672 -n default &
 
 #### **Frontend Application**
 ```bash
-🌐 Angular Client: http://localhost:4200
+🌐 Web App: http://localhost:4200
 ```
 
 #### **API Gateway**
@@ -704,7 +704,7 @@ docker-compose down --rmi all
 ### **After AWS Deployment**
 1. **Get LoadBalancer URLs**: `kubectl get svc -n dev | grep LoadBalancer`
 2. **Access Services**: Run `./scripts/access/access-services-aws-smart.sh`
-3. **Configure Frontend**: Update Angular environment with LoadBalancer URLs
+3. **Configure Frontend**: Set `NX_API_BASE_URL` for `frontend/web` to the gateway LoadBalancer URL
 4. **Monitor Costs**: Check AWS Cost Explorer regularly
 5. **Setup Alerts**: Configure CloudWatch alarms for critical metrics
 6. **Backup Data**: Setup automated backups for databases

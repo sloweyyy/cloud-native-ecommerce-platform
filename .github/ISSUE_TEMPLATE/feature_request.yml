@@ -60,7 +60,6 @@ body:
         - Frontend (Checkout MFE)
         - Frontend (Account MFE)
         - Frontend (Admin MFE)
-        - Frontend (Angular legacy)
         - API Gateway (Ocelot)
         - Catalog Service
         - Basket Service
