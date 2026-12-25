@@ -1,4 +1,42 @@
 # Changelog
+## [0.11.15] - 2026-12-25
+
+## What's Changed
+
+### 🚀 Features
+- No new features
+
+### 🐛 Bug Fixes
+- fix(web): show account order history and plain product error messages (#675) (9afab90)
+
+### 🔧 Improvements
+- No improvements
+
+### 📚 Documentation
+- No documentation updates
+
+### 🔐 Security
+- No security updates
+
+### 🏗️ Infrastructure
+- No infrastructure changes
+
+### Other Changes
+- chore(deps): Bump follow-redirects from 1.16.0 to 1.16.3 in /frontend/web (#673) (ddb2dd3)
+
+## Docker Images
+All services are available as Docker images:
+- 
+- 
+- 
+- 
+- 
+
+## Helm Deployment
+
+
+**Full Changelog**: https://github.com/sloweyyy/cloud-native-ecommerce-platform/compare/0.11.14...0.11.15
+
 ## [0.11.12] - 2026-11-01
 
 ## What's Changed
