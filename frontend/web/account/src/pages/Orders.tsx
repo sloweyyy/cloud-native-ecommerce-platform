@@ -21,20 +21,16 @@ type OrdersPageProps = {
  */
 function OrdersPage(props: OrdersPageProps) {
   const { config } = props;
-  const { appContext, onNavigate, onError } = config || {};
+  const { appContext } = config || {};
   const contextUser = appContext?.user as AuthUser | undefined;
 
-  console.log('[OrdersPage] Config:', config);
-  console.log('[OrdersPage] AppContext:', appContext);
-  console.log('[OrdersPage] Context user:', contextUser);
-
-  const { data: ordersData, isLoading } = useGetOrders(
-    undefined,
-    { enabled: !!contextUser, user: contextUser }
-  );
-
-  console.log('[OrdersPage] Orders data:', ordersData);
-  console.log('[OrdersPage] Is loading:', isLoading);
+  const {
+    data: ordersData,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetOrders(undefined, { enabled: !!contextUser, user: contextUser });
 
   const orders = ordersData?.data || [];
 
@@ -47,8 +43,9 @@ function OrdersPage(props: OrdersPageProps) {
       <OrdersView
         orders={orders}
         isLoading={isLoading}
-        onNavigate={onNavigate}
-        onError={onError}
+        isError={isError}
+        isRetrying={isFetching}
+        onRetry={refetch}
       />
     </Space>
   );

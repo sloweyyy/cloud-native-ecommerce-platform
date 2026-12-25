@@ -17,12 +17,13 @@ type RecentActivityItem = {
 type RecentActivityProps = {
   activities: RecentActivityItem[];
   isLoading: boolean;
+  isError?: boolean;
   onViewAll: () => void;
   onActivityClick: () => void;
 };
 
 function RecentActivity(props: RecentActivityProps) {
-  const { activities, isLoading, onViewAll, onActivityClick } = props;
+  const { activities, isLoading, isError, onViewAll, onActivityClick } = props;
   const { token } = theme.useToken();
 
   return (
@@ -47,7 +48,7 @@ function RecentActivity(props: RecentActivityProps) {
     >
       {activities.length === 0 && !isLoading ? (
         <Text type="secondary" style={{ fontSize: token.fontSizeSM }}>
-          No recent activities
+          {isError ? 'Recent activities did not load' : 'No recent activities'}
         </Text>
       ) : (
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>

@@ -10,7 +10,6 @@ export const apiFactory = createApiFactory('/Basket', { version: '' });
 export async function getBasket(
   request?: RequestParamsRequired<GetBasketInput>
 ) {
-  console.log('getBasket', request);
   return apiFactory<BasketResponse>('GET', `/GetBasket/:userName`, request, {
     transformer: basketMapper.toDto,
     paramsSchema: getBasketInput,

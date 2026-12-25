@@ -8,7 +8,7 @@ export const parseParams = <T>(params: T, schema: z.ZodType<T>) => {
     return parsedData.data;
   }
 
-  console.error('parse params error', { params, error: parsedData.error });
+  console.error('parse params error', parsedData.error);
 
   const errorMessages =
     parsedData?.error?.issues?.map?.((issue) => {
@@ -28,7 +28,7 @@ export const parseResponse = <T>(
     return parsedData.data;
   }
 
-  console.error('parse response error', { response, error: parsedData.error });
+  console.error('parse response error', parsedData.error);
 
   return null;
 };

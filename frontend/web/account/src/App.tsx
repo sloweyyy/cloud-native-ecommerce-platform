@@ -29,10 +29,6 @@ function InnerApp() {
   const appContext = config?.appContext;
   const basePath = (appContext?.basePath as string) || getBasepath();
 
-  console.log('[InnerApp] Config from RouterContext:', config);
-  console.log('[InnerApp] AppContext:', appContext);
-  console.log('[InnerApp] User from useAuth:', user);
-
   const router = useMemo(() => {
     return createRouter({
       routeTree,
@@ -86,10 +82,6 @@ function App(props: Props) {
   const { config } = props;
   const { appContext } = config || {};
 
-  console.log('[App] Props:', props);
-  console.log('[App] Config:', config);
-  console.log('[App] AppContext:', appContext);
-
   const authConfig = useMemo(() => {
     if (!appContext) {
       return undefined;
@@ -105,8 +97,6 @@ function App(props: Props) {
         | undefined,
     };
   }, [appContext]);
-
-  console.log('[App] Auth config:', authConfig);
 
   const themeConfig = sharedThemeConfig as ThemeConfig;
 

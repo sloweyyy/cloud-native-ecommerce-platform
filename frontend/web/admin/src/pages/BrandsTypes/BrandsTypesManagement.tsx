@@ -26,7 +26,12 @@ import {
   useGetAllTypes,
   useCreateType,
 } from '../../services';
-import { DataTable, EmptyState, SkeletonLoader } from '../../components/shared';
+import {
+  DataTable,
+  EmptyState,
+  LoadError,
+  SkeletonLoader,
+} from '../../components/shared';
 
 const { Title, Text } = Typography;
 
@@ -86,15 +91,21 @@ function BrandsTypesManagement(props: BrandsTypesManagementProps) {
   const {
     data: brands = [],
     isLoading: isLoadingBrands,
+    isError: isBrandsError,
+    isFetching: isFetchingBrands,
     refetch: refetchBrands,
   } = useGetAllBrands();
   const { mutate: createBrand, isPending: isCreatingBrand } = useCreateBrand();
   const {
     data: types = [],
     isLoading: isLoadingTypes,
+    isError: isTypesError,
+    isFetching: isFetchingTypes,
     refetch: refetchTypes,
   } = useGetAllTypes();
   const { mutate: createType, isPending: isCreatingType } = useCreateType();
+  const brandsLoadFailed = isBrandsError && brands.length === 0;
+  const typesLoadFailed = isTypesError && types.length === 0;
   const handleCreateBrand = useCallback(
     (values: { name: string }) => {
       createBrand(values, {
@@ -284,21 +295,30 @@ function BrandsTypesManagement(props: BrandsTypesManagementProps) {
                     <SkeletonLoader />
                   </Flex>
                 )}
-                {!isLoadingBrands && brands.length === 0 && (
-                  <Flex
-                    justify="center"
-                    style={{
-                      padding:
-                        token.sizeUnit *
-                        CONFIG.SPACING.EMPTY_STATE_PADDING_MULTIPLIER,
-                    }}
-                  >
-                    <EmptyState
-                      title={CONFIG.EMPTY_STATES.BRAND_TITLE}
-                      description={CONFIG.EMPTY_STATES.BRAND_DESCRIPTION}
-                    />
-                  </Flex>
+                {brandsLoadFailed && (
+                  <LoadError
+                    message="We couldn't load the brands"
+                    isRetrying={isFetchingBrands}
+                    onRetry={refetchBrands}
+                  />
                 )}
+                {!isLoadingBrands &&
+                  !brandsLoadFailed &&
+                  brands.length === 0 && (
+                    <Flex
+                      justify="center"
+                      style={{
+                        padding:
+                          token.sizeUnit *
+                          CONFIG.SPACING.EMPTY_STATE_PADDING_MULTIPLIER,
+                      }}
+                    >
+                      <EmptyState
+                        title={CONFIG.EMPTY_STATES.BRAND_TITLE}
+                        description={CONFIG.EMPTY_STATES.BRAND_DESCRIPTION}
+                      />
+                    </Flex>
+                  )}
                 {!isLoadingBrands && brands.length > 0 && (
                   <DataTable
                     columns={brandColumns}
@@ -400,7 +420,14 @@ function BrandsTypesManagement(props: BrandsTypesManagementProps) {
                     <SkeletonLoader />
                   </Flex>
                 )}
-                {!isLoadingTypes && types.length === 0 && (
+                {typesLoadFailed && (
+                  <LoadError
+                    message="We couldn't load the types"
+                    isRetrying={isFetchingTypes}
+                    onRetry={refetchTypes}
+                  />
+                )}
+                {!isLoadingTypes && !typesLoadFailed && types.length === 0 && (
                   <Flex
                     justify="center"
                     style={{
@@ -442,6 +469,12 @@ function BrandsTypesManagement(props: BrandsTypesManagementProps) {
       isCreatingType,
       isLoadingBrands,
       isLoadingTypes,
+      brandsLoadFailed,
+      typesLoadFailed,
+      isFetchingBrands,
+      isFetchingTypes,
+      refetchBrands,
+      refetchTypes,
       brandForm,
       typeForm,
     ]

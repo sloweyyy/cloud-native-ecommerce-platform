@@ -11,6 +11,10 @@ interface CartButtonProps {
   items?: CartItem[];
   /** Loading state for cart preview */
   isLoading?: boolean;
+  /** True when the cart request failed */
+  isError?: boolean;
+  /** Loads the cart again */
+  onRetry?: () => void;
 }
 
 /**
@@ -21,6 +25,8 @@ export const CartButton: React.FC<CartButtonProps> = ({
   count = 0,
   items = [],
   isLoading = false,
+  isError = false,
+  onRetry,
 }) => {
   const navigate = useNavigate();
   const [showCartPreview, setShowCartPreview] = useState(false);
@@ -56,6 +62,8 @@ export const CartButton: React.FC<CartButtonProps> = ({
         visible={showCartPreview}
         items={items}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={onRetry}
       />
     </NavbarActionButton>
   );

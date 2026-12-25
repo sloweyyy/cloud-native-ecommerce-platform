@@ -19,6 +19,7 @@ export const orderItemResponseSchema = z.object({
 /**
  * Backend Order response schema
  * Matches actual API response from /Order/GetOrdersByUserName
+ * The API can also send card fields. They are left out, so zod drops them.
  */
 export const orderResponseSchema = z.object({
   id: z.number(),
@@ -34,10 +35,6 @@ export const orderResponseSchema = z.object({
   country: z.string().optional().nullable(),
   state: z.string().optional().nullable(),
   zipCode: z.string().optional().nullable(),
-  cardName: z.string().optional().nullable(),
-  cardNumber: z.string().optional().nullable(),
-  expiration: z.string().optional().nullable(),
-  cvv: z.string().optional().nullable(),
   paymentMethod: z.number().optional().nullable(),
 });
 
@@ -75,10 +72,6 @@ export const orderSchema = z.object({
   country: z.string().optional().nullable(),
   state: z.string().optional().nullable(),
   zipCode: z.string().optional().nullable(),
-  cardName: z.string().optional().nullable(),
-  cardNumber: z.string().optional().nullable(),
-  expiration: z.string().optional().nullable(),
-  cvv: z.string().optional().nullable(),
   paymentMethod: z.number().optional().nullable(),
 });
 

@@ -53,10 +53,6 @@ function Navbar({
       // Get current username from auth to ensure we use the latest user info
       const currentUserName =
         user?.email || user?.displayName || user?.id || 'guest';
-      console.log(
-        '[Navbar] Cart updated event received, invalidating and refetching basket for user:',
-        currentUserName
-      );
       // Invalidate cache to force refetch, even if data is still fresh
       queryClient.invalidateQueries({
         queryKey: ['basket', 'byUser', currentUserName],
@@ -70,11 +66,8 @@ function Navbar({
     };
   }, [queryClient, user]);
 
-  const handleRemoveCartItem = (id: string) => {
-    // Note: Remove functionality will be handled by checkout module
-    // Here we just log and could trigger a refetch
-    console.info('Remove cart item:', id);
-    // Navigate to checkout for actual removal
+  const handleRemoveCartItem = () => {
+    // The item is removed in the checkout module.
     navigate('/checkout');
   };
 

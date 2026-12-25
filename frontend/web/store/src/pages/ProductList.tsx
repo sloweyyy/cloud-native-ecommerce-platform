@@ -44,7 +44,12 @@ function ProductList() {
     updateSearch,
   } = useProductListFilters({ productTypes: typedProductTypes });
 
-  const { data: paginatedProducts, isLoading, error } = useGetProducts(params);
+  const {
+    data: paginatedProducts,
+    isLoading,
+    error,
+    refetch,
+  } = useGetProducts(params);
 
   const typedPaginatedProducts = paginatedProducts as
     | PaginatedProducts
@@ -173,7 +178,7 @@ function ProductList() {
   );
 
   if (error) {
-    return <ErrorState />;
+    return <ErrorState onRetry={refetch} />;
   }
 
   if (isLoading) {

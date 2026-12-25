@@ -119,7 +119,6 @@ export async function getProductById(
 export async function createProduct(
   request: RequestPayloadRequired<CreateProductInput>
 ) {
-  console.log('[createProduct API] Called with request:', request);
   const result = await apiFactory<ProductResponse, Product>(
     'POST',
     '/CreateProduct',
@@ -131,7 +130,6 @@ export async function createProduct(
       useMock: request?.params?.useMock ?? false,
     }
   );
-  console.log('[createProduct API] Result:', result);
   return result;
 }
 
@@ -157,7 +155,6 @@ export async function createProduct(
 export async function updateProduct(
   request: RequestPayloadRequired<UpdateProductInput>
 ) {
-  console.log('[updateProduct API] Called with request:', request);
   const result = await apiFactory<boolean, boolean>(
     'PUT',
     '/UpdateProduct',
@@ -169,7 +166,6 @@ export async function updateProduct(
       useMock: request?.params?.useMock ?? false,
     }
   );
-  console.log('[updateProduct API] Result:', result);
   return result;
 }
 
@@ -191,7 +187,6 @@ export async function updateProduct(
 export async function deleteProduct(
   request: RequestParamsRequired<ProductByIdInput>
 ) {
-  console.log('[deleteProduct API] Called with request:', request);
   const result = await apiFactory<unknown, boolean>(
     'DELETE',
     '/:id',
@@ -203,6 +198,5 @@ export async function deleteProduct(
       useMock: request?.params?.useMock ?? false,
     }
   );
-  console.log('[deleteProduct API] Result:', result);
   return result;
 }
