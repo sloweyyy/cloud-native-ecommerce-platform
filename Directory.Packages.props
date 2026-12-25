@@ -23,9 +23,9 @@
     <PackageVersion Include="AspNetCore.HealthChecks.MongoDb" Version="9.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
 
-    <!-- AWS. AWSSDK 4.x is current; 3.7.x retained pending the 4.x migration PR. -->
-    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="3.7.400.2" />
-    <PackageVersion Include="AWSSDK.S3" Version="3.7.511.8" />
+    <!-- AWS SDK v4. -->
+    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100.1" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
 
     <!-- Mapping. Replaced AutoMapper with Mapperly (MIT, source-gen, no reflection). -->
     <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
@@ -44,8 +44,8 @@
     <PackageVersion Include="Npgsql" Version="10.0.4" />
 
     <!-- Validation -->
-    <PackageVersion Include="FluentValidation" Version="11.12.0" />
-    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="11.12.0" />
+    <PackageVersion Include="FluentValidation" Version="12.2.0" />
+    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
 
     <!-- gRPC -->
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
@@ -73,8 +73,10 @@
     <!-- Tooling -->
     <PackageVersion Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.23.0" />
 
-    <!-- API gateway. Ocelot 24.x retained pending the 23 → 24 migration PR. -->
-    <PackageVersion Include="Ocelot" Version="23.4.3" />
+    <!-- API gateway. Stay on 24.0.x. Ocelot 24.1.0 has a new rate limiter that returns
+         503 when a request has no client ID header. The frontends do not send this
+         header, so checkout would fail. -->
+    <PackageVersion Include="Ocelot" Version="24.0.1" />
 
     <!-- Observability. 1.15.3 fixes 3 moderate CVEs reported against 1.15.0:
          GHSA-4625-4j76-fww9, GHSA-mr8r-92fq-pj8p, GHSA-q834-8qmm-v933. -->
@@ -86,30 +88,20 @@
     <!-- Resilience -->
     <PackageVersion Include="Polly" Version="8.9.1" />
 
-    <!-- Logging. Serilog.AspNetCore 10.x retained pending a dedicated bump
-         (configuration API differences). -->
-    <PackageVersion Include="Serilog.AspNetCore" Version="8.0.3" />
+    <!-- Logging. -->
+    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageVersion Include="Serilog.Enrichers.Environment" Version="3.0.1" />
     <PackageVersion Include="Serilog.Exceptions" Version="8.4.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Serilog.Sinks.Elasticsearch" Version="9.0.3" />
 
-    <!-- OpenAPI. Swashbuckle 10.x retained pending Microsoft.AspNetCore.OpenApi
-         migration (now the in-box option since .NET 9). -->
-    <PackageVersion Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+    <!-- OpenAPI documents and Swagger UI. -->
+    <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
 
     <!-- Testing. Shouldly (BSD-3) instead of FluentAssertions v8 (commercial licence). -->
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="NSubstitute" Version="5.3.0" />
-    <PackageVersion Include="Shouldly" Version="4.3.0" />
-    <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-  </ItemGroup>
-
-  <!-- Integration tests (tests/integration/*): xUnit + Shouldly + Testcontainers. -->
-  <ItemGroup>
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />

@@ -65,8 +65,8 @@ builder.Services.AddApiVersioning(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "Basket.API", Version = "v1" });
-    c.SwaggerDoc("v2", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "Basket.API", Version = "v2" });
+    c.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo { Title = "Basket.API", Version = "v1" });
+    c.SwaggerDoc("v2", new Microsoft.OpenApi.OpenApiInfo { Title = "Basket.API", Version = "v2" });
 
     // Include XML comments if you have them
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
