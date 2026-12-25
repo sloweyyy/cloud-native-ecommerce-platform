@@ -473,7 +473,7 @@ verify_api_services() {
     
     # Check Catalog API
     log_info "Testing Catalog API..."
-    if curl -s -f http://localhost:8000/health > /dev/null 2>&1 || \
+    if curl -s -f http://localhost:8000/health/ready > /dev/null 2>&1 || \
        docker logs catalog.api 2>&1 | grep -q "Now listening on"; then
         log_success "Catalog API is responding"
     else
@@ -483,7 +483,7 @@ verify_api_services() {
     
     # Check Basket API
     log_info "Testing Basket API..."
-    if curl -s -f http://localhost:8001/health > /dev/null 2>&1 || \
+    if curl -s -f http://localhost:8001/health/ready > /dev/null 2>&1 || \
        docker logs basket.api 2>&1 | grep -q "Now listening on"; then
         log_success "Basket API is responding"
     else
@@ -502,7 +502,7 @@ verify_api_services() {
     
     # Check Ordering API
     log_info "Testing Ordering API..."
-    if curl -s -f http://localhost:8003/health > /dev/null 2>&1 || \
+    if curl -s -f http://localhost:8003/health/ready > /dev/null 2>&1 || \
        docker logs ordering.api 2>&1 | grep -q "Now listening on"; then
         log_success "Ordering API is responding"
     else

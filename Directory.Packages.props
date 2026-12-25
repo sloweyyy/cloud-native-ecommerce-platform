@@ -21,11 +21,11 @@
 
     <!-- Health checks -->
     <PackageVersion Include="AspNetCore.HealthChecks.MongoDb" Version="9.0.0" />
-    <PackageVersion Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
 
     <!-- AWS SDK v4. -->
     <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100.1" />
     <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.100.1" />
 
     <!-- Mapping. Replaced AutoMapper with Mapperly (MIT, source-gen, no reflection). -->
     <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
@@ -103,6 +103,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="NSubstitute" Version="5.3.0" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
+    <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />

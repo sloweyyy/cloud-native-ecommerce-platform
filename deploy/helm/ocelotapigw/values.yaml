@@ -46,7 +46,7 @@ service:
     service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
     service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "http"
     service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: "HTTP"
-    # Use an existing endpoint that returns 200 OK (/health doesn't exist on Ocelot)
+    # "/" returns 200 OK when the gateway runs. /health/ready also works.
     service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: "/"
     service.beta.kubernetes.io/aws-load-balancer-healthcheck-interval-seconds: "30"
     service.beta.kubernetes.io/aws-load-balancer-healthcheck-timeout-seconds: "5"
