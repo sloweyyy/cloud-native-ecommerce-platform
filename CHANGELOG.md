@@ -1,4 +1,42 @@
 # Changelog
+## [0.11.16] - 2026-12-25
+
+## What's Changed
+
+### 🚀 Features
+- No new features
+
+### 🐛 Bug Fixes
+- fix: make the Kubernetes deployment test real and add Helm probes (#677) (dc97796)
+
+### 🔧 Improvements
+- No improvements
+
+### 📚 Documentation
+- No documentation updates
+
+### 🔐 Security
+- No security updates
+
+### 🏗️ Infrastructure
+- fix: make the Kubernetes deployment test real and add Helm probes (#677) (dc97796)
+
+### Other Changes
+- No other changes
+
+## Docker Images
+All services are available as Docker images:
+- 
+- 
+- 
+- 
+- 
+
+## Helm Deployment
+
+
+**Full Changelog**: https://github.com/sloweyyy/cloud-native-ecommerce-platform/compare/0.11.15...0.11.16
+
 ## [0.11.12] - 2026-11-01
 
 ## What's Changed
