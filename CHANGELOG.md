@@ -1,4 +1,80 @@
 # Changelog
+## [0.11.13] - 2026-12-25
+
+## What's Changed
+
+### 🚀 Features
+- No new features
+
+### 🐛 Bug Fixes
+- fix: load micro-frontends in production builds; upgrade Nx and zod (#669) (3f17034)
+
+### 🔧 Improvements
+- No improvements
+
+### 📚 Documentation
+- docs: update changelog for 0.11.12 (#613) (e1a6518)
+
+### 🔐 Security
+- No security updates
+
+### 🏗️ Infrastructure
+- ci: repair Dependabot auto-merge and add a required CI gate (#665) (f8dbff9)
+- chore(deps): Bump undici from 6.28.1 to 6.29.1 in /frontend/legacy-angular (#617) (29f0607)
+
+### Other Changes
+- chore: upgrade held-back .NET packages (#668) (d922a38)
+- chore(deps): Bump the minor-and-patch group in /frontend/web with 6 updates (#667) (ae96013)
+- chore(deps): Bump the minor-and-patch group in /frontend/legacy-angular with 13 updates (#666) (a7611b9)
+- chore(deps): Bump axios from 1.22.0 to 1.23.0 in /frontend/web (#663) (c01d081)
+- chore(deps): Bump the npm_and_yarn group across 2 directories with 4 updates (#661) (2e4e430)
+- chore(deps-dev): Bump cross-spawn from 7.0.6 to 7.1.2 in /frontend/web (#642) (4b37817)
+- chore(deps): Bump terser from 5.51.2 to 5.51.4 in /frontend/web (#644) (1a4fbe8)
+- chore(deps): Bump postcss-selector-parser from 7.1.6 to 7.2.1 in /frontend/web (#656) (9bdb141)
+- chore(deps): Bump vite from 8.3.5 to 8.4.6 in /frontend/web (#657) (d596adf)
+- chore(deps): Bump i18next from 25.10.10 to 27.2.16 in /frontend/web (#653) (e55c28b)
+- chore(deps-dev): Bump cross-spawn from 7.0.6 to 7.1.2 in /frontend/legacy-angular (#643) (0b10f5f)
+- chore(deps-dev): Bump probe-image-size from 7.4.0 to 7.5.0 in /frontend/legacy-angular (#654) (bcf7916)
+- chore(deps-dev): Bump hono from 4.13.18 to 4.13.28 in /frontend/legacy-angular (#655) (5679121)
+- chore(deps-dev): Bump postcss-selector-parser from 7.1.6 to 7.2.1 in /frontend/legacy-angular (#658) (fce2a0d)
+- chore(deps): Bump the minor-and-patch group in /frontend/legacy-angular with 7 updates (#640) (edba249)
+- chore(deps): Bump the minor-and-patch group across 1 directory with 21 updates (#651) (5eac8bc)
+- chore(deps): Bump dompurify from 3.4.17 to 3.5.1 in /website in the npm_and_yarn group across 1 directory (#638) (0b11aa7)
+- chore: Bump the dotnet-minor-and-patch group with 15 updates (#650) (1ac9387)
+- chore(deps): Bump the minor-and-patch group in /frontend/web with 6 updates (#634) (36da3db)
+- chore(deps-dev): Bump the minor-and-patch group in /frontend/legacy-angular with 3 updates (#633) (f46c8cf)
+- chore(deps): Bump the minor-and-patch group in /frontend/web with 8 updates (#631) (973ec53)
+- chore(deps-dev): Bump typescript-eslint from 8.72.2 to 8.73.0 in /frontend/legacy-angular in the minor-and-patch group (#630) (33d7b37)
+- chore: Bump the dotnet-minor-and-patch group with 5 updates (#629) (6ca8580)
+- chore(deps): Bump the minor-and-patch group in /frontend/web with 9 updates (#628) (14e0e3a)
+- chore(deps): Bump the minor-and-patch group in /frontend/legacy-angular with 4 updates (#627) (bfa42be)
+- chore: Bump the dotnet-minor-and-patch group with 16 updates (#625) (78f6fb0)
+- chore(deps): Bump axios from 1.21.0 to 1.21.1 in /frontend/web (#624) (d426d90)
+- chore(deps): Bump astro from 7.3.5 to 7.4.12 in /website in the npm_and_yarn group across 1 directory (#623) (3765e44)
+- chore(deps-dev): Bump hono from 4.13.13 to 4.13.18 in /frontend/legacy-angular (#622) (f67a69c)
+- chore(deps-dev): Bump @hono/node-server from 2.1.5 to 2.1.8 in /frontend/legacy-angular (#621) (beec76c)
+- chore(deps): Bump the minor-and-patch group in /frontend/web with 10 updates (#620) (b44c1e3)
+- chore(deps): Bump the minor-and-patch group in /frontend/legacy-angular with 8 updates (#619) (f29e494)
+- chore: Bump the dotnet-minor-and-patch group with 5 updates (#618) (7028a36)
+- chore(deps): Bump the minor-and-patch group in /frontend/web with 6 updates (#616) (7105090)
+- chore(deps-dev): Bump the minor-and-patch group in /frontend/legacy-angular with 3 updates (#615) (7b8acbe)
+- chore: Bump the dotnet-minor-and-patch group with 4 updates (#614) (5882005)
+- chore(deps): Bump vite from 7.3.6 to 8.3.5 in /frontend/web (#597) (d973bc7)
+- chore(deps): Bump the npm_and_yarn group across 1 directory with 4 updates (#606) (1220773)
+
+## Docker Images
+All services are available as Docker images:
+- 
+- 
+- 
+- 
+- 
+
+## Helm Deployment
+
+
+**Full Changelog**: https://github.com/sloweyyy/cloud-native-ecommerce-platform/compare/0.11.12...0.11.13
+
 ## [0.11.12] - 2026-11-01
 
 ## What's Changed
