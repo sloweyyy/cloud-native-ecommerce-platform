@@ -403,9 +403,8 @@ coverage.json
 .env
 
 # Environment files
-frontend/legacy-angular/.env
-frontend/legacy-angular/.env.local
-frontend/legacy-angular/.env.production
+frontend/web/.env.local
+frontend/web/.env.production
 
 /.cursor
 

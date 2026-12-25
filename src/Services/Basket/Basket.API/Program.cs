@@ -1,6 +1,7 @@
 using Common.Mediator;
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
+using Basket.API.Extensions;
 using Basket.Application.GrpcService;
 using Basket.Application.Handlers;
 using Basket.Core.Repositories;
@@ -132,6 +133,9 @@ builder.Services.AddMassTransit(config =>
     });
 });
 
+// Liveness and readiness
+builder.Services.AddBasketHealthChecks();
+
 var app = builder.Build();
 
 // Must be first so it wraps every other middleware (replaces UseDeveloperExceptionPage).
@@ -152,5 +156,6 @@ app.UseCors("CorsPolicy");
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthEndpoints();
 
 app.Run();

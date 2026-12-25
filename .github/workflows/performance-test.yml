@@ -85,8 +85,8 @@ jobs:
           # Start API Gateway
           ( cd src/ApiGateways/Ocelot.ApiGateway && dotnet run --configuration Release --no-build --urls "http://0.0.0.0:8010" ) &
 
-          # Wait for the gateway to accept connections. Ocelot exposes no /health
-          # route, so treat ANY HTTP response (even 404) as "process is listening".
+          # Wait for the gateway to accept connections. The gateway has
+          # /health/ready, but ANY HTTP response is enough to show that it is listening.
           echo "Waiting for API gateway to accept connections..."
           gateway_up=false
           for i in $(seq 1 45); do

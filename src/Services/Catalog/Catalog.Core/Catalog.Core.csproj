@@ -7,7 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AspNetCore.HealthChecks.MongoDb" />
     <PackageReference Include="MongoDB.Driver" />
   </ItemGroup>
 

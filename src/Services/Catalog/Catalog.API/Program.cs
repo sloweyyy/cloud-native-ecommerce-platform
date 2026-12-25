@@ -1,5 +1,6 @@
 using Common.Mediator;
 using Asp.Versioning;
+using Catalog.API.Extensions;
 using Catalog.Application.Handlers;
 using Catalog.Core.Repositories;
 using Catalog.Infrastructure.Data;
@@ -161,6 +162,9 @@ builder.Services.AddMassTransit(config =>
     });
 });
 
+// Liveness and readiness
+builder.Services.AddCatalogHealthChecks(builder.Configuration);
+
 var app = builder.Build();
 
 // Must be first so it wraps every other middleware (replaces UseDeveloperExceptionPage).
@@ -180,5 +184,6 @@ app.UseCors("CorsPolicy");
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthEndpoints();
 
 app.Run();

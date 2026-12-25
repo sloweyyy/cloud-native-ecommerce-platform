@@ -42,7 +42,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| No health endpoints or probes | Health-check packages referenced, never mapped; API Deployments have no probes |
+| No probes in the API Helm charts | The services have `/health/live` and `/health/ready`, but only <Src path="deploy/k8s/base" tree /> uses them |
 | No app-level metrics | Business dashboards query `revenue_total` and similar series that nothing emits |
 | Traces break at RabbitMQ | MassTransit activity source not registered |
 | NetworkPolicies and PDBs are not applied, and would break things if they were | `default-deny` with no allow rules; `minAvailable: 1` with 1 replica |

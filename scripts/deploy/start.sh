@@ -6,6 +6,7 @@
 # Colors for output
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
 NC='\033[0m'
 
 log_info() {
@@ -14,6 +15,10 @@ log_info() {
 
 log_success() {
     echo -e "${GREEN}[SUCCESS]${NC} $1"
+}
+
+log_warning() {
+    echo -e "${YELLOW}[WARNING]${NC} $1"
 }
 
 # Kill existing port forwards
@@ -47,11 +52,13 @@ sleep 5
 
 log_success "Port forwards started!"
 
-# Start Angular frontend
-log_info "Starting Angular frontend..."
-cd frontend/legacy-angular
-npm start > /dev/null 2>&1 &
-cd ../..
+# Start the web app: host and all remotes on ports 4200 to 4204
+if [ -d "frontend/web/node_modules" ]; then
+    log_info "Starting web app dev servers..."
+    (cd frontend/web && NX_API_BASE_URL=http://localhost:8010 npm start > /dev/null 2>&1 &)
+else
+    log_warning "Web app not started. Run 'npm ci' in frontend/web first."
+fi
 
 sleep 3
 
@@ -62,7 +69,7 @@ echo "🎉  ALL SERVICES STARTED!"
 echo "🎉 ==============================================="
 echo ""
 echo "🌐 FRONTEND APPLICATION:"
-echo "   Angular Client: http://localhost:4200"
+echo "   Web App: http://localhost:4200"
 echo ""
 echo "🔗 API GATEWAY:"
 echo "   API Gateway: http://localhost:8010"

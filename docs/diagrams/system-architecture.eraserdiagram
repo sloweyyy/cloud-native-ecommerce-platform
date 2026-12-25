@@ -2,12 +2,12 @@
 
 // ==================== FRONTEND LAYER ====================
 Frontend Layer [color: blue] {
-  Angular Client [icon: angular]
-  
-  Micro Frontends (Module Federation) {
+  // frontend/web: React micro-frontends
+  React Web App (Module Federation) {
     Host Shell [icon: react]
     Store MFE [icon: react]
     Checkout MFE [icon: react]
+    Admin MFE [icon: react]
     Account MFE [icon: react]
   }
 }
@@ -68,11 +68,11 @@ Container Orchestration [color: red] {
 // =====================================================
 
 // Frontend Flow
-Angular Client > Ocelot API Gateway : HTTP
 Host Shell > Ocelot API Gateway : HTTP
 Store MFE > Host Shell : Loads
 Checkout MFE > Host Shell : Loads
 Account MFE > Host Shell : Loads
+Admin MFE > Host Shell : Loads
 
 // Gateway to Services
 Ocelot API Gateway > Catalog API : Routes

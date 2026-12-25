@@ -357,11 +357,11 @@ initialize_localstack_s3() {
 
     # Run the initialization script
     log_info "Creating S3 bucket and uploading product images..."
-    if bash scripts/init-localstack-s3.sh ecommerce-product-images http://localhost:4566 frontend/legacy-angular/src/images/products; then
+    if bash scripts/init-localstack-s3.sh ecommerce-product-images http://localhost:4566 assets/product-images; then
         log_success "LocalStack S3 bucket initialized with product images"
     else
         log_warning "LocalStack S3 initialization failed, you may need to run it manually"
-        log_info "Manual command: bash scripts/init-localstack-s3.sh ecommerce-product-images http://localhost:4566 frontend/legacy-angular/src/images/products"
+        log_info "Manual command: bash scripts/init-localstack-s3.sh ecommerce-product-images http://localhost:4566 assets/product-images"
     fi
 
     echo ""
@@ -473,7 +473,7 @@ verify_api_services() {
     
     # Check Catalog API
     log_info "Testing Catalog API..."
-    if curl -s -f http://localhost:8000/health > /dev/null 2>&1 || \
+    if curl -s -f http://localhost:8000/health/ready > /dev/null 2>&1 || \
        docker logs catalog.api 2>&1 | grep -q "Now listening on"; then
         log_success "Catalog API is responding"
     else
@@ -483,7 +483,7 @@ verify_api_services() {
     
     # Check Basket API
     log_info "Testing Basket API..."
-    if curl -s -f http://localhost:8001/health > /dev/null 2>&1 || \
+    if curl -s -f http://localhost:8001/health/ready > /dev/null 2>&1 || \
        docker logs basket.api 2>&1 | grep -q "Now listening on"; then
         log_success "Basket API is responding"
     else
@@ -502,7 +502,7 @@ verify_api_services() {
     
     # Check Ordering API
     log_info "Testing Ordering API..."
-    if curl -s -f http://localhost:8003/health > /dev/null 2>&1 || \
+    if curl -s -f http://localhost:8003/health/ready > /dev/null 2>&1 || \
        docker logs ordering.api 2>&1 | grep -q "Now listening on"; then
         log_success "Ordering API is responding"
     else

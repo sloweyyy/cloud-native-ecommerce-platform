@@ -6,8 +6,8 @@ out of sync.
 
 ## Automated updates (Dependabot)
 
-`.github/dependabot.yml` manages five ecosystems on a weekly (Monday) schedule:
-NuGet, npm (`/client` and `/micro-frontends`), Docker, and GitHub Actions.
+`.github/dependabot.yml` manages four ecosystems on a weekly (Monday) schedule:
+NuGet, npm (`/frontend/web`), Docker, and GitHub Actions.
 
 - **Grouping** — non-major bumps are batched into a single `minor-and-patch` PR
   per ecosystem (Docker and GitHub Actions each group into one PR) to cut review

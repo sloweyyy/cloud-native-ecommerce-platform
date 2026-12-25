@@ -40,7 +40,7 @@ The browser application signs users in against Azure AD B2C through MSAL (<Src p
 | <Src path="src/ApiGateways/Ocelot.ApiGateway" tree /> | The Ocelot gateway, with one route file per environment |
 | <Src path="src/BuildingBlocks" tree /> | `Common.Mediator` (CQRS dispatcher), `Common.Logging` (Serilog setup), `EventBus.Messages` (integration event contracts) |
 | <Src path="deploy" tree /> | Kubernetes manifests, Helm charts, Istio, Grafana dashboards, Terraform, CloudFormation |
-| <Src path="frontend" tree /> | `web/` (React micro-frontends, current) and `legacy-angular/` (deprecated SPA) |
+| <Src path="frontend" tree /> | `web/` (React micro-frontends) |
 | <Src path="tests/load/k6" tree /> | k6 load-test scripts |
 
 NuGet versions are centrally managed in <Src path="Directory.Packages.props" />, so no `.csproj` states a version.
@@ -157,5 +157,5 @@ Events are published straight from controllers with `IPublishEndpoint.Publish`, 
 | Validation | FluentValidation through a mediator pipeline behaviour, Ordering only | <span class="pill partial">Ordering only</span> |
 | Resilience | Polly retry for Ordering's startup migration, EF Core `EnableRetryOnFailure`, Discount migration retry loop, gRPC fallback in Basket | <span class="pill partial">partial</span> |
 | Authentication and authorization | None on the backend; MSAL in the frontend | <span class="pill gap">planned</span> |
-| Health checks | Packages referenced (`AspNetCore.HealthChecks.*`) but no endpoints are mapped | <span class="pill gap">planned</span> |
+| Health checks | `/health/live` and `/health/ready` in the gateway, Catalog, Basket and Ordering (<Src path="src/BuildingBlocks/Common.Api" tree />); Discount has a TCP probe | <span class="pill partial">partial: no probes in the Helm charts</span> |
 | Error handling | Developer exception page in Development; no ProblemDetails mapping | <span class="pill gap">gap</span> |

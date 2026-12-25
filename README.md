@@ -406,8 +406,7 @@ cloud-native-ecommerce-platform/
 │       └── EventBus.Messages/    #   Integration events (MassTransit contracts)
 │
 ├── frontend/
-│   ├── web/                      # Current web app: React micro-frontends (Nx + Module Federation)
-│   └── legacy-angular/           # Deprecated Angular SPA, kept for reference / migration history
+│   └── web/                      # Web app: React micro-frontends (Nx + Module Federation)
 │
 ├── deploy/                       # Everything needed to run the platform somewhere
 │   ├── k8s/                      # Raw Kubernetes manifests + deploy/validate scripts
@@ -420,6 +419,7 @@ cloud-native-ecommerce-platform/
 ├── tests/
 │   └── load/k6/                  # k6 smoke / load / stress / soak scenarios
 │
+├── assets/product-images/        # Seed product images, uploaded to S3 / LocalStack
 ├── docs/                         # Guides, architecture diagrams (eraser.io) and images
 ├── scripts/                      # Operational scripts: deploy, access, cleanup, debug, monitoring
 ├── tools/postman/                # API collections
@@ -618,11 +618,10 @@ The platform follows the **3 Pillars of Observability**:
 
 ### Health Checks
 
-All services expose health check endpoints:
+The API gateway, Catalog, Basket and Ordering have health endpoints (Discount is gRPC and has a TCP probe):
 
-- `/health` - Service health status
-- `/health/live` - Liveness probe
-- `/health/ready` - Readiness probe
+- `/health/live` - The process runs. No dependency checks
+- `/health/ready` - The service can serve requests: MongoDB, Redis or SQL Server answers
 
 ## ⚙️ CI/CD Pipeline
 

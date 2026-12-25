@@ -5,6 +5,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\Shared\HealthTestApp.cs" Link="Shared\HealthTestApp.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\src\ApiGateways\Ocelot.ApiGateway\ocelot.*.json" LinkBase="ocelot" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\src\BuildingBlocks\Common.Api\Common.Api.csproj" />
   </ItemGroup>
 
