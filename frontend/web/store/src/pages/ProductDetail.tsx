@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 import { Row, Col, Space, Divider, Button, Empty, Typography } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from '@tanstack/react-router';
+import { isAxiosError } from 'axios';
 
 import { useGetProductById } from '../services/products/hooks';
 import { useProductActions } from '../hooks/useProductActions';
@@ -35,6 +36,12 @@ function ProductDetail(props: ProductDetailProps) {
   } = useGetProductById(productId, {
     enabled: Boolean(productId),
   });
+
+  useEffect(() => {
+    if (error) {
+      console.error('Failed to load product:', error);
+    }
+  }, [error]);
 
   const product = (productData ?? null) as Product | null;
 
@@ -79,6 +86,9 @@ function ProductDetail(props: ProductDetailProps) {
   }
 
   if (isError || !product) {
+    const isNotFound =
+      !error || (isAxiosError(error) && error.response?.status === 404);
+
     return (
       <Space
         direction="vertical"
@@ -88,7 +98,9 @@ function ProductDetail(props: ProductDetailProps) {
       >
         <Empty
           description={
-            error?.message || "The product you're looking for doesn't exist."
+            isNotFound
+              ? "The product you're looking for doesn't exist."
+              : "We couldn't load this product. Please try again later."
           }
         />
         <Button

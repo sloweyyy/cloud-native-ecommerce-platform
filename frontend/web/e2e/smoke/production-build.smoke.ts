@@ -7,6 +7,7 @@ const pages = [
   { name: 'store', path: '/store', text: 'Smoke Lamp', port: 4201 },
   { name: 'checkout', path: '/checkout', text: 'Order Summary', port: 4202 },
   { name: 'account', path: '/account', text: 'My Profile', port: 4203 },
+  { name: 'order history', path: '/account/orders', text: '#7', port: 4203 },
   { name: 'admin', path: '/admin', text: 'Total Products', port: 4204 },
 ];
 

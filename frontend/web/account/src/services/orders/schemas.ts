@@ -22,8 +22,8 @@ export const orderItemResponseSchema = z.object({
  */
 export const orderResponseSchema = z.object({
   id: z.number(),
-  userName: z.string(),
-  totalPrice: z.number(),
+  userName: z.string().nullable(),
+  totalPrice: z.number().nullable(),
   orderDate: z.string().optional().nullable(),
   status: z.string().optional().nullable(),
   items: z.array(orderItemResponseSchema).optional().default([]),
@@ -62,8 +62,8 @@ export const orderItemSchema = z.object({
  */
 export const orderSchema = z.object({
   id: z.number(),
-  userName: z.string(),
-  totalPrice: z.number(),
+  userName: z.string().nullable(),
+  totalPrice: z.number().nullable(),
   orderDate: z.string().optional().nullable(),
   status: z.string().optional().nullable(),
   items: z.array(orderItemSchema),

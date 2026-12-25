@@ -20,6 +20,25 @@ const orderLine = {
   quantity: 2,
 };
 
+// The fields that the Ordering API sends. See OrderResponse.cs.
+const order = {
+  id: 7,
+  userName: 'smoke@example.com',
+  totalPrice: 20.5,
+  firstName: 'Smoke',
+  lastName: 'User',
+  emailAddress: 'smoke@example.com',
+  addressLine: null,
+  country: null,
+  state: null,
+  zipCode: null,
+  cardName: null,
+  cardNumber: null,
+  expiration: null,
+  cvv: null,
+  paymentMethod: null,
+};
+
 const responses: [RegExp, unknown][] = [
   [
     /\/Catalog\/GetAllProducts/,
@@ -28,10 +47,7 @@ const responses: [RegExp, unknown][] = [
   [/\/Catalog\/GetAllBrands/, [product.brands]],
   [/\/Catalog\/GetAllTypes/, [product.types]],
   [/\/Basket\//, { userName: 'smoke', items: [orderLine] }],
-  [
-    /\/Order\//,
-    [{ id: 7, userName: 'smoke', totalPrice: 20, items: [orderLine] }],
-  ],
+  [/\/Order\//, [order]],
   [
     /\/Activity/,
     { items: [], totalCount: 0, pageIndex: 0, pageSize: 10, totalPages: 0 },
