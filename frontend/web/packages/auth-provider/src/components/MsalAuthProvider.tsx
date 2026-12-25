@@ -83,10 +83,6 @@ export const MsalAuthProvider: React.FC<MsalAuthProviderProps> = ({
         const response = await msalInstance.handleRedirectPromise();
 
         if (response) {
-          console.log(
-            '[MSAL] Redirect login successful:',
-            response.account?.username
-          );
           // Set the active account
           msalInstance.setActiveAccount(response.account);
         } else {

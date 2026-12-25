@@ -5,6 +5,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import { AppInjectorProps } from '@ecommerce-platform/app-injector';
 import { useGetRecentActivities } from '../../services/activities';
 import type { Activity } from '../../services/activities';
+import { LoadError } from '../../components/shared';
 import ExportModal from '../../components/Activities/ExportModal';
 import ActivityStatistics from '../../components/Activities/ActivityStatistics';
 import ActivitiesHeader from '../../components/Activities/ActivitiesHeader';
@@ -58,6 +59,8 @@ function ActivitiesManagement(props: ActivitiesManagementProps) {
   const {
     data: activitiesData,
     isLoading,
+    isError,
+    isFetching,
     refetch,
   } = useGetRecentActivities({
     ...filterParams,
@@ -85,6 +88,7 @@ function ActivitiesManagement(props: ActivitiesManagementProps) {
     () => activitiesData?.items || [],
     [activitiesData?.items]
   );
+  const loadFailed = isError && activities.length === 0;
   const totalCount = useMemo(
     () => activitiesData?.totalCount || 0,
     [activitiesData?.totalCount]
@@ -206,7 +210,7 @@ function ActivitiesManagement(props: ActivitiesManagementProps) {
         onRefresh={handleRefresh}
       />
 
-      <ActivitiesStatsCards stats={stats} />
+      {!loadFailed && <ActivitiesStatsCards stats={stats} />}
 
       <ActivitiesFilters
         filtersExpanded={filtersExpanded}
@@ -227,7 +231,15 @@ function ActivitiesManagement(props: ActivitiesManagementProps) {
         onResetFilters={handleResetFilters}
       />
 
-      {viewMode === 'table' && (
+      {loadFailed && (
+        <LoadError
+          message="We couldn't load the activities"
+          isRetrying={isFetching}
+          onRetry={refetch}
+        />
+      )}
+
+      {!loadFailed && viewMode === 'table' && (
         <ActivitiesTable
           columns={columns}
           activities={filteredActivities}
@@ -245,7 +257,7 @@ function ActivitiesManagement(props: ActivitiesManagementProps) {
         />
       )}
 
-      {viewMode === 'statistics' && (
+      {!loadFailed && viewMode === 'statistics' && (
         <ActivityStatistics activities={activities} isLoading={isLoading} />
       )}
 

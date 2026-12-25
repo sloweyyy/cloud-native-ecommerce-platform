@@ -30,6 +30,8 @@ interface CartPreviewProps {
   visible: boolean;
   items?: CartItem[];
   isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 /**
@@ -151,6 +153,8 @@ const CartPreview: React.FC<CartPreviewProps> = ({
   visible,
   items = [],
   isLoading = false,
+  isError = false,
+  onRetry,
 }) => {
   const navigate = useNavigate();
 
@@ -217,6 +221,22 @@ const CartPreview: React.FC<CartPreviewProps> = ({
           style={{ padding: '48px 20px' }}
         >
           <Spin tip="Loading..." />
+        </Flex>
+      ) : isError && items.length === 0 ? (
+        <Flex
+          vertical
+          align="center"
+          justify="center"
+          style={{ padding: '40px 20px' }}
+        >
+          <Text type="danger">{"We couldn't load your cart"}</Text>
+          <Button
+            type="link"
+            onClick={() => onRetry?.()}
+            style={{ marginTop: 8 }}
+          >
+            Try again
+          </Button>
         </Flex>
       ) : items.length === 0 ? (
         <Flex

@@ -38,6 +38,7 @@ import {
   DataTable,
   FilterBar,
   EmptyState,
+  LoadError,
   SkeletonLoader,
 } from '../../components/shared';
 
@@ -63,6 +64,8 @@ function ProductsManagement(props: ProductsManagementProps) {
   const {
     data: productsData,
     isLoading,
+    isError,
+    isFetching,
     refetch,
   } = useGetAllProducts({
     pageIndex,
@@ -78,6 +81,7 @@ function ProductsManagement(props: ProductsManagementProps) {
     () => productsData?.data || [],
     [productsData?.data]
   );
+  const loadFailed = isError && products.length === 0;
   const total = useMemo(() => productsData?.count || 0, [productsData?.count]);
   const hasActiveFilters = useMemo(
     () => !!(brandFilter || typeFilter || search),
@@ -486,7 +490,14 @@ function ProductsManagement(props: ProductsManagementProps) {
 
       <Card bodyStyle={{ padding: 0 }}>
         {isLoading && <SkeletonLoader rows={5} />}
-        {!isLoading && products.length === 0 && (
+        {loadFailed && (
+          <LoadError
+            message="We couldn't load the products"
+            isRetrying={isFetching}
+            onRetry={refetch}
+          />
+        )}
+        {!isLoading && !loadFailed && products.length === 0 && (
           <Flex justify="center" style={{ padding: token.sizeUnit * 8 }}>
             <EmptyState
               title="No products found"

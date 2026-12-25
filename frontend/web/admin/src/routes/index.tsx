@@ -2,7 +2,7 @@ import React from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { Space, Typography, Row, Col, theme } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
-import { StatsCards } from '../components/shared';
+import { LoadError, StatsCards } from '../components/shared';
 import QuickActions from '../components/Dashboard/QuickActions';
 import RecentActivity from '../components/Dashboard/RecentActivity';
 import { useDashboardData } from '../components/Dashboard/useDashboardData';
@@ -16,8 +16,15 @@ export const Route = createFileRoute('/')({
 function Dashboard() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
-  const { statistics, recentActivities, isLoadingActivities } =
-    useDashboardData();
+  const {
+    statistics,
+    recentActivities,
+    isLoadingActivities,
+    activitiesFailed,
+    hasError,
+    isRetrying,
+    retryFailed,
+  } = useDashboardData();
 
   function handleNavigateToProducts() {
     navigate({ to: '/products' });
@@ -47,6 +54,14 @@ function Dashboard() {
         </Text>
       </Space>
 
+      {hasError && (
+        <LoadError
+          message="We couldn't load all dashboard data"
+          isRetrying={isRetrying}
+          onRetry={retryFailed}
+        />
+      )}
+
       <StatsCards statistics={statistics} />
 
       <Row gutter={[token.sizeUnit * 2, token.sizeUnit * 2]}>
@@ -62,6 +77,7 @@ function Dashboard() {
           <RecentActivity
             activities={recentActivities}
             isLoading={isLoadingActivities}
+            isError={activitiesFailed}
             onViewAll={handleViewAllActivities}
             onActivityClick={handleViewAllActivities}
           />

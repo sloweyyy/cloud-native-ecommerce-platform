@@ -7,7 +7,7 @@ const { Text } = Typography;
 
 type StatsCardProps = {
   title: string;
-  value: number;
+  value: number | string;
   iconType?: IconType | string;
   icon?: React.ReactNode;
   prefix?: string | React.ReactNode;

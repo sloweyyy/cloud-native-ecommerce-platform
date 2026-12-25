@@ -1,5 +1,14 @@
 import React, { useMemo } from 'react';
-import { Typography, Card, Button, Table, Tag, Space, Skeleton } from 'antd';
+import {
+  Alert,
+  Typography,
+  Card,
+  Button,
+  Table,
+  Tag,
+  Space,
+  Skeleton,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { OrdersViewProps } from '../types';
 import type { Order } from '../../services/orders';
@@ -15,15 +24,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 function OrdersView(props: OrdersViewProps) {
-  const { orders, isLoading, onNavigate, onError } = props;
-
-  function handleViewOrder(orderId: number) {
-    try {
-      onNavigate?.(`/account/orders/${orderId}`);
-    } catch (error) {
-      onError?.(error as Error);
-    }
-  }
+  const { orders, isLoading, isError, isRetrying, onRetry } = props;
 
   const columns = useMemo<ColumnsType<Order>>(
     () => [
@@ -77,17 +78,8 @@ function OrdersView(props: OrdersViewProps) {
           );
         },
       },
-      {
-        title: 'Action',
-        key: 'action',
-        render: (_: unknown, record: Order) => (
-          <Button type="link" onClick={() => handleViewOrder(record.id)}>
-            View Details
-          </Button>
-        ),
-      },
     ],
-    [onNavigate, onError]
+    []
   );
 
   // Early return for loading state
@@ -101,6 +93,22 @@ function OrdersView(props: OrdersViewProps) {
           <Skeleton active />
         </Space>
       </Card>
+    );
+  }
+
+  if (isError && orders.length === 0) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="We couldn't load your orders"
+        description="Please try again in a moment."
+        action={
+          <Button size="small" loading={isRetrying} onClick={() => onRetry?.()}>
+            Try again
+          </Button>
+        }
+      />
     );
   }
 

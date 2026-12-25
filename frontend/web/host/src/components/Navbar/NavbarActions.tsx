@@ -13,6 +13,10 @@ interface NavbarActionsProps {
   cartItems?: CartItem[];
   /** Loading state for cart data */
   isLoading?: boolean;
+  /** True when the cart request failed */
+  isError?: boolean;
+  /** Loads the cart again */
+  onRetry?: () => void;
 }
 
 /**
@@ -29,6 +33,8 @@ function NavbarActions({
   basketCount = 0,
   cartItems = [],
   isLoading = false,
+  isError = false,
+  onRetry,
 }: NavbarActionsProps) {
   return (
     <Space size="large">
@@ -37,6 +43,8 @@ function NavbarActions({
         count={basketCount}
         items={cartItems}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={onRetry}
       />
 
       {/* User menu with login/logout */}

@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import MockAdapter from 'axios-mock-adapter';
 
 import { axiosClient } from '../services/httpClient';
 import OrdersPage from './Orders';
 
-// The fields that the Ordering API sends. See OrderResponse.cs.
+// The fields that the web apps use from OrderResponse.cs.
 function createOrder(id: number, overrides = {}) {
   return {
     id,
@@ -18,10 +18,6 @@ function createOrder(id: number, overrides = {}) {
     country: null,
     state: null,
     zipCode: null,
-    cardName: null,
-    cardNumber: null,
-    expiration: null,
-    cvv: null,
     paymentMethod: null,
     ...overrides,
   };
@@ -110,5 +106,37 @@ describe('OrdersPage', () => {
     renderPage();
 
     expect(await screen.findByText('No orders found')).toBeTruthy();
+  });
+
+  it('shows an error when the request fails, and can try again', async () => {
+    api.onGet(/Order\/john/).reply(500);
+    renderPage();
+
+    expect(
+      await screen.findByText("We couldn't load your orders")
+    ).toBeTruthy();
+    expect(screen.queryByText('No orders found')).toBeNull();
+
+    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('#7')).toBeTruthy();
+    expect(screen.queryByText("We couldn't load your orders")).toBeNull();
+  });
+
+  // The API cannot return one order, so there is no details page.
+  it('does not link to a details page', async () => {
+    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    renderPage();
+
+    expect(await screen.findByText('#7')).toBeTruthy();
+    expect(screen.queryByText('View Details')).toBeNull();
+  });
+
+  it('does not print the orders or the user', async () => {
+    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    renderPage();
+
+    expect(await screen.findByText('#7')).toBeTruthy();
+    expect(console.log).not.toHaveBeenCalled();
   });
 });

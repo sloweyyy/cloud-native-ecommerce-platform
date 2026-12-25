@@ -28,6 +28,7 @@ import {
   DataTable,
   FilterBar,
   EmptyState,
+  LoadError,
   SkeletonLoader,
   StatusBadge,
   StatsCards,
@@ -59,10 +60,14 @@ function OrdersManagement(props: OrdersManagementProps) {
   const { user } = useAuth();
   const currentUserName =
     routerUser?.username || user?.username || user?.email || user?.id || '';
-  const { data: orders = [], isLoading, refetch } = useGetAllOrders(
-    currentUserName || '',
-    { enabled: !!currentUserName }
-  );
+  const {
+    data: orders = [],
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetAllOrders(currentUserName || '', { enabled: !!currentUserName });
+  const loadFailed = isError && orders.length === 0;
   const { mutate: deleteOrder } = useDeleteOrder();
   const filteredOrders = useMemo(() => {
     if (!orders) return [];
@@ -343,28 +348,30 @@ function OrdersManagement(props: OrdersManagementProps) {
       </Row>
 
       {/* Statistics Cards */}
-      <StatsCards
-        statistics={[
-          {
-            title: 'Total Orders',
-            value: filteredOrders.length,
-            iconType: 'orders',
-          },
-          {
-            title: 'Total Revenue',
-            value: totalRevenue,
-            iconType: 'revenue',
-            precision: 2,
-          },
-          {
-            title: 'Average Order Value',
-            value: averageOrderValue,
-            prefix: '$',
-            precision: 2,
-          },
-        ]}
-        colSpan={{ xs: 24, sm: 8 }}
-      />
+      {!loadFailed && (
+        <StatsCards
+          statistics={[
+            {
+              title: 'Total Orders',
+              value: filteredOrders.length,
+              iconType: 'orders',
+            },
+            {
+              title: 'Total Revenue',
+              value: totalRevenue,
+              iconType: 'revenue',
+              precision: 2,
+            },
+            {
+              title: 'Average Order Value',
+              value: averageOrderValue,
+              prefix: '$',
+              precision: 2,
+            },
+          ]}
+          colSpan={{ xs: 24, sm: 8 }}
+        />
+      )}
 
       {/* Search and Filters */}
       <Card bodyStyle={{ padding: token.sizeUnit * 3 }}>
@@ -445,6 +452,12 @@ function OrdersManagement(props: OrdersManagementProps) {
       <Card bodyStyle={{ padding: 0 }}>
         {isLoading ? (
           <SkeletonLoader rows={5} />
+        ) : loadFailed ? (
+          <LoadError
+            message="We couldn't load the orders"
+            isRetrying={isFetching}
+            onRetry={refetch}
+          />
         ) : filteredOrders.length === 0 ? (
           <div style={{ padding: token.sizeUnit * 8 }}>
             <EmptyState

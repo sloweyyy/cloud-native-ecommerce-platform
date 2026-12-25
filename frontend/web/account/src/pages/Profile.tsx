@@ -21,8 +21,6 @@ function ProfilePage(props: ProfilePageProps) {
   const { appContext, onNavigate, onError } = config || {};
   const user = appContext?.user as AuthUser | undefined;
 
-  console.log('[ProfilePage] User from Azure AD B2C:', user);
-
   // Early return if no user data
   if (!user) {
     return (
