@@ -10,20 +10,9 @@
     "@semantic-release/commit-analyzer",
     "@semantic-release/release-notes-generator",
     [
-      "@semantic-release/changelog",
-      {
-        "changelogFile": "CHANGELOG.md"
-      }
-    ],
-    [
       "@semantic-release/github",
       {
-        "assets": [
-          {
-            "path": "CHANGELOG.md",
-            "label": "Changelog"
-          }
-        ]
+        "releaseBodyTemplate": "<%= nextRelease.notes %>\n\n## Docker images\n\nBuilt from this tag. They are available a few minutes after the release.\n\n- `ghcr.io/sloweyyy/cloud-native-ecommerce-platform/catalog-api:<%= nextRelease.version %>`\n- `ghcr.io/sloweyyy/cloud-native-ecommerce-platform/basket-api:<%= nextRelease.version %>`\n- `ghcr.io/sloweyyy/cloud-native-ecommerce-platform/discount-api:<%= nextRelease.version %>`\n- `ghcr.io/sloweyyy/cloud-native-ecommerce-platform/ordering-api:<%= nextRelease.version %>`\n- `ghcr.io/sloweyyy/cloud-native-ecommerce-platform/ocelot-gateway:<%= nextRelease.version %>`\n\n## Helm\n\nEach service has its own chart in `deploy/helm`. Example for Catalog:\n\n```bash\nhelm upgrade --install eshopping-catalog ./deploy/helm/catalog \\\n  --set image.registry=ghcr.io/sloweyyy/cloud-native-ecommerce-platform \\\n  --set image.repository=catalog-api \\\n  --set image.tag=<%= nextRelease.version %>\n```\n"
       }
     ]
   ],

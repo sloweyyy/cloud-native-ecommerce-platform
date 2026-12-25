@@ -21,6 +21,7 @@ flowchart LR
   main --> dock2["docker.yml: build, push to GHCR, Trivy"]
   main --> cd["cd.yml: ECR, then EKS via Helm"]
   main --> rel["release.yml: semantic-release"]
+  rel --> dock3["docker.yml on the version tag"]
   main --> sbom
   sched(["Weekly cron"]) --> dep["dependencies.yml"]
   sched --> sbom
@@ -33,13 +34,13 @@ flowchart LR
 | Workflow | Trigger | What it does |
 |---|---|---|
 | <Src path=".github/workflows/ci.yml" /> | push and PR to `main`/`develop` | Path filter decides which jobs run. Backend: `dotnet restore/build/test` with coverage summary. Security: Trivy filesystem scan (SARIF uploaded) and **CodeQL** for C# and JavaScript. Frontend: `npm ci` then `nx affected` lint, test and build in `frontend/web`. Docker build matrix for the 5 images. Helm lint, kube-score and a manifest validation script for `deploy/**`. One PR status comment, updated on each push. `ci-gate` sums up the result. |
-| <Src path=".github/workflows/docker.yml" /> | push to `main`/`develop`, tags `v*`, PR to `main` | Buildx matrix for 5 images (`linux/amd64`; arm64 was dropped because `protoc` segfaults under QEMU). Pushes to **GHCR**, including on PRs, (`ghcr.io/<repo>/<service>`) with branch, PR, semver, `main-<sha>` and `latest` tags. Then Trivy scans each pushed image and uploads SARIF to the Security tab. |
+| <Src path=".github/workflows/docker.yml" /> | push to `main`/`develop`, tags `v*`, PR to `main`, started by `release.yml` | Buildx matrix for 5 images (`linux/amd64`; arm64 was dropped because `protoc` segfaults under QEMU). Pushes to **GHCR**, including on PRs, (`ghcr.io/<repo>/<service>`) with branch, PR, semver, `main-<sha>` and `latest` tags. Then Trivy scans each pushed image and uploads SARIF to the Security tab. |
 | <Src path=".github/workflows/cd.yml" /> | push to `main`, tags `v*`, manual (choose env and region) | Assumes an AWS role over **OIDC**, builds `linux/amd64` images, pushes to **ECR** (creating repos with scan-on-push), Trivy-scans them, then deploys DB, service and gateway charts to EKS with Helm, runs the S3 URL migration and a smoke check. |
 | <Src path=".github/workflows/terraform.yml" /> | PR or push touching `deploy/terraform/**` | `terraform fmt -check`, `init -backend=false` + `validate`, TFLint, Trivy IaC scan (non-blocking), and on PRs `plan` posted as a comment. |
 | <Src path=".github/workflows/k8s-deployment-test.yml" /> | PR touching deploy paths, manual | Starts Minikube, builds the 5 images and loads them, runs `deploy/k8s/deploy-all.sh`, waits for pods, checks service connectivity and endpoints, collects logs on failure, and comments a report. |
 | <Src path=".github/workflows/sbom-and-license.yml" /> | push and PR to `main`, weekly | Builds each image, generates an **SPDX SBOM with Syft** (`anchore/sbom-action`), scans it with **Grype** (`anchore/scan-action`, cutoff `high`, non-blocking). License report for NuGet and npm, with `license-checker --failOn "GPL-3.0;AGPL-3.0"`. |
-| <Src path=".github/workflows/release.yml" /> | push to `main`, manual | Runs **semantic-release** (Angular commit convention, <Src path=".releaserc.json" />). When a version is due: creates the tag and GitHub release, opens a CHANGELOG PR, notifies Slack and opens an announcement issue. |
-| <Src path=".github/workflows/dependabot-auto-merge.yml" /> | `pull_request` from bots | Approves and enables squash auto-merge for Dependabot **patch/minor** bumps, and comments once on majors. Enables auto-merge for `github-actions[bot]` PRs that only change `CHANGELOG.md`; a person still approves the workflow run and the PR. Auto-merge stays off unless `ci-gate` and `website-build` are both required checks on the base branch. |
+| <Src path=".github/workflows/release.yml" /> | push to `main`, manual | Runs **semantic-release** (Angular commit convention, <Src path=".releaserc.json" />). When a version is due: creates the `vX.Y.Z` tag and the GitHub release, starts `docker.yml` on that tag to publish the `X.Y.Z` images, and notifies Slack if the webhook secret is set. One release runs at a time. |
+| <Src path=".github/workflows/dependabot-auto-merge.yml" /> | `pull_request` from bots | Approves and enables squash auto-merge for Dependabot **patch/minor** bumps, and comments once on majors. Auto-merge stays off unless `ci-gate` and `website-build` are both required checks on the base branch. |
 | <Src path=".github/workflows/dependencies.yml" /> | Mondays 06:00 UTC, manual | `dotnet list package --vulnerable --include-transitive` and `npm audit` in `frontend/web`. Informational. |
 | <Src path=".github/workflows/performance-test.yml" /> | manual only | Builds and starts Catalog, Basket, Ordering and the gateway on the runner, then runs a k6 script chosen by `test_type` (`smoke`, `stress`, `spike`, `soak`) and uploads results. |
 

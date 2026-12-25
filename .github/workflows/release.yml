@@ -16,259 +16,75 @@ on:
           - major
           - prerelease
 
-permissions:
-  contents: write
-  packages: write
-  pull-requests: write
-  issues: write
+# One release at a time. Two parallel runs could mark the older version Latest.
+# A waiting run may be replaced by a newer one, which then covers its commits.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
 
 jobs:
-  analyze-changes:
+  release:
     runs-on: ubuntu-latest
     outputs:
-      should_release: ${{ steps.semantic.outputs.new_release_published }}
-      new_version: ${{ steps.semantic.outputs.new_release_version }}
-      release_notes: ${{ steps.semantic.outputs.new_release_notes }}
+      version: ${{ steps.semantic.outputs.version }}
+    permissions:
+      contents: write       # tag and GitHub release
+      issues: write         # semantic-release comments and labels
+      pull-requests: write  # semantic-release comments and labels
+      actions: write        # start docker.yml
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
-      
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '24.x'
-      
+
       - name: Install semantic-release
         # Majors are pinned. A newer Node version would otherwise pull in new majors.
-        run: |
-          npm install -g semantic-release@25 @semantic-release/changelog@7 @semantic-release/git@11 @semantic-release/github@12
-      
+        run: npm install -g semantic-release@25 @semantic-release/github@12
+
+      # Creates the only tag (vX.Y.Z) and the only GitHub release for a version.
+      # The release text is in .releaserc.json.
       - name: Run semantic-release
         id: semantic
+        # This shell sets pipefail, so a failed release is not hidden by tee.
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npx semantic-release | tee semantic-output.txt
+          status=0
+          npx semantic-release | tee semantic-output.txt || status=$?
+          # The tag exists even if a later step, such as a PR comment, failed.
+          version=$(sed -nE 's/.*Created tag v([0-9]+\.[0-9]+\.[0-9]+[-a-zA-Z0-9.]*).*/\1/p' semantic-output.txt | tail -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
-          version=$(grep -Eo "(next release version is|Published release) [0-9]+\.[0-9]+\.[0-9]+([-a-zA-Z0-9\.]+)?" semantic-output.txt | tail -1 | awk '{print $NF}')
-
-          if [ -n "$version" ]; then
-            echo "new_release_published=true" >> $GITHUB_OUTPUT
-            echo "new_release_version=$version" >> $GITHUB_OUTPUT
-            echo "new_release_notes=Semantic Release published $version" >> $GITHUB_OUTPUT
-          else
-            echo "new_release_published=false" >> $GITHUB_OUTPUT
-          fi
-
-  create-release:
-    runs-on: ubuntu-latest
-    needs: analyze-changes
-    if: needs.analyze-changes.outputs.should_release == 'true'
-    outputs:
-      version: ${{ needs.analyze-changes.outputs.new_version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
-      
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      
-      - name: Generate changelog
-        id: changelog
-        run: |
-          # Get previous tag
-          previous_tag=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-          
-          if [ -z "$previous_tag" ]; then
-            echo "No previous tag found, generating full changelog"
-            git log --pretty=format:"- %s (%h)" > CHANGELOG_TEMP.md
-          else
-            echo "Generating changelog since $previous_tag"
-            git log $previous_tag..HEAD --pretty=format:"- %s (%h)" > CHANGELOG_TEMP.md
-          fi
-          
-          # Categorize commits
-          cat > RELEASE_NOTES.md << EOF
-          ## What's Changed
-          
-          ### 🚀 Features
-          $(grep -i "feat\|feature" CHANGELOG_TEMP.md || echo "- No new features")
-          
-          ### 🐛 Bug Fixes
-          $(grep -i "fix\|bug" CHANGELOG_TEMP.md || echo "- No bug fixes")
-          
-          ### 🔧 Improvements
-          $(grep -i "improve\|enhance\|refactor" CHANGELOG_TEMP.md || echo "- No improvements")
-          
-          ### 📚 Documentation
-          $(grep -i "doc\|readme" CHANGELOG_TEMP.md || echo "- No documentation updates")
-          
-          ### 🔐 Security
-          $(grep -i "security\|vulnerability" CHANGELOG_TEMP.md || echo "- No security updates")
-          
-          ### 🏗️ Infrastructure
-          $(grep -i "ci\|cd\|workflow\|docker\|k8s\|helm" CHANGELOG_TEMP.md || echo "- No infrastructure changes")
-          
-          ### Other Changes
-          $(grep -v -i "feat\|feature\|fix\|bug\|improve\|enhance\|refactor\|doc\|readme\|security\|vulnerability\|ci\|cd\|workflow\|docker\|k8s\|helm" CHANGELOG_TEMP.md || echo "- No other changes")
-          
-          ## Docker Images
-          All services are available as Docker images:
-          - \`ghcr.io/${{ github.repository }}/catalog-api:${{ needs.analyze-changes.outputs.new_version }}\`
-          - \`ghcr.io/${{ github.repository }}/basket-api:${{ needs.analyze-changes.outputs.new_version }}\`
-          - \`ghcr.io/${{ github.repository }}/discount-api:${{ needs.analyze-changes.outputs.new_version }}\`
-          - \`ghcr.io/${{ github.repository }}/ordering-api:${{ needs.analyze-changes.outputs.new_version }}\`
-          - \`ghcr.io/${{ github.repository }}/ocelot-gateway:${{ needs.analyze-changes.outputs.new_version }}\`
-          
-          ## Helm Deployment
-          \`\`\`bash
-          helm upgrade --install ecommerce-platform ./deploy/helm/platform \\
-            --set global.image.tag=${{ needs.analyze-changes.outputs.new_version }}
-          \`\`\`
-          
-          **Full Changelog**: https://github.com/${{ github.repository }}/compare/$previous_tag...${{ needs.analyze-changes.outputs.new_version }}
-          EOF
-      
-      - name: Create and push tag
-        run: |
-          git tag ${{ needs.analyze-changes.outputs.new_version }}
-          git push origin ${{ needs.analyze-changes.outputs.new_version }}
-      
-      - name: Create GitHub Release
+      # A tag pushed with GITHUB_TOKEN starts no workflow, but a dispatch does.
+      # If this step did not run, start docker.yml by hand on the version tag.
+      - name: Build the images for the version tag
+        if: ${{ !cancelled() && steps.semantic.outputs.version != '' }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PRERELEASE_FLAG=""
-          VERSION="${{ needs.analyze-changes.outputs.new_version }}"
-          if [[ "$VERSION" == *beta* ]] || [[ "$VERSION" == *alpha* ]] || [[ "$VERSION" == *rc* ]]; then
-            PRERELEASE_FLAG="--prerelease"
-          fi
-          gh release create "$VERSION" \
-            --title "Release $VERSION" \
-            --notes-file RELEASE_NOTES.md \
-            $PRERELEASE_FLAG
-
-  update-changelog:
-    runs-on: ubuntu-latest
-    needs: [analyze-changes, create-release]
-    if: needs.analyze-changes.outputs.should_release == 'true'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generate release notes (job-local)
-        id: changelog
-        run: |
-          previous_tag=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-
-          if [ -z "$previous_tag" ]; then
-            echo "No previous tag found, generating full changelog"
-            git log --pretty=format:"- %s (%h)" > CHANGELOG_TEMP.md
-          else
-            echo "Generating changelog since $previous_tag"
-            git log $previous_tag..HEAD --pretty=format:"- %s (%h)" > CHANGELOG_TEMP.md
-          fi
-
-          cat > RELEASE_NOTES.md << EOF
-          ## What's Changed
-          
-          ### 🚀 Features
-          $(grep -i "feat\\|feature" CHANGELOG_TEMP.md || echo "- No new features")
-          
-          ### 🐛 Bug Fixes
-          $(grep -i "fix\\|bug" CHANGELOG_TEMP.md || echo "- No bug fixes")
-          
-          ### 🔧 Improvements
-          $(grep -i "improve\\|enhance\\|refactor" CHANGELOG_TEMP.md || echo "- No improvements")
-          
-          ### 📚 Documentation
-          $(grep -i "doc\\|readme" CHANGELOG_TEMP.md || echo "- No documentation updates")
-          
-          ### 🔐 Security
-          $(grep -i "security\\|vulnerability" CHANGELOG_TEMP.md || echo "- No security updates")
-          
-          ### 🏗️ Infrastructure
-          $(grep -i "ci\\|cd\\|workflow\\|docker\\|k8s\\|helm" CHANGELOG_TEMP.md || echo "- No infrastructure changes")
-          
-          ### Other Changes
-          $(grep -v -i "feat\\|feature\\|fix\\|bug\\|improve\\|enhance\\|refactor\\|doc\\|readme\\|security\\|vulnerability\\|ci\\|cd\\|workflow\\|docker\\|k8s\\|helm" CHANGELOG_TEMP.md || echo "- No other changes")
-          
-          ## Docker Images
-          All services are available as Docker images:
-          - `ghcr.io/${{ github.repository }}/catalog-api:${{ needs.analyze-changes.outputs.new_version }}`
-          - `ghcr.io/${{ github.repository }}/basket-api:${{ needs.analyze-changes.outputs.new_version }}`
-          - `ghcr.io/${{ github.repository }}/discount-api:${{ needs.analyze-changes.outputs.new_version }}`
-          - `ghcr.io/${{ github.repository }}/ordering-api:${{ needs.analyze-changes.outputs.new_version }}`
-          - `ghcr.io/${{ github.repository }}/ocelot-gateway:${{ needs.analyze-changes.outputs.new_version }}`
-          
-          ## Helm Deployment
-          ```bash
-          helm upgrade --install ecommerce-platform ./deploy/helm/platform \
-            --set global.image.tag=${{ needs.analyze-changes.outputs.new_version }}
-          ```
-          
-          **Full Changelog**: https://github.com/${{ github.repository }}/compare/$previous_tag...${{ needs.analyze-changes.outputs.new_version }}
-          EOF
-      
-      - name: Update CHANGELOG.md
-        run: |
-          # Create or update CHANGELOG.md
-          if [ ! -f CHANGELOG.md ]; then
-            cat > CHANGELOG.md << EOF
-          # Changelog
-          
-          All notable changes to this project will be documented in this file.
-          
-          The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-          and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-          
-          EOF
-          fi
-          
-          # Prepare new entry
-          cat > NEW_ENTRY.md << EOF
-          ## [${{ needs.analyze-changes.outputs.new_version }}] - $(date +%Y-%m-%d)
-          
-          $(cat RELEASE_NOTES.md)
-          
-          EOF
-          
-          # Insert new entry after the header
-          sed -i '/^# Changelog/r NEW_ENTRY.md' CHANGELOG.md
-          
-          # Clean up
-          rm -f NEW_ENTRY.md RELEASE_NOTES.md CHANGELOG_TEMP.md
-
-      - name: Create changelog pull request
-        uses: peter-evans/create-pull-request@v8
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          branch: changelog/${{ needs.analyze-changes.outputs.new_version }}
-          title: "docs: update changelog for ${{ needs.analyze-changes.outputs.new_version }}"
-          # No skip instruction here: a skipped ci-gate would block this PR.
-          commit-message: "docs: update changelog for ${{ needs.analyze-changes.outputs.new_version }}"
-          body: |
-            Automated changelog update for ${{ needs.analyze-changes.outputs.new_version }}.
-          add-paths: |
-            CHANGELOG.md
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.semantic.outputs.version }}
+        run: gh workflow run docker.yml --ref "v$VERSION"
 
   notify-release:
     runs-on: ubuntu-latest
-    needs: [analyze-changes, create-release, update-changelog]
-    if: needs.analyze-changes.outputs.should_release == 'true'
+    needs: release
+    if: needs.release.outputs.version != ''
+    permissions: {}
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
+      # The secret is optional.
       - name: Notify Slack
+        if: env.SLACK_WEBHOOK_URL != ''
         uses: 8398a7/action-slack@v3
         with:
           status: custom
@@ -277,11 +93,11 @@ jobs:
               attachments: [{
                 color: 'good',
                 title: '🎉 New Release Published!',
-                text: `Version ${{ needs.analyze-changes.outputs.new_version }} has been released`,
+                text: `Version ${{ needs.release.outputs.version }} has been released`,
                 fields: [
                   {
                     title: 'Release Notes',
-                    value: 'https://github.com/${{ github.repository }}/releases/tag/${{ needs.analyze-changes.outputs.new_version }}',
+                    value: 'https://github.com/${{ github.repository }}/releases/tag/v${{ needs.release.outputs.version }}',
                     short: true
                   },
                   {
@@ -292,43 +108,3 @@ jobs:
                 ]
               }]
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-      
-      - name: Create announcement issue
-        uses: actions/github-script@v9
-        with:
-          script: |
-            github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `🎉 Release ${{ needs.analyze-changes.outputs.new_version }} is now available!`,
-              body: `## New Release Available
-
-            **Version:** ${{ needs.analyze-changes.outputs.new_version }}
-            **Release Date:** ${new Date().toISOString().split('T')[0]}
-
-            ### 🚀 Quick Start
-            \`\`\`bash
-            # Pull the latest Docker images
-            docker pull ghcr.io/${{ github.repository }}/catalog-api:${{ needs.analyze-changes.outputs.new_version }}
-            docker pull ghcr.io/${{ github.repository }}/basket-api:${{ needs.analyze-changes.outputs.new_version }}
-            docker pull ghcr.io/${{ github.repository }}/discount-api:${{ needs.analyze-changes.outputs.new_version }}
-            docker pull ghcr.io/${{ github.repository }}/ordering-api:${{ needs.analyze-changes.outputs.new_version }}
-            docker pull ghcr.io/${{ github.repository }}/ocelot-gateway:${{ needs.analyze-changes.outputs.new_version }}
-
-            # Deploy with Helm
-            helm upgrade --install ecommerce-platform ./deploy/helm/platform \\
-              --set global.image.tag=${{ needs.analyze-changes.outputs.new_version }}
-            \`\`\`
-
-            ### 📖 What's New
-            Check out the [full release notes](https://github.com/${{ github.repository }}/releases/tag/${{ needs.analyze-changes.outputs.new_version }}) for detailed information about this release.
-
-            ### 🐛 Found an Issue?
-            If you encounter any problems with this release, please [create an issue](https://github.com/${{ github.repository }}/issues/new/choose).
-
-            ---
-            *This issue was automatically created by the release workflow.*`,
-              labels: ['announcement', 'release']
-            }) 

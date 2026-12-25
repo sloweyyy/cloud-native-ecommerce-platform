@@ -1,4 +1,7 @@
 # Changelog
+
+From 0.11.13 on, see the [GitHub releases](https://github.com/sloweyyy/cloud-native-ecommerce-platform/releases).
+
 ## [0.11.12] - 2026-11-01
 
 ## What's Changed
