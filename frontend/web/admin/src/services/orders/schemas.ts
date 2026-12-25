@@ -8,6 +8,7 @@ export const orderItemResponseSchema = z.object({
   imageFile: z.string().optional().nullable(),
 });
 
+// The API can also send card fields. They are left out, so zod drops them.
 export const orderResponseSchema = z.object({
   id: z.number(),
   userName: z.string().optional().nullable(),
@@ -19,10 +20,6 @@ export const orderResponseSchema = z.object({
   country: z.string().optional().nullable(),
   state: z.string().optional().nullable(),
   zipCode: z.string().optional().nullable(),
-  cardName: z.string().optional().nullable(),
-  cardNumber: z.string().optional().nullable(),
-  expiration: z.string().optional().nullable(),
-  cvv: z.string().optional().nullable(),
   paymentMethod: z.number().optional().nullable(),
   orderDate: z.string().optional().nullable(),
   status: z.string().optional().nullable(),
@@ -66,9 +63,5 @@ export const updateOrderInputSchema = z.object({
   country: z.string().optional(),
   state: z.string().optional(),
   zipCode: z.string().optional(),
-  cardName: z.string().optional(),
-  cardNumber: z.string().optional(),
-  expiration: z.string().optional(),
-  cvv: z.string().optional(),
   paymentMethod: z.number().optional(),
 });

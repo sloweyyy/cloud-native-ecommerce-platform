@@ -33,7 +33,6 @@ const searchSerializer = createSearchSerializer([
 function InnerApp() {
   const { config } = useContext(RouterContext);
   const { user, isAuthenticated } = useAuth();
-  console.log('[store] user', user);
   const appContext = config?.appContext;
   const basePath = appContext?.basePath || getBasepath();
 

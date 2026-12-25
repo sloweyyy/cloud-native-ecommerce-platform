@@ -5,7 +5,7 @@ import type { IconType } from '../utils/iconUtils';
 
 type StatisticItem = {
   title: string;
-  value: number;
+  value: number | string;
   iconType?: IconType | string;
   icon?: React.ReactNode;
   prefix?: string | React.ReactNode;

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 
-import { Button, Space, Typography, Row, Col, message, Spin } from 'antd';
+import { Alert, Button, Space, Typography, Row, Col, message, Spin } from 'antd';
 import {
   ShoppingCartOutlined,
   ArrowLeftOutlined,
@@ -47,7 +47,13 @@ export default function Checkout(props: CheckoutProps) {
 
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { data: basketResponse, isLoading, refetch: refetchBasket } = useGetBasket();
+  const {
+    data: basketResponse,
+    isLoading,
+    isError,
+    isFetching,
+    refetch: refetchBasket,
+  } = useGetBasket();
   const basket = basketResponse?.data ?? null;
 
   const { mutate: checkout, isPending: isCheckingOut } = useCheckout();
@@ -152,6 +158,26 @@ export default function Checkout(props: CheckoutProps) {
       >
         <Spin size="large" />
       </Space>
+    );
+  }
+
+  if (isError && !basket) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="We couldn't load your cart"
+        description="Please try again in a moment."
+        action={
+          <Button
+            size="small"
+            loading={isFetching}
+            onClick={() => refetchBasket()}
+          >
+            Try again
+          </Button>
+        }
+      />
     );
   }
 

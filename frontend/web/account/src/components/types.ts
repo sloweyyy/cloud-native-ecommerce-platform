@@ -21,8 +21,11 @@ export interface ProfileViewProps extends AccountViewProps {
 /**
  * Props for OrdersView component
  */
-export interface OrdersViewProps extends AccountViewProps {
+export interface OrdersViewProps {
   orders: Order[];
   isLoading?: boolean;
+  isError?: boolean;
+  isRetrying?: boolean;
+  onRetry?: () => void;
 }
 

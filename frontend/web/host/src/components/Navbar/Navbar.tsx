@@ -25,7 +25,7 @@ function Navbar() {
   const { user } = useAuth();
 
   // Fetch basket data using React Query
-  const { items, itemCount, isLoading } = useBasket();
+  const { items, itemCount, isLoading, error, refetch } = useBasket();
 
   // Listen for cart updates from other modules (e.g., store)
   useEffect(() => {
@@ -140,6 +140,8 @@ function Navbar() {
               basketCount={itemCount}
               cartItems={cartItems}
               isLoading={isLoading}
+              isError={!!error}
+              onRetry={refetch}
             />
           </Flex>
         </Flex>

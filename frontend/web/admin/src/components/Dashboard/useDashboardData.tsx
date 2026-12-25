@@ -9,7 +9,7 @@ import type { IconType } from '../shared/utils/iconUtils';
 
 type StatisticItem = {
   title: string;
-  value: number;
+  value: number | string;
   iconType: IconType;
   loading: boolean;
   precision?: number;
@@ -24,10 +24,17 @@ type RecentActivityItem = {
   timeAgo: string;
 };
 
+// Shown in place of a number that did not load.
+const UNKNOWN = '—';
+
 export function useDashboardData(): {
   statistics: StatisticItem[];
   recentActivities: RecentActivityItem[];
   isLoadingActivities: boolean;
+  activitiesFailed: boolean;
+  hasError: boolean;
+  isRetrying: boolean;
+  retryFailed: () => void;
 } {
   const routeContext = useRouteContext({ from: '__root__' });
   const routerUser = routeContext?.auth?.user as
@@ -37,22 +44,30 @@ export function useDashboardData(): {
   const currentUserName =
     routerUser?.username || user?.username || user?.email || user?.id || '';
 
-  const { data: productsData, isLoading: isLoadingProducts } =
-    useGetAllProducts({
-      pageIndex: 1,
-      pageSize: 1,
-    });
+  const productsQuery = useGetAllProducts({ pageIndex: 1, pageSize: 1 });
+  const { data: productsData, isLoading: isLoadingProducts } = productsQuery;
 
-  const { data: orders = [], isLoading: isLoadingOrders } = useGetAllOrders(
-    currentUserName || '',
-    { enabled: !!currentUserName }
-  );
+  const ordersQuery = useGetAllOrders(currentUserName || '', {
+    enabled: !!currentUserName,
+  });
+  const { data: orders = [], isLoading: isLoadingOrders } = ordersQuery;
 
+  const activitiesQuery = useGetRecentActivities({
+    pageSize: 10,
+    pageIndex: 0,
+  });
   const { data: activitiesData, isLoading: isLoadingActivities } =
-    useGetRecentActivities({
-      pageSize: 10,
-      pageIndex: 0,
-    });
+    activitiesQuery;
+
+  const productsFailed = productsQuery.isError && !productsData;
+  const ordersFailed = ordersQuery.isError && !ordersQuery.data;
+  const activitiesFailed = activitiesQuery.isError && !activitiesData;
+
+  function retryFailed() {
+    if (productsFailed) productsQuery.refetch();
+    if (ordersFailed) ordersQuery.refetch();
+    if (activitiesFailed) activitiesQuery.refetch();
+  }
 
   const totalProducts = productsData?.count || 0;
   const totalOrders = orders.length;
@@ -68,26 +83,26 @@ export function useDashboardData(): {
     () => [
       {
         title: 'Total Products',
-        value: totalProducts,
+        value: productsFailed ? UNKNOWN : totalProducts,
         iconType: 'products' as const,
         loading: isLoadingProducts,
       },
       {
         title: 'Total Orders',
-        value: totalOrders,
+        value: ordersFailed ? UNKNOWN : totalOrders,
         iconType: 'orders' as const,
         loading: isLoadingOrders,
       },
       {
         title: 'Total Revenue',
-        value: totalRevenue,
+        value: ordersFailed ? UNKNOWN : totalRevenue,
         iconType: 'revenue' as const,
         precision: 2,
         loading: isLoadingOrders,
       },
       {
         title: 'Active Users',
-        value: uniqueUsers,
+        value: ordersFailed ? UNKNOWN : uniqueUsers,
         iconType: 'users' as const,
         loading: isLoadingOrders,
       },
@@ -99,6 +114,8 @@ export function useDashboardData(): {
       uniqueUsers,
       isLoadingProducts,
       isLoadingOrders,
+      productsFailed,
+      ordersFailed,
     ]
   );
 
@@ -121,5 +138,12 @@ export function useDashboardData(): {
     statistics,
     recentActivities,
     isLoadingActivities,
+    activitiesFailed,
+    hasError: productsFailed || ordersFailed || activitiesFailed,
+    isRetrying:
+      (productsFailed && productsQuery.isFetching) ||
+      (ordersFailed && ordersQuery.isFetching) ||
+      (activitiesFailed && activitiesQuery.isFetching),
+    retryFailed,
   };
 }

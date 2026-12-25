@@ -20,7 +20,7 @@ const orderLine = {
   quantity: 2,
 };
 
-// The fields that the Ordering API sends. See OrderResponse.cs.
+// The fields that the web apps use from OrderResponse.cs.
 const order = {
   id: 7,
   userName: 'smoke@example.com',
@@ -32,10 +32,6 @@ const order = {
   country: null,
   state: null,
   zipCode: null,
-  cardName: null,
-  cardNumber: null,
-  expiration: null,
-  cvv: null,
   paymentMethod: null,
 };
 

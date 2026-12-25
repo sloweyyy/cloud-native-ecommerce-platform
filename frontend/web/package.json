@@ -125,6 +125,7 @@
     "koa": "3.0.3",
     "picomatch": "^4.0.4",
     "smol-toml": "^1.7.1",
+    "undici": "^7.30.5",
     "websocket-driver": "^0.8.3"
   }
 }

@@ -36,7 +36,6 @@ export async function getUserProfile(request?: Request<GetUserProfileInput & { u
   const currentUser = request?.params?.user || getStoredUser();
 
   if (!currentUser) {
-    console.log('[User API] No authenticated user found');
     return null;
   }
 
@@ -88,8 +87,7 @@ export async function updateUserProfile(
 ) {
   console.warn(
     '[User API] updateUserProfile is not currently supported.',
-    'Profile updates should be done via Azure AD B2C portal.',
-    request.payload
+    'Profile updates should be done via Azure AD B2C portal.'
   );
 
   // Return current profile to indicate success (no actual update)
