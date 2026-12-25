@@ -61,7 +61,7 @@ flowchart TB
 
 Redis and RabbitMQ only use `service_started`. The services cover the remaining races themselves: Discount retries its migration 5 times, Ordering wraps its migration in a Polly back-off, and EF Core retries transient SQL errors.
 
-The APIs themselves have no health checks, because no service maps a health endpoint.
+The APIs have `/health/live` and `/health/ready`, but Compose does not use them as health checks.
 
 ## Dockerfiles
 

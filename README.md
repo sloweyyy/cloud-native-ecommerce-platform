@@ -618,11 +618,10 @@ The platform follows the **3 Pillars of Observability**:
 
 ### Health Checks
 
-All services expose health check endpoints:
+The API gateway, Catalog, Basket and Ordering have health endpoints (Discount is gRPC and has a TCP probe):
 
-- `/health` - Service health status
-- `/health/live` - Liveness probe
-- `/health/ready` - Readiness probe
+- `/health/live` - The process runs. No dependency checks
+- `/health/ready` - The service can serve requests: MongoDB, Redis or SQL Server answers
 
 ## ⚙️ CI/CD Pipeline
 

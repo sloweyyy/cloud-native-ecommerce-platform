@@ -1,3 +1,4 @@
+using Common.Api;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 
@@ -18,6 +19,8 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddOcelot();
+// No dependency checks: when one service is down, the gateway must still route to the others.
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
@@ -37,6 +40,8 @@ app.MapControllers();
 app.UseEndpoints(endpoints =>
 {
     endpoints.MapGet("/", async context => { await context.Response.WriteAsync("Hello Ocelot"); });
+    // Answered here, before Ocelot, so no route, auth or rate limit applies.
+    endpoints.MapHealthEndpoints();
 });
 
 await app.UseOcelot();

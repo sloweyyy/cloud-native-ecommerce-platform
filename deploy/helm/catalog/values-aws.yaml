@@ -63,7 +63,7 @@ serviceAccount:
 livenessProbe:
   enabled: true
   httpGet:
-    path: /health
+    path: /health/live
     port: 80
   initialDelaySeconds: 30
   periodSeconds: 10
@@ -73,7 +73,7 @@ livenessProbe:
 readinessProbe:
   enabled: true
   httpGet:
-    path: /ready
+    path: /health/ready
     port: 80
   initialDelaySeconds: 20
   periodSeconds: 5

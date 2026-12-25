@@ -83,6 +83,9 @@ builder.Services.AddMassTransit(config =>
     });
 });
 
+// Liveness and readiness
+builder.Services.AddOrderingHealthChecks();
+
 var app = builder.Build();
 
 // Must be first so it wraps every other middleware (replaces UseDeveloperExceptionPage).
@@ -102,5 +105,6 @@ app.UseCors("CorsPolicy");
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthEndpoints();
 
 app.Run();

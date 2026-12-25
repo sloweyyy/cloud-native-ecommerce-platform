@@ -11,8 +11,10 @@
 
   <ItemGroup>
     <PackageReference Include="Asp.Versioning.Mvc" />
-    <PackageReference Include="AspNetCore.HealthChecks.UI.Client" />
+    <PackageReference Include="AspNetCore.HealthChecks.MongoDb" />
     <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" />
+    <!-- Not used in code. The SDK loads it by name to get IRSA credentials on EKS. -->
+    <PackageReference Include="AWSSDK.SecurityToken" />
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.RabbitMQ" />
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" />
