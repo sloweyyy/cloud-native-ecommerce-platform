@@ -31,6 +31,7 @@ flowchart TB
     sql[("orderdb: mssql 2022")]
     mq{{"rabbitmq: 3-management-alpine"}}
     ls[("localstack: S3")]
+    kc["keycloak 26.8 :8180"]
   end
   subgraph ops["Tooling"]
     es[("elasticsearch 7.9.2")]
@@ -40,6 +41,7 @@ flowchart TB
   end
   gw --> cat & bas & ord
   bas --> dis
+  cat & bas & dis & ord -.->|keys| kc
   cat --> mongo & ls & mq
   bas --> redis & mq
   dis --> pg
@@ -58,6 +60,7 @@ flowchart TB
 | SQL Server | `grep -q 'SQL Server is now ready for client connections' /var/opt/mssql/log/errorlog` |
 | Elasticsearch | `curl -f http://localhost:9200/_cluster/health?wait_for_status=yellow` (120 s start period) |
 | LocalStack | `curl -f http://localhost:4566/_localstack/health` |
+| Keycloak | `GET /health/ready` on port 9000. No service waits for it |
 
 Redis and RabbitMQ only use `service_started`. The services cover the remaining races themselves: Discount retries its migration 5 times, Ordering wraps its migration in a Polly back-off, and EF Core retries transient SQL errors.
 

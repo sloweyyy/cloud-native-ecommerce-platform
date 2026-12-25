@@ -59,7 +59,7 @@ The Playwright suite is not wired into CI yet.
 
 ## Backend tests
 
-`dotnet test Ecommerce.sln` runs **124 tests** (95 unit, 29 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
+`dotnet test Ecommerce.sln` runs **176 tests** (95 unit, 81 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
 
 | Project | Tests | What it covers |
 |---|---|---|
@@ -71,6 +71,7 @@ The Playwright suite is not wired into CI yet.
 | `tests/integration/Ordering.IntegrationTests` | 16 | Migrations on a fresh and a legacy SQL Server (Testcontainers), dropped card columns, card fields from old clients and messages are ignored, fail-fast startup, readiness, consumer retries and error queue, no personal data in the logs, consumer idempotency via the MassTransit test harness |
 | `tests/integration/Catalog.IntegrationTests` | 4 | Seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
 | `tests/integration/Basket.IntegrationTests` | 4 | Checkout with and without card fields, readiness with Redis (Testcontainers) |
+| `tests/integration/Authentication.IntegrationTests` | 52 | Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with the local realm file (Testcontainers) |
 | `tests/integration/Discount.IntegrationTests` | 5 | Coupons survive restart, idempotent seeding, concurrent startups, startup waits for a late database (Testcontainers PostgreSQL) |
 
 ### End-to-end smoke test

@@ -1,0 +1,87 @@
+---
+title: Sign-in
+description: How the services check access tokens, how to sign in locally with Keycloak, and how to connect another OpenID Connect provider.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Src from '../../../components/Src.astro';
+
+The four services check access tokens with one shared setup, <Src path="src/BuildingBlocks/Common.Api/ApiAuthentication.cs" />. Keycloak is the default provider. Any OpenID Connect provider works through settings.
+
+<Aside type="caution" title="Not enforced yet">
+The services check a token when a request has one, but no endpoint requires sign-in yet. Requests without a token, or with a bad token, still work. The next changes add the rules, one service at a time.
+</Aside>
+
+## What is checked
+
+A token must have the right issuer, audience and signature, and an expiry time that has not passed. Clocks may differ by five minutes. No setting turns these checks off.
+
+| Rule | In code |
+|---|---|
+| Any signed-in user | `[Authorize]` |
+| Admin | `[Authorize(Policy = ApiAuthentication.AdminPolicy)]`: the role claim contains `admin` |
+| Owner or admin | `authorization.IsOwnerOrAdminAsync(User, userName)`: the name is exactly the `sub` claim. Return 403 when it is false |
+| Sign-in for every endpoint without a rule | `services.RequireSignInByDefault()`, not used yet |
+
+A missing or bad token gives 401. A wrong owner or role gives 403.
+
+## Sign in locally
+
+`docker compose up -d` starts Keycloak too. To start only Keycloak:
+
+```bash
+docker compose up -d --wait keycloak
+```
+
+The issuer is `http://localhost:8180/realms/ecommerce`. The realm file has two users:
+
+| User | Password | Role | `sub` |
+|---|---|---|---|
+| `customer` | `customer-local-only` | `customer` | `11111111-1111-4111-8111-111111111111` |
+| `admin` | `admin-local-only` | `admin` | `22222222-2222-4222-8222-222222222222` |
+
+Get a token on the command line and send it to an API:
+
+```bash
+TOKEN=$(curl -s http://localhost:8180/realms/ecommerce/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=ecommerce-scripts -d scope=openid \
+  -d username=customer -d password=customer-local-only | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8010/Order/11111111-1111-4111-8111-111111111111
+```
+
+An access token is valid for five minutes. The web client `ecommerce-web` uses the authorization code flow with PKCE and returns to `http://localhost:4200/auth/callback`.
+
+The admin console is at `http://localhost:8180`, with `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD` from <Src path=".env.example" />. Changes there are lost when the container is removed. To keep a change, edit the realm file, and then run `docker compose rm -sf keycloak` before the next start.
+
+In Kubernetes, run <Src path="deploy/k8s/port-forward.sh" />. It opens Keycloak on the same address.
+
+## Two realm files
+
+| File | Content | Used by |
+|---|---|---|
+| <Src path="deploy/k8s/base/identity/ecommerce-realm.json" /> | Roles, audience and the web client | Kubernetes base |
+| <Src path="deploy/k8s/components/local-sign-in/ecommerce-realm.json" /> | The same, plus the two users and the password grant for scripts | Docker Compose, the `local` and `ci` overlays |
+
+The passwords are public, so the second file must never reach a shared environment. In the base, Keycloak does not start until you create the Secret `keycloak-admin`. <Src path="deploy/k8s/check-sign-in-defaults.sh" /> fails when the base or a Helm chart has local accounts.
+
+## Connect another provider
+
+1. Register an API with the audience `ecommerce-api`, and a public web client with PKCE.
+2. Add the audience to the access tokens.
+3. Add a claim to the access token and the ID token: a top-level list with `admin` or `customer`. Only an operator may set it. It must not be a field that users can edit.
+4. Give the services these settings:
+
+| Setting | Value |
+|---|---|
+| `Authentication__Schemes__Bearer__Authority` | Public address of the provider. Required |
+| `Authentication__Schemes__Bearer__ValidAudiences__0` | The audience. Required |
+| `Authentication__RoleClaim` | Name of the role claim. Default: `roles` |
+| `Authentication__Schemes__Bearer__ValidIssuer` | Only when the issuer differs from the one in the provider's metadata |
+| `Authentication__Schemes__Bearer__MetadataAddress` | Only when the services read the metadata from another address |
+| `Authentication__Schemes__Bearer__RequireHttpsMetadata` | `false` is allowed only when `Authority` is on localhost |
+
+A service stops at startup when the authority or the audience is missing, or when a check is off. The Helm charts have the same settings under `authentication`, for example `--set authentication.authority=https://login.example.com/realms/ecommerce`. The install scripts read the address from `OIDC_AUTHORITY`.
+
+## When the provider is down
+
+The services start without the provider and read its keys with the first token. If they have no keys, a token counts as bad after about five seconds, and requests without a token are not affected. Keys that were read before stay in use.

@@ -59,6 +59,7 @@ export default defineConfig({
         {
           label: 'Building blocks',
           items: [
+            { slug: 'building-blocks/authentication' },
             { slug: 'building-blocks/mediator' },
             { slug: 'building-blocks/logging' },
             { slug: 'building-blocks/event-bus' },

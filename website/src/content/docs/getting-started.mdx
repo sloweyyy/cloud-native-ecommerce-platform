@@ -10,7 +10,7 @@ The quickest way to see the platform working is the Docker Compose stack at the 
 
 ## Prerequisites
 
-- Docker Desktop (or Docker Engine with the Compose plugin). Give it at least 6 GB of memory: Elasticsearch alone reserves 1 GB of heap by default, and SQL Server needs about 2 GB.
+- Docker Desktop (or Docker Engine with the Compose plugin). Give it at least 7 GB of memory: Elasticsearch alone reserves 1 GB of heap by default, SQL Server needs about 2 GB, and Keycloak about 600 MB.
 - On Apple Silicon, the SQL Server image runs under emulation, because <Src path="docker-compose.yml" /> pins `platform: linux/amd64` for `orderdb`.
 - Optional: the .NET 10 SDK (<Src path="global.json" /> pins `10.0.300` with `rollForward: latestFeature`) if you want to run services outside containers.
 
@@ -66,6 +66,7 @@ Catalog seeds brands, types and products from JSON files on first use, Discount 
 | RabbitMQ | `rabbitmq` | 5672, 15672 | Management UI on 15672 |
 | Elasticsearch 7.9.2 | `elasticsearch` | 9200 | Log sink, security disabled |
 | Kibana 7.9.2 | `kibana` | 5601 | Log exploration |
+| Keycloak | `keycloak` | 8180 | [Sign-in](/building-blocks/authentication/), only reachable from this machine |
 | LocalStack | `localstack` | 4566 | S3 emulation for product images |
 | pgAdmin | `pgadmin` | 5050 | PostgreSQL admin UI |
 | Portainer | `portainer` | 9000 | Container admin UI |
@@ -81,6 +82,9 @@ cd src/Services/Catalog/Catalog.API
 DatabaseSettings__ConnectionString="mongodb://localhost:27017" \
 DatabaseSettings__DatabaseName=CatalogDb \
 EventBusSettings__HostAddress="amqp://guest:guest@localhost:5672" \
+Authentication__Schemes__Bearer__Authority=http://localhost:8180/realms/ecommerce \
+Authentication__Schemes__Bearer__RequireHttpsMetadata=false \
+Authentication__Schemes__Bearer__ValidAudiences__0=ecommerce-api \
 ASPNETCORE_ENVIRONMENT=Development \
 dotnet run
 ```
@@ -92,6 +96,6 @@ With `ASPNETCORE_ENVIRONMENT=Development`, ASP.NET Core turns on DI scope valida
 ## Other ways to run it
 
 - **Kubernetes (Minikube):** <Src path="deploy/k8s/deploy-all.sh" /> applies the raw manifests and installs Istio with the Jaeger, Kiali and Grafana add-ons. See [Kubernetes and Helm](/infrastructure/kubernetes/).
-- **Helm:** <Src path="deploy/helm/install-helm.sh" /> installs the charts in <Src path="deploy/helm" tree />.
+- **Helm:** <Src path="deploy/helm/install-helm.sh" /> installs the charts in <Src path="deploy/helm" tree />. Set `OIDC_AUTHORITY` first, see [Sign-in](/building-blocks/authentication/).
 - **AWS:** <Src path="scripts/deploy/deploy-aws.sh" /> uses the CloudFormation templates, and <Src path="deploy/terraform" tree /> holds the Terraform alternative. See [AWS](/infrastructure/aws/).
 - **Frontend:** `cd frontend/web && npm ci && npx nx serve host`. The host serves on port 4200 and loads its remotes from ports 4201 to 4204. See [Micro-frontends](/micro-frontends/).
