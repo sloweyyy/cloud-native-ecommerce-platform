@@ -40,7 +40,9 @@ builder.Services.AddOpenTelemetry()
             });
     });
 
-builder.Services.AddControllers();
+// Without this option, an upload that is not a form returns 415 instead of 400.
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options => options.SuppressConsumesConstraintForFormFileParameters = true);
 
 // RFC 7807 problem details + shared exception -> status code mapping
 builder.Services.AddApiProblemDetails();
@@ -58,7 +60,7 @@ builder.Services.AddApiVersioning(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "Catalog.API", Version = "v1" });
+    c.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo { Title = "Catalog.API", Version = "v1" });
 });
 
 // Mapperly mappers are accessed via static ProductMapper.Instance — no DI registration needed.
@@ -103,7 +105,9 @@ if (useLocalStack && !string.IsNullOrEmpty(awsEndpointUrl))
         ServiceURL = awsEndpointUrl,
         ForcePathStyle = true,
         AuthenticationRegion = "us-east-1",
-        UseHttp = true
+        UseHttp = true,
+        // SDK v4 lowered the default from 4 retries to 2. Keep 4.
+        MaxErrorRetry = 4
     };
     builder.Services.AddSingleton<Amazon.S3.IAmazonS3>(sp =>
         new Amazon.S3.AmazonS3Client(s3Config));
@@ -134,8 +138,8 @@ else
     {
         Console.WriteLine($"[S3 Config] Creating S3 client with ServiceURL: {s3Config.ServiceURL}");
 
-        // Use FallbackCredentialsFactory to get credentials from environment/IRSA
-        var credentials = Amazon.Runtime.FallbackCredentialsFactory.GetCredentials();
+        // Use the default credential chain (environment, IRSA, profile, instance role)
+        var credentials = Amazon.Runtime.Credentials.DefaultAWSCredentialsIdentityResolver.GetCredentials();
         Console.WriteLine($"[S3 Config] Credentials type: {credentials?.GetType().Name ?? "null"}");
 
         var client = new Amazon.S3.AmazonS3Client(credentials, s3Config);

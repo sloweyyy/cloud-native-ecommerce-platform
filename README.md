@@ -341,7 +341,7 @@ For detailed deployment instructions, see [docs/deployment-guide.md](docs/deploy
 | **Pattern** | CQRS + in-house Mediator | - | Command/Query separation (`src/BuildingBlocks/Common.Mediator`) |
 | **ORM** | Entity Framework Core | 10.0 | Database abstraction |
 | **Mapping** | Riok.Mapperly | 4.1 | Source-generated DTO mapping (no reflection) |
-| **Validation** | FluentValidation | 11.12 | Input validation |
+| **Validation** | FluentValidation | 12.2 | Input validation |
 | **Communication** | gRPC + REST | - | Service communication |
 | **API Documentation** | Swagger/OpenAPI | 3.0 | Interactive docs |
 
