@@ -66,6 +66,30 @@ resources:
     cpu: 100m
     memory: 128Mi
 
+# Same paths and times as deploy/k8s/base. The startup probe allows 180 seconds.
+# Live: the process runs. Ready: the service can serve requests.
+startupProbe:
+  httpGet:
+    path: /health/live
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 36
+livenessProbe:
+  httpGet:
+    path: /health/live
+    port: http
+  periodSeconds: 15
+  timeoutSeconds: 3
+  failureThreshold: 3
+readinessProbe:
+  httpGet:
+    path: /health/ready
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
 autoscaling:
   enabled: false
   minReplicas: 1

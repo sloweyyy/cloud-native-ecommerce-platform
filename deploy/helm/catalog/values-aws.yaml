@@ -58,24 +58,3 @@ serviceAccount:
   # Annotation will be set via --set flag during deployment
   # annotations:
   #   eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/ROLE_NAME
-
-# Health checks
-livenessProbe:
-  enabled: true
-  httpGet:
-    path: /health/live
-    port: 80
-  initialDelaySeconds: 30
-  periodSeconds: 10
-  timeoutSeconds: 5
-  failureThreshold: 3
-
-readinessProbe:
-  enabled: true
-  httpGet:
-    path: /health/ready
-    port: 80
-  initialDelaySeconds: 20
-  periodSeconds: 5
-  timeoutSeconds: 3
-  failureThreshold: 3

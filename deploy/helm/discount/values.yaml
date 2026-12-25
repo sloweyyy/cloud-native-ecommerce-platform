@@ -66,6 +66,24 @@ resources:
     cpu: 100m
     memory: 512Mi
 
+# Same times as deploy/k8s/base. The startup probe allows 180 seconds.
+# Discount serves only HTTP/2 without TLS, which HTTP probes cannot use.
+startupProbe:
+  tcpSocket:
+    port: grpc
+  periodSeconds: 5
+  failureThreshold: 36
+livenessProbe:
+  tcpSocket:
+    port: grpc
+  periodSeconds: 15
+  failureThreshold: 3
+readinessProbe:
+  tcpSocket:
+    port: grpc
+  periodSeconds: 10
+  failureThreshold: 3
+
 autoscaling:
   enabled: false
   minReplicas: 1

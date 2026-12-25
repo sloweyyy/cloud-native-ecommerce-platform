@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -43,6 +44,12 @@ public static class HealthEndpoints
             Predicate = check => check.Tags.Contains(ReadinessTag)
         }).AllowAnonymous();
     }
+
+    /// <summary>
+    /// Filter for the ASP.NET Core trace instrumentation. The probes call the health endpoints
+    /// every few seconds, and those traces are not useful.
+    /// </summary>
+    public static bool ShouldTrace(HttpContext context) => !context.Request.Path.StartsWithSegments("/health");
 
     private sealed class ReadinessCheck(IServiceProvider services,
         Func<IServiceProvider, CancellationToken, Task<bool>> isReady) : IHealthCheck

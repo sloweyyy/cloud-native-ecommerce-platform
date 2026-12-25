@@ -32,6 +32,8 @@ public sealed class HealthTestApp : IAsyncDisposable
         return new HealthTestApp(app);
     }
 
+    public Task<HttpStatusCode> GetAsync(string path) => StatusAsync(path);
+
     public Task<HttpStatusCode> LiveAsync() => StatusAsync(HealthEndpoints.LivePath);
 
     public Task<HttpStatusCode> ReadyAsync() => StatusAsync(HealthEndpoints.ReadyPath);

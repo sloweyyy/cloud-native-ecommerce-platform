@@ -31,7 +31,7 @@ builder.Services.AddOpenTelemetry()
         tracerProviderBuilder
             .AddSource("Ordering.API")
             .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("Ordering.API"))
-            .AddAspNetCoreInstrumentation()
+            .AddAspNetCoreInstrumentation(options => options.Filter = HealthEndpoints.ShouldTrace)
             .AddOtlpExporter(opts =>
             {
                 opts.Endpoint = new Uri(builder.Configuration["Otlp:Endpoint"] ?? "http://jaeger-collector.istio-system:4317");

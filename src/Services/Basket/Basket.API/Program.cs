@@ -36,7 +36,7 @@ builder.Services.AddOpenTelemetry()
         tracerProviderBuilder
             .AddSource("Basket.API")
             .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("Basket.API"))
-            .AddAspNetCoreInstrumentation()
+            .AddAspNetCoreInstrumentation(options => options.Filter = HealthEndpoints.ShouldTrace)
             .AddGrpcClientInstrumentation()
             .AddOtlpExporter(opts =>
             {

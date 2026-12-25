@@ -85,12 +85,11 @@ jobs:
           # Start API Gateway
           ( cd src/ApiGateways/Ocelot.ApiGateway && dotnet run --configuration Release --no-build --urls "http://0.0.0.0:8010" ) &
 
-          # Wait for the gateway to accept connections. The gateway has
-          # /health/ready, but ANY HTTP response is enough to show that it is listening.
+          # Wait until the gateway is ready.
           echo "Waiting for API gateway to accept connections..."
           gateway_up=false
           for i in $(seq 1 45); do
-            if curl -s -o /dev/null "http://localhost:8010/"; then
+            if curl -sf -o /dev/null "http://localhost:8010/health/ready"; then
               gateway_up=true
               echo "Gateway responding after attempt ${i}."
               break
