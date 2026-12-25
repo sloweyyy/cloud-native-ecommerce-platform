@@ -34,7 +34,7 @@ flowchart LR
 | Metrics: mesh | Envoy (`istio_requests_total`, `istio_request_duration_milliseconds_*`) | Prometheus, Grafana | <span class="pill partial">sidecar-enabled pods only</span> |
 | Metrics: app | none | none | <span class="pill gap">not implemented</span> |
 | Metrics: load tests | k6 through Pushgateway | Prometheus, Grafana | <span class="pill ok">on demand</span> |
-| Health | `/health/live` and `/health/ready` | Kubernetes probes in <Src path="deploy/k8s/base" tree /> | <span class="pill partial">partial: no probes in the Helm charts</span> |
+| Health | `/health/live` and `/health/ready` | Kubernetes probes in <Src path="deploy/k8s/base" tree /> and the Helm charts; not traced | <span class="pill ok">implemented</span> |
 
 ## Logs: Elasticsearch and Kibana
 

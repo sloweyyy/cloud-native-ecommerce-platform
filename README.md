@@ -546,7 +546,7 @@ npm run test:coverage         # Coverage report
 
 # Backend tests
 dotnet test                   # All backend tests
-dotnet test --filter Category=Integration  # Integration tests only
+for p in tests/integration/*/; do dotnet test "$p"; done  # Integration tests only (needs Docker)
 ```
 
 ### API Testing (Postman)

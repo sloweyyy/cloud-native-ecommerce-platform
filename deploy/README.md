@@ -151,7 +151,7 @@ deploy/k8s/
 ├── overlays/
 │   ├── local/                # base + logging + network-policies + ingress   (default)
 │   ├── local-istio/          # local + istio
-│   └── ci/                   # base + network-policies (used by k8s-deployment-test.yml)
+│   └── ci/                   # base + network-policies (smaller, without logging)
 ├── addons/
 │   ├── monitoring/           # Prometheus + Grafana in namespace `monitoring`
 │   └── management/           # pgAdmin + Portainer (dev only; Portainer is cluster-admin)
@@ -253,11 +253,13 @@ Prometheus, Jaeger and Kiali on `*.localhost` hosts through the same Gateway.
 
 **K8s Deployment Test** (`.github/workflows/k8s-deployment-test.yml`), on PRs that
 touch `deploy/k8s`, `deploy/istio`, `src` or Dockerfiles:
-- builds all five images and loads them into a kind cluster
-- applies `deploy/k8s/overlays/ci` with `deploy-all.sh` and fails if any workload
+- builds all five images in a minikube cluster
+- applies `deploy/k8s/overlays/local` with `deploy-all.sh` and fails if any workload
   does not roll out
 - runs `validate-deployment.sh` (endpoints + an end-to-end request through the
   gateway to Catalog, crossing the network policies) and fails on any error
+- calls each HTTP service directly and through the gateway, and fails on any error
+- shows the last log of each container that restarted
 - collects pod status, events and logs as diagnostics when something fails
 
 **CI** (`ci.yml`, `kubernetes-validation` job) validates every change under

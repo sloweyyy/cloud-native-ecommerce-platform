@@ -21,7 +21,7 @@ In rough priority order. Each item links to where the gap is described.
 
 | # | Item | Why | Status |
 |---|---|---|---|
-| 1 | **Health checks and probes** | `/health/live` and `/health/ready` exist and the Kustomize manifests use them; add the probes to the API Helm charts | <span class="pill partial">in progress</span> |
+| 1 | **Health checks and probes** | `/health/live` and `/health/ready` exist; the Kustomize manifests and the API Helm charts use them | <span class="pill ok">done</span> |
 | 2 | **JWT authentication** | Validate the Azure AD B2C tokens the frontend already sends: Ocelot `AuthenticationOptions` plus `AddAuthentication().AddJwtBearer()` in services; replace the hard-coded `"system"` and `"slowey"` actors | <span class="pill gap">not started</span> |
 | 3 | **Transactional outbox** | Reliable publish for Basket checkout and Catalog activity (the checkout consumer is already idempotent) ([Event bus](/building-blocks/event-bus/#delivery-semantics)) | <span class="pill partial">in progress</span> |
 | 4 | **Observability depth** | Shared telemetry extension; MassTransit, EF Core, Mongo and Redis spans; OTel metrics that feed the business dashboards | <span class="pill gap">not started</span> |
