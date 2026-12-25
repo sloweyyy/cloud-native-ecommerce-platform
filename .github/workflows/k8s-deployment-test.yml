@@ -7,15 +7,22 @@ on:
       - 'deploy/k8s/**'
       - 'src/**'
       - '**/Dockerfile'
+      - '.github/workflows/k8s-deployment-test.yml'
   workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  # Set in deploy/k8s/base/kustomization.yaml
+  NAMESPACE: ecommerce
 
 jobs:
   k8s-deployment-test:
     runs-on: ubuntu-latest
+    # "shell: bash" adds pipefail, so a failure inside a pipe also fails the step.
+    defaults:
+      run:
+        shell: bash
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout
@@ -65,14 +72,6 @@ jobs:
           echo "🚀 Testing Kubernetes deployment..."
           cd deploy/k8s
 
-          # Clean up any existing deployments first
-          echo "🧹 Cleaning up existing deployments..."
-          kubectl delete deployment --all -n default --ignore-not-found=true
-          kubectl delete service --all -n default --ignore-not-found=true
-          kubectl delete configmap --all -n default --ignore-not-found=true
-          kubectl delete secret --all -n default --ignore-not-found=true
-          kubectl delete pvc --all -n default --ignore-not-found=true
-
           # Make scripts executable
           chmod +x *.sh
 
@@ -81,91 +80,69 @@ jobs:
 
           echo "✅ Deployment completed"
 
+      # From here on, a failed check fails the job.
+      # Prometheus and Grafana are not checked: deploy-all.sh installs them only
+      # with --with-monitoring and --with-istio.
       - name: Wait for pods to be ready
         run: |
           echo "⏳ Waiting for pods to be ready..."
+          wait_ready() {
+            echo "--- $1"
+            kubectl wait --for=condition=ready pod -n "$NAMESPACE" \
+              -l "app.kubernetes.io/instance=eshopping-$1" --timeout="${2:-300s}"
+          }
 
-          # Wait for critical services first (databases and core services)
-          echo "Waiting for databases..."
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-catalogdb -n default --timeout=300s || echo "MongoDB timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-basketdb -n default --timeout=300s || echo "Redis timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-discountdb -n default --timeout=300s || echo "Postgres timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-orderdb -n default --timeout=300s || echo "SQLServer timeout"
-
-          echo "Waiting for infrastructure services..."
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-rabbitmq -n default --timeout=300s || echo "RabbitMQ timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-elasticsearch -n default --timeout=300s || echo "Elasticsearch timeout"
-
-          echo "Waiting for microservices..."
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-catalog -n default --timeout=300s || echo "Catalog API timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-basket -n default --timeout=300s || echo "Basket API timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-discount -n default --timeout=300s || echo "Discount API timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-ordering -n default --timeout=300s || echo "Ordering API timeout"
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-gateway-ocelotapigw -n default --timeout=300s || echo "Gateway timeout"
-
-          echo "Waiting for monitoring stack..."
-          kubectl wait --for=condition=ready pod -l app=prometheus -n monitoring --timeout=300s || echo "Prometheus timeout"
-          kubectl wait --for=condition=ready pod -l app=grafana -n istio-system --timeout=300s || echo "Grafana timeout"
+          for name in catalogdb basketdb discountdb orderdb rabbitmq localstack elasticsearch; do
+            wait_ready "$name"
+          done
+          for name in catalog basket discount ordering ocelotapigw; do
+            wait_ready "$name"
+          done
 
           # Kibana is allowed to take longer - non-blocking
-          echo "Checking Kibana status (non-blocking)..."
-          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-kibana -n default --timeout=60s || echo "⚠️ Kibana still starting (this is expected and OK)"
+          wait_ready kibana 60s || echo "⚠️ Kibana is still starting (this is OK)"
 
-          echo ""
           echo "✅ Pod readiness check completed"
-          echo ""
-          echo "📊 Final pod status:"
-          kubectl get pods -n default
-          kubectl get pods -n monitoring
-          kubectl get pods -n istio-system
+          kubectl get pods -A
 
       - name: Validate deployment
         run: |
           echo "🔍 Validating deployment..."
-          cd deploy/k8s
-          
-          # Run validation script
-          ./validate-deployment.sh || echo "⚠️ Some validation checks failed"
-          
+          ./deploy/k8s/validate-deployment.sh --namespace "$NAMESPACE"
           echo "✅ Validation completed"
 
       - name: Test service connectivity
         run: |
-          echo "🌐 Testing service connectivity..."
-
-          # Test internal service connectivity
-          kubectl run test-pod --image=busybox --rm -i --restart=Never -- /bin/sh -c "
-            echo 'Testing internal connectivity...'
-            nslookup eshopping-catalog.default.svc.cluster.local || echo 'Catalog service DNS failed'
-            nslookup eshopping-basket.default.svc.cluster.local || echo 'Basket service DNS failed'
-            nslookup eshopping-discount-discount-grpc.default.svc.cluster.local || echo 'Discount service DNS failed'
-            nslookup eshopping-ordering.default.svc.cluster.local || echo 'Ordering service DNS failed'
-            nslookup eshopping-gateway-ocelotapigw.default.svc.cluster.local || echo 'Gateway service DNS failed'
-            nslookup prometheus-server.monitoring.svc.cluster.local || echo 'Prometheus service DNS failed'
-          " || echo "⚠️ Some connectivity tests failed"
-
+          echo "🌐 Testing service DNS from another namespace..."
+          kubectl run dns-test -n default --image=busybox:1.36 --rm -i --restart=Never --quiet -- sh -ec "
+            for name in catalog basket discount-discount-grpc ordering ocelotapigw; do
+              echo \"--- eshopping-\$name\"
+              nslookup eshopping-\$name.$NAMESPACE.svc.cluster.local
+            done
+          "
           echo "✅ Connectivity tests completed"
 
       - name: Test API endpoints
         run: |
           echo "🔌 Testing API endpoints..."
+          trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+          kubectl port-forward -n "$NAMESPACE" svc/eshopping-ocelotapigw 8010:80 &
+          kubectl port-forward -n "$NAMESPACE" svc/eshopping-catalog 8001:80 &
+          kubectl port-forward -n "$NAMESPACE" svc/eshopping-basket 8002:80 &
+          kubectl port-forward -n "$NAMESPACE" svc/eshopping-ordering 8003:80 &
 
-          # Port forward to test APIs
-          kubectl port-forward svc/eshopping-gateway-ocelotapigw 8010:80 -n default &
-          kubectl port-forward svc/eshopping-catalog 8001:80 -n default &
-          kubectl port-forward svc/grafana 3000:3000 -n istio-system &
-
-          # Wait for port forwarding to establish
-          sleep 10
-
-          # Test API Gateway
-          curl -f http://localhost:8010 || echo "⚠️ API Gateway not responding"
-
-          # Test Catalog API
-          curl -f http://localhost:8001 || echo "⚠️ Catalog API not responding"
-
-          # Test Grafana
-          curl -f http://localhost:3000 || echo "⚠️ Grafana not responding"
+          check() {
+            echo "--- $1"
+            curl -fsS --max-time 20 --retry 10 --retry-delay 2 --retry-all-errors "$1" | cut -c1-300
+            echo
+          }
+          for port in 8010 8001 8002 8003; do
+            check "http://localhost:$port/health/ready"
+          done
+          # One route for each HTTP service, through the gateway.
+          check http://localhost:8010/Catalog/GetAllBrands
+          check http://localhost:8010/Basket/GetBasket/ci
+          check http://localhost:8010/Order/ci
 
           echo "✅ API endpoint tests completed"
 
@@ -181,32 +158,33 @@ jobs:
           
           echo "✅ Resource usage check completed"
 
+      # A container that restarted can be healthy now. Its last log shows why it stopped.
+      - name: Show restarts
+        if: always()
+        run: |
+          kubectl get pods -n "$NAMESPACE" --no-headers \
+            -o custom-columns='POD:.metadata.name,RESTARTS:.status.containerStatuses[0].restartCount' |
+            while read -r pod restarts; do
+              [[ "$restarts" =~ ^[1-9] ]] || continue
+              echo "=== $pod restarted $restarts time(s)"
+              kubectl get pod "$pod" -n "$NAMESPACE" -o jsonpath='{.status.containerStatuses[0].lastState}{"\n"}'
+              kubectl logs "$pod" -n "$NAMESPACE" --previous --timestamps --tail=60 || true
+            done
+
       - name: Collect logs on failure
         if: failure()
         run: |
-          echo "📋 Collecting logs for debugging..."
-          
-          # Get pod status
           echo "=== Pod Status ==="
           kubectl get pods -A
-          
-          # Get events
           echo "=== Events ==="
           kubectl get events -A --sort-by='.lastTimestamp'
-          
-          # Get logs from failed pods
-          echo "=== Failed Pod Logs ==="
-          kubectl get pods -A --field-selector=status.phase!=Running -o name | while read pod; do
-            echo "--- Logs for $pod ---"
-            kubectl logs $pod || echo "Could not get logs for $pod"
+          for pod in $(kubectl get pods -n "$NAMESPACE" -o name); do
+            echo "=== $pod"
+            kubectl logs "$pod" -n "$NAMESPACE" --tail=100 || true
           done
-          
-          # Describe failed pods
-          echo "=== Failed Pod Descriptions ==="
-          kubectl get pods -A --field-selector=status.phase!=Running -o name | while read pod; do
-            echo "--- Description for $pod ---"
-            kubectl describe $pod || echo "Could not describe $pod"
-          done
+          echo "=== Descriptions of pods that are not ready ==="
+          kubectl get pods -A --no-headers | awk '{split($3, r, "/"); if (r[1] != r[2]) print $1, $2}' |
+            while read -r ns pod; do kubectl describe pod "$pod" -n "$ns"; done
 
       - name: Cleanup
         if: always()
@@ -224,7 +202,7 @@ jobs:
           echo "✅ Cleanup completed"
 
       - name: Generate test report
-        if: always()
+        if: success()
         run: |
           echo "📊 Generating test report..."
           

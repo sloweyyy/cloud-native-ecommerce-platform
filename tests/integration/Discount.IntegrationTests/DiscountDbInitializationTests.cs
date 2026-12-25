@@ -18,6 +18,10 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
+    public Task PauseAsync() => _container.PauseAsync();
+
+    public Task UnpauseAsync() => _container.UnpauseAsync();
+
     /// <summary>Connection string for a database that does not exist yet.</summary>
     public string NewDatabaseConnectionString() =>
         new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
@@ -28,6 +32,24 @@ public sealed class PostgresFixture : IAsyncLifetime
 
 public class DiscountDbInitializationTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
+    [Fact]
+    public async Task Initialization_waits_for_a_database_that_starts_later()
+    {
+        var connectionString = new NpgsqlConnectionStringBuilder(postgres.NewDatabaseConnectionString())
+        {
+            Timeout = 1
+        }.ConnectionString;
+
+        await postgres.PauseAsync();
+        var initialization = DbExtension.ApplyMigrationsAsync(connectionString, NullLogger.Instance);
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        initialization.IsCompleted.ShouldBeFalse();
+        await postgres.UnpauseAsync();
+        await initialization;
+
+        (await CreateRepository(connectionString).GetDiscount("ASUS ZenBook 13 OLED Ultrabook")).Amount.ShouldBe(500);
+    }
+
     [Fact]
     public async Task Coupons_survive_a_second_startup_initialization()
     {

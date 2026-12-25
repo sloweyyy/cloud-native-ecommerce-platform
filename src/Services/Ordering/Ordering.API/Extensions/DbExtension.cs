@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -9,9 +10,15 @@ namespace Ordering.API.Extensions;
 public static class DbExtension
 {
     /// <summary>
+    /// A failure after this time is final. It is shorter than the 180 seconds of the startup
+    /// probe. A new database can need more than two minutes when its image must be pulled.
+    /// </summary>
+    private static readonly TimeSpan RetryBudget = TimeSpan.FromSeconds(150);
+
+    /// <summary>
     /// Applies pending EF Core migrations and runs <paramref name="seeder"/>, retrying transient
     /// database failures (e.g. SQL Server still starting). Any non-transient failure, or a
-    /// transient one that persists after all retries, is logged as critical and rethrown so the
+    /// transient one that persists after the retry budget, is logged as critical and rethrown so the
     /// process exits instead of serving traffic against an unmigrated database.
     /// </summary>
     public static async Task<IHost> MigrateDatabaseAsync<TContext>(this IHost host,
@@ -22,14 +29,16 @@ public static class DbExtension
         var logger = host.Services.GetRequiredService<ILogger<TContext>>();
         var contextName = typeof(TContext).Name;
 
+        var elapsed = Stopwatch.StartNew();
         var pipeline = new ResiliencePipelineBuilder()
             .AddRetry(new RetryStrategyOptions
             {
-                ShouldHandle = new PredicateBuilder().Handle<Exception>(IsTransient),
-                MaxRetryAttempts = 5,
+                ShouldHandle = new PredicateBuilder().Handle<Exception>(ex =>
+                    elapsed.Elapsed < RetryBudget && IsTransient(ex)),
+                MaxRetryAttempts = int.MaxValue,
                 BackoffType = DelayBackoffType.Exponential,
                 Delay = TimeSpan.FromSeconds(2),
-                MaxDelay = TimeSpan.FromSeconds(30),
+                MaxDelay = TimeSpan.FromSeconds(10),
                 UseJitter = true,
                 OnRetry = args =>
                 {

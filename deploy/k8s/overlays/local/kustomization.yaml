@@ -7,6 +7,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# Also puts the resources of the components into the namespace. Without this line they
+# go to "default".
+namespace: ecommerce
+
 resources:
   - ../../base
 

@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 using Tests.Shared;
 
 namespace Common.Api.Tests;
@@ -71,6 +74,33 @@ public class HealthEndpointsTests
 
         (await app.ReadyAsync()).ShouldBe(HttpStatusCode.OK);
         (await app.LiveAsync()).ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Health_requests_are_not_traced()
+    {
+        var traces = new TraceCollector();
+        await using (var app = await HealthTestApp.StartAsync(services =>
+                     {
+                         services.AddHealthChecks();
+                         services.AddOpenTelemetry().WithTracing(tracing => tracing
+                             .AddAspNetCoreInstrumentation(options => options.Filter = HealthEndpoints.ShouldTrace)
+                             .AddProcessor(traces));
+                     }))
+        {
+            await app.LiveAsync();
+            await app.ReadyAsync();
+            await app.GetAsync("/healthy-products");
+        }
+
+        traces.Paths.ShouldBe(["/healthy-products"]);
+    }
+
+    private sealed class TraceCollector : BaseProcessor<Activity>
+    {
+        public ConcurrentQueue<string?> Paths { get; } = new();
+
+        public override void OnEnd(Activity activity) => Paths.Enqueue(activity.GetTagItem("url.path") as string);
     }
 
     [Theory]
