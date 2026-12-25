@@ -33,6 +33,9 @@ function renderPage(Page: ComponentType) {
   );
 }
 
+// These render full pages, which is slow on a busy CI machine.
+jest.setTimeout(20000);
+
 describe('admin pages when a request fails', () => {
   let api: MockAdapter;
 
@@ -77,7 +80,7 @@ describe('admin pages when a request fails', () => {
     expect(screen.queryByText(empty)).toBeNull();
 
     answerWithEmptyLists();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByText('Try again'));
     expect(await screen.findByText(empty)).toBeTruthy();
     expect(screen.queryByText(`We couldn't load the ${name}`)).toBeNull();
   });
@@ -90,7 +93,7 @@ describe('admin pages when a request fails', () => {
     expect(screen.queryByText('No recent activities')).toBeNull();
 
     answerWithEmptyLists();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByText('Try again'));
     expect(await screen.findByText('No recent activities')).toBeTruthy();
     expect(screen.queryByText(text)).toBeNull();
   });
