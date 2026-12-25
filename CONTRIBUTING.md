@@ -59,7 +59,7 @@ Documentation improvements are always welcome:
 
 - .NET Core SDK 8.0+
 - Docker Desktop
-- Node.js 18+ (for frontend)
+- Node.js 24 (for frontend, same as CI)
 - Git
 - A code editor (VS Code recommended)
 

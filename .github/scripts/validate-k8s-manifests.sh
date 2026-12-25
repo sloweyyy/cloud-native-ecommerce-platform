@@ -21,15 +21,46 @@ cd "${REPO_ROOT}"
 K8S_VERSION="${K8S_VERSION:-1.30.0}"
 # Istio (and other CRD) schemas; core types come from the default location.
 CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
-KUBECONFORM=(kubeconform -strict -summary -output text -kubernetes-version "${K8S_VERSION}"
-  -schema-location default -schema-location "${CRD_SCHEMAS}")
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
+
+# Schemas are kept here. CI points this at a folder saved between runs.
+KUBECONFORM_CACHE="${KUBECONFORM_CACHE:-${WORK}/schemas}"
+mkdir -p "${KUBECONFORM_CACHE}"
+KUBECONFORM=(kubeconform -strict -summary -output text -kubernetes-version "${K8S_VERSION}"
+  -cache "${KUBECONFORM_CACHE}")
+ALL_SCHEMAS=(-schema-location default -schema-location "${CRD_SCHEMAS}")
+# Istio kinds are only in the catalog. A miss in the default location is not
+# cached, so looking there first would need the network on every run.
+ISTIO_SCHEMAS=(-schema-location "${CRD_SCHEMAS}")
 failures=0
 
 section() { printf '\n=== %s\n' "$*"; }
 fail() { echo "ERROR: $*" >&2; failures=$((failures + 1)); }
+
+# Runs kubeconform with the given arguments. Tries again only when every reported
+# problem is a failed schema download. Any other problem fails at once.
+DOWNLOAD_ERROR='failed downloading schema at|error while downloading schema at|failed parsing schema from'
+run_kubeconform() {
+  local attempt output problems
+  for attempt in 1 2 3; do
+    if output="$("${KUBECONFORM[@]}" "$@" 2>&1)"; then
+      echo "${output}"
+      return 0
+    fi
+    echo "${output}"
+    problems="$(grep -vE '^(Summary: .*)?$' <<< "${output}" || true)"
+    if [[ -z "${problems}" ]] || grep -qvE "${DOWNLOAD_ERROR}" <<< "${problems}"; then
+      return 1
+    fi
+    if [[ ${attempt} -lt 3 ]]; then
+      echo "Schema download failed (attempt ${attempt} of 3), trying again" >&2
+      sleep $((attempt * ${KUBECONFORM_RETRY_DELAY:-5}))
+    fi
+  done
+  return 1
+}
 
 for tool in kubectl helm kubeconform yamllint; do
   command -v "${tool}" >/dev/null || { echo "ERROR: ${tool} is required but not installed" >&2; exit 1; }
@@ -46,14 +77,14 @@ for dir in ${kustomizations}; do
   out="${WORK}/$(echo "${dir}" | tr / _).yaml"
   if kubectl kustomize "${dir}" > "${out}"; then
     echo "--- ${dir}"
-    "${KUBECONFORM[@]}" "${out}" || fail "kubeconform: ${dir}"
+    run_kubeconform "${ALL_SCHEMAS[@]}" "${out}" || fail "kubeconform: ${dir}"
   else
     fail "kustomize build failed: ${dir}"
   fi
 done
 
 echo "--- deploy/istio (routing objects)"
-"${KUBECONFORM[@]}" deploy/istio/gateway.yaml deploy/istio/virtualservices.yaml \
+run_kubeconform "${ISTIO_SCHEMAS[@]}" deploy/istio/gateway.yaml deploy/istio/virtualservices.yaml \
   deploy/istio/monitoring-virtualservices.yaml || fail "kubeconform: deploy/istio"
 
 section "4. helm lint + template"
@@ -66,7 +97,7 @@ for chart in deploy/helm/*/; do
   for values in "" $(find "${chart}" -maxdepth 1 \( -name 'values-*.yaml' -o -name 'local-values.yaml' \) | sort); do
     rendered="${WORK}/helm-$(basename "${chart}")-$(basename "${values:-default}").yaml"
     if helm template "eshopping-$(basename "${chart}")" "${chart}" ${values:+-f "${values}"} > "${rendered}"; then
-      "${KUBECONFORM[@]}" "${rendered}" || fail "kubeconform: ${chart} ${values:-(default values)}"
+      run_kubeconform "${ALL_SCHEMAS[@]}" "${rendered}" || fail "kubeconform: ${chart} ${values:-(default values)}"
     else
       fail "helm template: ${chart} ${values:-(default values)}"
     fi

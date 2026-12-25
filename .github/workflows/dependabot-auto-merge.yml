@@ -1,79 +1,144 @@
 name: Auto-merge bot PRs
 
-# Auto-approves and enables auto-merge for:
-#   1. dependabot[bot] patch/minor bumps (majors stay manual)
-#   2. github-actions[bot] changelog PRs (CHANGELOG.md-only changes)
+# Turns on auto-merge for:
+#   1. dependabot[bot] PRs where every update is a patch or minor bump
+#   2. github-actions[bot] PRs that only change CHANGELOG.md
 #
-# Major bumps from dependabot are commented and left for human review.
+# Auto-merge is only turned on when the base branch requires both ci-gate and
+# website-build. Without these rules GitHub would merge before CI finishes.
+#
+# Runs on pull_request. GitHub blocks pull_request_target in public repos.
+# This workflow must never check out or run code from the PR.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
-permissions:
-  contents: write
-  pull-requests: write
+# Each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  REPO: ${{ github.repository }}
+  BASE_REF: ${{ github.event.pull_request.base.ref }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  PR_URL: ${{ github.event.pull_request.html_url }}
 
 jobs:
   dependabot:
-    if: github.actor == 'dependabot[bot]'
+    # The author check finds Dependabot PRs. The actor check skips runs where
+    # a person pushed to the branch, so their commits are not auto-approved.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Fetch dependabot metadata
         id: meta
         uses: dependabot/fetch-metadata@v3
 
-      - name: Auto-approve patch / minor bumps
-        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+      # Looks at every update in the PR, so one major in a group makes it major.
+      # Anything that is not clearly patch or minor is left for a person.
+      - name: Classify the update
+        id: level
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr review --approve "$PR_URL" --body "Auto-approved by workflow — ${{ steps.meta.outputs.update-type }} bump of ${{ steps.meta.outputs.dependency-names }}."
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          level=$(jq -r '
+            if type != "array" or length == 0 then "unknown"
+            else [.[].updateType]
+              | if any(. == "version-update:semver-major") then "major"
+                elif all(. == "version-update:semver-minor" or . == "version-update:semver-patch") then "minor"
+                else "unknown" end
+            end' <<< "$DEPS") || level=unknown
+          echo "level=${level:-unknown}" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Enable GitHub auto-merge (squash) for patch / minor bumps
-        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+      # A later push can add a major to a PR that already has auto-merge.
+      - name: Turn auto-merge off when the PR is not patch or minor
+        if: steps.level.outputs.level != 'minor'
+        run: |
+          enabled=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$enabled" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
+
+      # Reading branch rules needs only metadata: read, which every token has.
+      # Any error or unexpected answer counts as "not required".
+      - name: Check that the CI checks are required
+        id: guard
+        if: steps.level.outputs.level == 'minor'
+        run: &guard |
+          required=false
+          if rules=$(gh api "repos/$REPO/rules/branches/$BASE_REF") && jq -e '
+              type == "array" and
+              ["ci-gate", "website-build"] - [
+                .[] | select(.type == "required_status_checks")
+                | .parameters.required_status_checks[].context
+              ] == []
+            ' <<< "$rules" > /dev/null; then
+            required=true
+          else
+            echo "::notice::ci-gate and website-build are not both required on $BASE_REF, or the rules could not be read. Auto-merge stays off."
+          fi
+          echo "required=$required" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Approve patch / minor bumps
+        if: steps.guard.outputs.required == 'true'
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAMES: ${{ steps.meta.outputs.dependency-names }}
+        run: gh pr review --approve "$PR_URL" --body "Auto-approved by workflow. Patch or minor bump of $NAMES."
+
+      - name: Enable auto-merge (squash) for patch / minor bumps
+        if: steps.guard.outputs.required == 'true'
         run: gh pr merge --auto --squash "$PR_URL"
 
-      - name: Comment on major bumps (manual review required)
-        if: steps.meta.outputs.update-type == 'version-update:semver-major'
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr comment "$PR_URL" --body "🛑 Major version bump — not auto-merged. Review the changelog before approving."
+      - name: Comment once on major bumps
+        if: steps.level.outputs.level == 'major'
+        run: |
+          marker='<!-- dependabot-major -->'
+          found=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id")
+          if [ -z "$found" ]; then
+            gh pr comment "$PR_URL" --body "$marker
+          🛑 Major version bump, not auto-merged. Review the changelog before approving."
+          fi
 
   changelog:
-    # Auto-merge github-actions[bot] PRs that ONLY touch CHANGELOG.md
-    # (the automated release-changelog generation).
-    if: github.actor == 'github-actions[bot]'
+    # GitHub holds runs for PRs opened with GITHUB_TOKEN until a person selects
+    # "Approve workflows to run". The bot cannot approve its own PR either, so
+    # a person still approves it. Auto-merge then does the rest.
+    if: >-
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Check PR only modifies CHANGELOG.md
         id: scope
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          files=$(gh pr view "$PR_NUMBER" --repo ${{ github.repository }} --json files --jq '[.files[].path] | unique')
+          files=$(gh pr view "$PR_URL" --json files --jq '[.files[].path] | unique')
           echo "files: $files"
           if [ "$files" = '["CHANGELOG.md"]' ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "PR touches files other than CHANGELOG.md — skipping auto-merge."
+            echo "PR touches files other than CHANGELOG.md. Skipping auto-merge."
           fi
 
-      - name: Auto-approve changelog PR
+      - name: Check that the CI checks are required
+        id: guard
         if: steps.scope.outputs.ok == 'true'
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr review --approve "$PR_URL" --body "Auto-approved — CHANGELOG.md-only update from github-actions[bot]."
+        run: *guard
 
       - name: Enable auto-merge (squash) for changelog PR
-        if: steps.scope.outputs.ok == 'true'
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: steps.guard.outputs.required == 'true'
         run: gh pr merge --auto --squash "$PR_URL"
