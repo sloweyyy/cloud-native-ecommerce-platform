@@ -4,7 +4,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider, type ThemeConfig } from 'antd';
 import { AppInjectorProps } from '@ecommerce-platform/app-injector';
 import {
-  AuthConsumerProvider,
+  AuthProvider,
+  type AuthSession,
   useAuth,
 } from '@ecommerce-platform/auth-provider';
 import { themeConfig as sharedThemeConfig } from '@ecommerce-platform/shared-layout';
@@ -55,7 +56,7 @@ function InnerApp() {
 
   const auth = {
     user,
-    isAuthenticated: isAuthenticated ?? false,
+    isAuthenticated,
     logout: () => undefined,
   };
 
@@ -80,33 +81,19 @@ function App(props: Props) {
   const { config } = props;
   const { appContext } = config || {};
 
-  const authConfig = useMemo(() => {
-    if (!appContext) {
-      return undefined;
-    }
-
-    return {
-      user: appContext.user,
-      token: appContext.token,
-      tokenExpiry: appContext.tokenExpiry as number | null | undefined,
-      isAuthenticated: appContext.isAuthenticated as boolean | undefined,
-      requestTokenRefresh: appContext.requestTokenRefresh as
-        | (() => Promise<string | null>)
-        | undefined,
-    };
-  }, [appContext]);
+  const authSession = appContext?.authSession as AuthSession | undefined;
 
   const themeConfig = sharedThemeConfig as ThemeConfig;
 
   return (
     <ConfigProvider theme={themeConfig}>
-      <AuthConsumerProvider config={authConfig}>
+      <AuthProvider session={authSession}>
         <QueryClientProvider client={queryClient}>
           <RouterContext.Provider value={{ config }}>
             <InnerApp />
           </RouterContext.Provider>
         </QueryClientProvider>
-      </AuthConsumerProvider>
+      </AuthProvider>
     </ConfigProvider>
   );
 }

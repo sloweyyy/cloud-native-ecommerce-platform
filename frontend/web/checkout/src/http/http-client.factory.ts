@@ -9,12 +9,8 @@ import type {
   AxiosResponse,
 } from 'axios';
 import { env } from '../config';
-import {
-  getStoredToken,
-  getStoredUser,
-} from '@ecommerce-platform/auth-provider';
+import { attachAuth } from '@ecommerce-platform/auth-provider';
 import { ApiErrorHandler } from './api-error.handler';
-import type { ApiRequestConfig } from './http-client.types';
 
 export interface HttpClientOptions {
   baseURL?: string;
@@ -32,24 +28,10 @@ export class HttpClientFactory {
       },
     });
 
+    attachAuth(instance, env.apiBaseUrl);
+
     instance.interceptors.request.use(
       (config: InternalAxiosRequestConfig) => {
-        const customConfig = config as ApiRequestConfig;
-        if (customConfig.skipAuth) {
-          return config;
-        }
-
-        const token = getStoredToken();
-        if (token && config.headers) {
-          config.headers.Authorization = `Bearer ${token}`;
-        }
-
-        const user = getStoredUser();
-        const username = user?.email || user?.displayName || user?.id || null;
-        if (username && config.headers) {
-          config.headers['X-User-Name'] = username;
-        }
-
         if (env.enableApiLogging) {
           console.log('[checkout] 🚀 API Request:', {
             method: config.method?.toUpperCase(),

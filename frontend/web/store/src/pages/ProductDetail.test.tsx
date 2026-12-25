@@ -1,11 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import MockAdapter from 'axios-mock-adapter';
 
 import { axiosClient } from '@services/httpClient';
 import ProductDetail from './ProductDetail';
 
 jest.mock('@tanstack/react-router', () => ({ useNavigate: () => jest.fn() }));
+
+const mockAuth = {
+  user: null as { sub: string } | null,
+  isAuthenticated: false,
+  login: jest.fn(),
+};
+jest.mock('@ecommerce-platform/auth-provider', () => ({
+  attachAuth: jest.fn(),
+  useAuth: () => mockAuth,
+}));
 
 const NOT_FOUND = "The product you're looking for doesn't exist.";
 const LOAD_FAILED = "We couldn't load this product. Please try again later.";
@@ -34,6 +44,7 @@ describe('ProductDetail', () => {
 
   afterEach(() => {
     api.restore();
+    mockAuth.login.mockClear();
     jest.restoreAllMocks();
   });
 
@@ -71,5 +82,48 @@ describe('ProductDetail', () => {
 
     expect(await screen.findByText(LOAD_FAILED)).toBeInTheDocument();
     expect(screen.queryByText('Network Error')).not.toBeInTheDocument();
+  });
+
+  describe('add to cart', () => {
+    const product = {
+      id: 'p1',
+      name: 'Lamp',
+      summary: '',
+      description: 'A lamp',
+      imageFile: '',
+      price: 10,
+      brands: { id: 'b1', name: 'Brand' },
+      types: { id: 't1', name: 'Type' },
+    };
+
+    async function addToCart() {
+      api.onGet(/GetProductById/).reply(200, product);
+      api.onGet(/GetBasket/).reply(200, { userName: 's1', items: [] });
+      api.onPost(/CreateBasket/).reply(200, { userName: 's1', items: [] });
+      renderPage();
+      const buttons = await screen.findAllByRole('button', {
+        name: /add to cart/i,
+      });
+      fireEvent.click(buttons[0]);
+    }
+
+    const basketCalls = () =>
+      api.history.filter(({ url }) => /Basket/.test(url ?? ''));
+
+    it('sends a guest to the sign-in and calls no basket API', async () => {
+      await addToCart();
+      await waitFor(() => expect(mockAuth.login).toHaveBeenCalledTimes(1));
+      expect(basketCalls()).toHaveLength(0);
+    });
+
+    it('saves the basket under the sub claim', async () => {
+      mockAuth.user = { sub: 's1' };
+      mockAuth.isAuthenticated = true;
+      await addToCart();
+      await waitFor(() => expect(basketCalls()).toHaveLength(2));
+      expect(basketCalls()[0].url).toMatch(/GetBasket\/s1$/);
+      expect(JSON.parse(basketCalls()[1].data).UserName).toBe('s1');
+      expect(mockAuth.login).not.toHaveBeenCalled();
+    });
   });
 });

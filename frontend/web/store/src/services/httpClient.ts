@@ -1,63 +1,30 @@
 import axios, {
   AxiosError,
   AxiosInstance,
-  AxiosRequestConfig,
-  AxiosRequestHeaders,
   AxiosRequestTransformer,
   AxiosResponse,
   AxiosResponseTransformer,
 } from 'axios';
 
+import { attachAuth } from '@ecommerce-platform/auth-provider';
+
 import { env } from '../config';
-import { AuthStrategy, BearerAuthStrategy } from './auth/strategies';
 import { emitter, EVENT_NAMES } from '@libs/TinyEmitter';
 import { HttpError } from './types';
 
-export interface ApiRequestConfig extends AxiosRequestConfig {
-  useMock?: boolean;
-  skipAuth?: boolean;
-}
-
 function createAxiosClientWithAuth(
   baseURL: string,
-  authStrategy: AuthStrategy,
   timeout = 60 * 1000
 ): AxiosInstance {
   const client = axios.create({
     baseURL,
     timeout,
   });
-
-  client.interceptors.request.use(
-    function (config) {
-      const customConfig = config as ApiRequestConfig;
-      if (customConfig.skipAuth) {
-        return config;
-      }
-
-      const newConfig = {
-        ...config,
-        headers: { ...config.headers } as AxiosRequestHeaders,
-      };
-
-      const authHeaders = authStrategy.getAuthHeader();
-      Object.assign(newConfig.headers, authHeaders);
-
-      return newConfig;
-    },
-    function (error) {
-      return Promise.reject(error);
-    }
-  );
-
+  attachAuth(client, env.apiBaseUrl);
   return client;
 }
 
-const axiosClient = createAxiosClientWithAuth(
-  env.apiBaseUrl,
-  new BearerAuthStrategy(),
-  env.apiTimeout
-);
+const axiosClient = createAxiosClientWithAuth(env.apiBaseUrl, env.apiTimeout);
 
 function addResponseInterceptors(client: AxiosInstance) {
   client.interceptors.response.use(

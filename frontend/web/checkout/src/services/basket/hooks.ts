@@ -13,13 +13,6 @@ import type { Basket } from './schemas';
 
 export const CART_UPDATED_EVENT = 'ecommerce:cart:updated';
 
-function getUserName(user: ReturnType<typeof useAuth>['user']): string | null {
-  if (!user) {
-    return null;
-  }
-  return user.email || user.displayName || user.id || null;
-}
-
 function updateBasketCache(
   queryClient: ReturnType<typeof useQueryClient>,
   newBasketData: Basket | null,
@@ -39,11 +32,11 @@ function updateBasketCache(
 }
 
 export function useGetBasket() {
-  const { user, isLoading: authLoading } = useAuth();
-  const userName = getUserName(user);
+  const { user } = useAuth();
+  const userName = user?.sub;
 
   return useQuery<{ data: Basket } | null>({
-    queryKey: basketKeys.getBasket.create({ userName: userName || 'guest' }),
+    queryKey: basketKeys.getBasket.create({ userName: userName ?? '' }),
     queryFn: async () => {
       if (!userName) {
         throw new Error('User must be authenticated to access basket');
@@ -54,7 +47,7 @@ export function useGetBasket() {
       const basketData = response as Basket | undefined;
       return basketData ? { data: basketData } : null;
     },
-    enabled: !authLoading && !!userName,
+    enabled: !!userName,
     staleTime: 30 * 1000,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
@@ -77,7 +70,7 @@ export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
   return useMutation({
     mutationKey: [basketKeys.addToCart.create(input)],
     mutationFn: (payload: AddToCartPayload) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         throw new Error('User must be authenticated to add items to cart');
       }
@@ -103,7 +96,7 @@ export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
     },
     onSuccess: (response) => {
       const data = (response as Basket | undefined) ?? null;
-      const userName = data?.userName || getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         return;
       }
@@ -119,7 +112,7 @@ export function useUpdateBasketItem() {
 
   return useMutation({
     mutationFn: async (input: UpdateBasketItemInput) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         throw new Error('User must be authenticated to update basket');
       }
@@ -149,7 +142,7 @@ export function useUpdateBasketItem() {
       });
     },
     onMutate: async (input) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         return { previousBasket: null };
       }
@@ -184,7 +177,7 @@ export function useUpdateBasketItem() {
       return { previousBasket };
     },
     onError: (err, input, context) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName || !context?.previousBasket) {
         return;
       }
@@ -198,7 +191,7 @@ export function useUpdateBasketItem() {
         const responseData = response as { data: Basket } | null;
         const data = responseData?.data ?? null;
         if (data) {
-          const userName = data.userName || getUserName(user);
+          const userName = user?.sub;
           if (!userName) {
             return;
           }
@@ -227,7 +220,7 @@ export function useRemoveBasketItem() {
 
   return useMutation({
     mutationFn: async (input: RemoveBasketItemInput) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         throw new Error(
           'User must be authenticated to remove items from basket'
@@ -259,7 +252,7 @@ export function useRemoveBasketItem() {
       });
     },
     onMutate: async (input) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         return { previousBasket: null };
       }
@@ -292,7 +285,7 @@ export function useRemoveBasketItem() {
       return { previousBasket };
     },
     onError: (err, input, context) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName || !context?.previousBasket) {
         return;
       }
@@ -306,7 +299,7 @@ export function useRemoveBasketItem() {
         const responseData = response as { data: Basket } | null;
         const data = responseData?.data ?? null;
         if (data) {
-          const userName = data.userName || getUserName(user);
+          const userName = user?.sub;
           if (!userName) {
             return;
           }
@@ -335,7 +328,7 @@ export function useCheckout() {
 
   return useMutation({
     mutationFn: async (input: CheckoutInput) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         throw new Error('User must be authenticated to checkout');
       }
@@ -344,7 +337,7 @@ export function useCheckout() {
       });
     },
     onSuccess: () => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         return;
       }

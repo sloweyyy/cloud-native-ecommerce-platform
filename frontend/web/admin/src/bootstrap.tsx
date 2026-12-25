@@ -1,8 +1,8 @@
 /**
  * Admin Module - Standalone Bootstrap
  *
- * Entry point for running the admin module independently
- * with its own MSAL authentication.
+ * Entry point for running the admin module without the host.
+ * There is no sign-in here, so everybody is a guest.
  */
 
 import { StrictMode } from 'react';
@@ -42,7 +42,7 @@ const StandaloneApp: React.FC = () => {
           theme={adminThemeConfig}
         >
           <AntApp>
-            {/* App runs without host config, triggering standalone MSAL mode */}
+            {/* No host config, so there is no signed-in user */}
             <App />
           </AntApp>
         </ConfigProvider>

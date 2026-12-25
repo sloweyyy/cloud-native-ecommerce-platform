@@ -50,12 +50,12 @@ function Navbar({
   // Listen for cart updates from other modules (e.g., store)
   useEffect(() => {
     function handleCartUpdated() {
-      // Get current username from auth to ensure we use the latest user info
-      const currentUserName =
-        user?.email || user?.displayName || user?.id || 'guest';
+      if (!user) {
+        return;
+      }
       // Invalidate cache to force refetch, even if data is still fresh
       queryClient.invalidateQueries({
-        queryKey: ['basket', 'byUser', currentUserName],
+        queryKey: ['basket', 'byUser', user.sub],
       });
     }
 

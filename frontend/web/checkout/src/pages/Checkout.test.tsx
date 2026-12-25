@@ -7,9 +7,8 @@ import CheckoutPage from './Checkout';
 
 jest.mock('@tanstack/react-router', () => ({ useNavigate: () => jest.fn() }));
 jest.mock('@ecommerce-platform/auth-provider', () => ({
-  useAuth: () => ({ user: { id: 'u1', email: 'john@example.com' } }),
-  getStoredToken: () => null,
-  getStoredUser: () => null,
+  useAuth: () => ({ user: { sub: 's1', email: 'john@example.com' } }),
+  attachAuth: jest.fn(),
 }));
 
 const EMPTY = 'Your cart is empty';
@@ -32,7 +31,7 @@ describe('CheckoutPage', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    api.onGet(/GetBasket/).reply(500);
+    api.onGet(/GetBasket\/s1$/).reply(500);
     render(
       <QueryClientProvider client={client}>
         <CheckoutPage />
@@ -48,7 +47,7 @@ describe('CheckoutPage', () => {
     expect(await screen.findByText(LOAD_FAILED)).toBeTruthy();
     expect(screen.queryByText(EMPTY)).toBeNull();
 
-    api.onGet(/GetBasket/).reply(200, { userName: 'john', items: [] });
+    api.onGet(/GetBasket\/s1$/).reply(200, { userName: 'john', items: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(EMPTY)).toBeTruthy();
     expect(screen.queryByText(LOAD_FAILED)).toBeNull();

@@ -5,18 +5,12 @@ import * as apis from './apis';
 import { orderKeys } from './keys';
 import type { GetOrdersInput } from './input';
 
-function getUserName(user: AuthUser | null | undefined): string {
-  return (
-    user?.email || user?.username || user?.displayName || user?.id || 'guest'
-  );
-}
-
 export function useGetOrders(
   input?: GetOrdersInput,
   options?: Omit<ReactQueryOptions, 'initialData'> & { user?: AuthUser | null }
 ) {
   const { enabled = true, user: inputUser, ...queryOptions } = options || {};
-  const userName = input?.userName || getUserName(inputUser);
+  const userName = inputUser?.sub ?? '';
 
   return useQuery({
     ...queryOptions,
@@ -27,7 +21,7 @@ export function useGetOrders(
       });
       return result ?? null;
     },
-    enabled: Boolean(enabled && inputUser),
+    enabled: Boolean(enabled && userName),
     staleTime: 2 * 60 * 1000, // 2 minutes
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,

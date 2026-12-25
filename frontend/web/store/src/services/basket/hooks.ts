@@ -8,13 +8,6 @@ import { Basket } from './schemas';
 
 export const CART_UPDATED_EVENT = 'ecommerce:cart:updated';
 
-function getUserName(user: ReturnType<typeof useAuth>['user']): string | null {
-  if (!user) {
-    return null;
-  }
-  return user.email || user.displayName || user.id || null;
-}
-
 type AddToCartPayload = {
   productId: string;
   productName: string;
@@ -31,7 +24,7 @@ export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
   return useMutation({
     mutationKey: [basketKeys.addToCart.create(input)],
     mutationFn: async (payload: AddToCartPayload) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         throw new Error('User must be authenticated to add items to cart');
       }
@@ -115,7 +108,7 @@ export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
       });
     },
     onSuccess: (data) => {
-      const userName = getUserName(user);
+      const userName = user?.sub;
       if (!userName) {
         return;
       }

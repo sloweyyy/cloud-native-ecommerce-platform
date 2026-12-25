@@ -4,13 +4,9 @@ import { getBasket } from './apis';
 import { basketKeys } from './keys';
 import type { Basket } from './schemas';
 
-function getUserName(user: ReturnType<typeof useAuth>['user']): string {
-  return user?.email || user?.displayName || user?.id || 'guest';
-}
-
 export function useBasket() {
-  const { user, isLoading: authLoading } = useAuth();
-  const userName = getUserName(user);
+  const { user } = useAuth();
+  const userName = user?.sub ?? '';
 
   const query = useQuery<Basket | null>({
     queryKey: basketKeys.getBasket.create({ userName }),
@@ -18,7 +14,8 @@ export function useBasket() {
       const response = await getBasket({ params: { userName } });
       return (response as Basket | null) ?? null;
     },
-    enabled: !authLoading,
+    // A guest has no basket.
+    enabled: userName !== '',
     staleTime: 30 * 1000,
     retry: false,
     refetchOnWindowFocus: true,

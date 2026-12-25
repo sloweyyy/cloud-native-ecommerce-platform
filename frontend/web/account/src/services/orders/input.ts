@@ -4,7 +4,7 @@ import { createApiInputFactory } from '../factory/createApiInputFactory';
 
 export const getOrdersInput = createApiInputFactory(
   z.object({
-    userName: z.string().optional(),
+    userName: z.string().min(1),
     useMock: z.boolean().optional(),
   })
 );

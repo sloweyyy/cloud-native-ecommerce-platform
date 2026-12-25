@@ -6,10 +6,11 @@
  */
 
 import React from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { Spin, Result, Button } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
 import { useAuth } from '@ecommerce-platform/auth-provider';
+import { NoAccess } from '../NoAccess';
 
 interface ProtectedRouteProps {
   /** Child components to render if authenticated */
@@ -20,8 +21,8 @@ interface ProtectedRouteProps {
   showLoading?: boolean;
   /** Custom loading component */
   loadingComponent?: React.ReactNode;
-  /** Required roles for access (optional) */
-  requiredRoles?: string[];
+  /** Role for this page. This only hides it: the APIs have to check the role. */
+  requiredRole?: string;
 }
 
 /**
@@ -66,9 +67,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   redirectTo = '/login',
   showLoading = true,
   loadingComponent,
-  requiredRoles,
+  requiredRole,
 }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { isAuthenticated, isLoading, user, error, login } = useAuth();
 
   // Show loading state while checking authentication
@@ -87,10 +89,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         title="Authentication Error"
         subTitle={error.message || 'An error occurred during authentication'}
         extra={[
-          <Button type="primary" key="retry" onClick={() => login()}>
+          <Button type="primary" key="retry" onClick={() => login().catch(() => undefined)}>
             Try Again
           </Button>,
-          <Button key="home" onClick={() => window.location.href = '/'}>
+          <Button key="home" onClick={() => navigate('/')}>
             Go Home
           </Button>,
         ]}
@@ -104,31 +106,14 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return (
       <Navigate
         to={redirectTo}
-        state={{ from: location.pathname + location.search }}
+        state={{ from: location.pathname + location.search + location.hash }}
         replace
       />
     );
   }
 
-  // Check for required roles if specified
-  if (requiredRoles && requiredRoles.length > 0) {
-    const userRole = user?.claims?.role as string | undefined;
-    const hasRequiredRole = userRole && requiredRoles.includes(userRole);
-
-    if (!hasRequiredRole) {
-      return (
-        <Result
-          status="403"
-          title="Access Denied"
-          subTitle="You don't have permission to access this page"
-          extra={
-            <Button type="primary" onClick={() => window.history.back()}>
-              Go Back
-            </Button>
-          }
-        />
-      );
-    }
+  if (requiredRole && !user?.roles.includes(requiredRole)) {
+    return <NoAccess />;
   }
 
   // Render protected content

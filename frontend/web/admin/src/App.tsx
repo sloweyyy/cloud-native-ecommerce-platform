@@ -3,10 +3,11 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AppInjectorProps } from '@ecommerce-platform/app-injector';
 import {
-  AuthConsumerProvider,
-  HostAuthContext,
+  AuthProvider,
+  type AuthSession,
+  useAuth,
 } from '@ecommerce-platform/auth-provider';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Result } from 'antd';
 import { adminThemeConfig } from './config/theme';
 import { routeTree } from './routeTree.gen';
 import { queryClient } from './services/queryClient';
@@ -16,9 +17,7 @@ import { createSearchSerializer } from './utils/searchParams';
 type Props = AppInjectorProps;
 
 type RouterContextValue = {
-  hostAuth?: HostAuthContext;
   config?: AppInjectorProps['config'];
-  onLogout?: () => void;
 };
 
 const RouterContext = createContext<RouterContextValue>({});
@@ -32,7 +31,8 @@ const searchSerializer = createSearchSerializer([
 ]);
 
 function InnerApp() {
-  const { hostAuth, config, onLogout } = useContext(RouterContext);
+  const { config } = useContext(RouterContext);
+  const { user, isAuthenticated } = useAuth();
 
   const appContext = config?.appContext;
   const basePath = (appContext?.basePath as string) || getBasepath();
@@ -61,17 +61,22 @@ function InnerApp() {
     });
   }, [basePath]);
 
-  const auth = hostAuth
-    ? {
-        user: hostAuth.user,
-        isAuthenticated: hostAuth.isAuthenticated ?? false,
-        logout: onLogout ? onLogout : () => undefined,
-      }
-    : {
-        user: null,
-        isAuthenticated: false,
-        logout: () => undefined,
-      };
+  // This only hides the pages. The APIs have to check the role themselves.
+  if (!user?.roles.includes('admin')) {
+    return (
+      <Result
+        status="403"
+        title="No access"
+        subTitle="Your account cannot open this page."
+      />
+    );
+  }
+
+  const auth = {
+    user,
+    isAuthenticated,
+    logout: config?.onLogout ?? (() => undefined),
+  };
 
   return (
     <RouterProvider
@@ -94,36 +99,20 @@ declare module '@tanstack/react-router' {
 function App(props: Props) {
   // 1. Props destructuring
   const { config } = props;
-  const { appContext, onLogout } = config || {};
+  const { appContext } = config || {};
 
-  // 2. Memoized values
-  const hostAuth = useMemo<HostAuthContext | undefined>(() => {
-    if (!appContext) {
-      return undefined;
-    }
+  const authSession = appContext?.authSession as AuthSession | undefined;
 
-    return {
-      user: appContext.user as HostAuthContext['user'],
-      token: appContext.token as string | null | undefined,
-      tokenExpiry: appContext.tokenExpiry as number | undefined,
-      isAuthenticated: appContext.isAuthenticated as boolean | undefined,
-      requestTokenRefresh: appContext.requestTokenRefresh as
-        | (() => Promise<string | null>)
-        | undefined,
-      onLogout,
-    };
-  }, [appContext, onLogout]);
-
-  // 3. Main render
+  // 2. Main render
   return (
     <ConfigProvider theme={adminThemeConfig}>
-      <AuthConsumerProvider config={hostAuth}>
+      <AuthProvider session={authSession}>
         <QueryClientProvider client={queryClient}>
-          <RouterContext.Provider value={{ hostAuth, config, onLogout }}>
+          <RouterContext.Provider value={{ config }}>
             <InnerApp />
           </RouterContext.Provider>
         </QueryClientProvider>
-      </AuthConsumerProvider>
+      </AuthProvider>
     </ConfigProvider>
   );
 }

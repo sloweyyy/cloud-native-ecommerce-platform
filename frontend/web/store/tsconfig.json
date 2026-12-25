@@ -29,7 +29,9 @@
       "@utils/*": ["src/utils/*"],
       "@test/*": ["src/test/*"],
       "@shared/*": ["src/shared/*"],
-      "@ecommerce-platform/app-injector": ["../packages/app-injector/src/index.ts"]
+      "@ecommerce-platform/app-injector": ["../packages/app-injector/src/index.ts"],
+      "@ecommerce-platform/auth-provider": ["../packages/auth-provider/src/index.ts"],
+      "@ecommerce-platform/shared-layout": ["../packages/shared-layout/src/index.ts"]
     },
     "resolveJsonModule": true,
     "skipLibCheck": true,

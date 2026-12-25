@@ -11,7 +11,9 @@ import baseConfig from './module-federation.config';
 // - NX_API_BASE_URL: API Gateway URL
 // - NX_API_TIMEOUT: API timeout in ms (optional, defaults to 30000)
 // - NX_USE_MOCK_DATA: Enable mock data (optional, defaults to false)
-// - NX_ENABLE_AUTHENTICATION: Enable auth (optional, defaults to true)
+// - NX_OIDC_AUTHORITY: Issuer URL of the OpenID Connect provider
+// - NX_OIDC_CLIENT_ID: Client id of the web app (optional, defaults to ecommerce-web)
+// - NX_OIDC_SCOPES: Requested scopes (optional, defaults to 'openid profile email')
 // - NX_LOG_LEVEL: Log level (optional, defaults to 'info')
 
 // Filter only NX_ prefixed variables from process.env

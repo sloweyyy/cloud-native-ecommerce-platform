@@ -11,7 +11,7 @@ export interface AccountViewProps {
 
 /**
  * Props for ProfileView component
- * Uses AuthUser from Azure AD B2C
+ * Uses the signed-in user
  */
 export interface ProfileViewProps extends AccountViewProps {
   user: AuthUser;

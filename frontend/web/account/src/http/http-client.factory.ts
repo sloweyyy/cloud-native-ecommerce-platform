@@ -1,24 +1,19 @@
 /**
  * Account Module - HTTP Client Factory
  *
- * Creates Axios instances with authentication interceptors.
- * Uses the auth token provider to get tokens from the current auth context.
+ * Creates Axios instances. attachAuth adds the access token and handles a 401.
  */
 
 import axios from 'axios';
 import type { AxiosInstance, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
-import { getStoredToken, getStoredUser } from '@ecommerce-platform/auth-provider';
+import { attachAuth } from '@ecommerce-platform/auth-provider';
 import { env } from '../config';
 import { ApiErrorHandler } from './api-error.handler';
-import { authTokenProvider } from './auth-token-provider';
-import type { ApiRequestConfig } from './http-client.types';
 
 export interface HttpClientOptions {
   baseURL?: string;
   timeout?: number;
   useMock?: boolean;
-  /** Use legacy auth storage instead of token provider */
-  useLegacyAuth?: boolean;
 }
 
 export class HttpClientFactory {
@@ -31,53 +26,15 @@ export class HttpClientFactory {
       },
     });
 
+    attachAuth(instance, env.apiBaseUrl);
+
     instance.interceptors.request.use(
-      async (config: InternalAxiosRequestConfig) => {
-        const customConfig = config as ApiRequestConfig;
-        if (customConfig.skipAuth) {
-          return config;
-        }
-
-        // Try to get token from auth token provider first
-        let token: string | null = null;
-        let username: string | null = null;
-
-        if (!options.useLegacyAuth && authTokenProvider.hasProvider()) {
-          // Use token provider (from auth context)
-          token = authTokenProvider.getTokenSync();
-          const userInfo = authTokenProvider.getUserInfo();
-          username = userInfo?.username || userInfo?.email || null;
-
-          // If no sync token available, try async (for important requests)
-          if (!token && customConfig.requiresAuth) {
-            token = await authTokenProvider.getTokenAsync();
-          }
-        }
-
-        // Fallback to stored token if no provider or token
-        if (!token) {
-          token = getStoredToken();
-        }
-        if (!username) {
-          const storedUser = getStoredUser();
-          username = storedUser?.username || storedUser?.email || null;
-        }
-
-        if (token && config.headers) {
-          config.headers.Authorization = `Bearer ${token}`;
-        }
-
-        if (username && config.headers) {
-          config.headers['X-User-Name'] = username;
-        }
-
+      (config: InternalAxiosRequestConfig) => {
         if (env.enableApiLogging) {
           console.log('[account] 🚀 API Request:', {
             method: config.method?.toUpperCase(),
             url: config.url,
             baseURL: config.baseURL,
-            hasToken: !!token,
-            authSource: authTokenProvider.hasProvider() ? 'provider' : 'storage',
           });
         }
 
@@ -99,28 +56,7 @@ export class HttpClientFactory {
         }
         return response;
       },
-      async (error) => {
-        // Handle 401 Unauthorized - try to refresh token
-        if (error.response?.status === 401 && authTokenProvider.hasProvider()) {
-          const config = error.config as ApiRequestConfig;
-          
-          // Only retry once
-          if (!config._retried) {
-            config._retried = true;
-            
-            try {
-              // Try to get fresh token
-              const newToken = await authTokenProvider.getTokenAsync();
-              if (newToken && config.headers) {
-                config.headers.Authorization = `Bearer ${newToken}`;
-                return axios(config);
-              }
-            } catch (refreshError) {
-              console.error('[account] Token refresh failed:', refreshError);
-            }
-          }
-        }
-
+      (error) => {
         if (env.enableApiLogging) {
           console.error('[account] ❌ API Error:', {
             url: error.config?.url,
@@ -170,13 +106,6 @@ export class HttpClientFactory {
     }
 
     return instance;
-  }
-
-  /**
-   * Create HTTP client with legacy auth (direct storage access)
-   */
-  static createLegacy(options: HttpClientOptions = {}): AxiosInstance {
-    return this.create({ ...options, useLegacyAuth: true });
   }
 }
 

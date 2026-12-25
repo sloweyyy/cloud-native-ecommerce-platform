@@ -13,7 +13,6 @@ export interface ApiError {
 
 export interface ApiRequestConfig extends AxiosRequestConfig {
   useMock?: boolean;
-  skipAuth?: boolean;
 }
 
 export interface HttpClient {
