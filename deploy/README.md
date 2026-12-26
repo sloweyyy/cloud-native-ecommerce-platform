@@ -229,7 +229,7 @@ show the error and continue with the old database. Do these steps for each datab
    helm upgrade eshopping-catalogdb catalogdb --wait --timeout 10m
    ```
 
-   Do not use `--reuse-values`: it keeps the old image version and the old settings. Your own values
+   Do not use `--reuse-values`: the old values have no `persistence`, so Helm stops with an error. Your own values
    file must use `MSSQL_SA_PASSWORD` in place of `SA_PASSWORD`, and `ingress`, `autoscaling` and
    `replicaCount` have no effect any more.
 6. Put the data back:
