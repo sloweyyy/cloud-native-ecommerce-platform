@@ -59,7 +59,7 @@ The Playwright suite is not wired into CI yet.
 
 ## Backend tests
 
-`dotnet test Ecommerce.sln` runs **273 tests** (95 unit, 178 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
+`dotnet test Ecommerce.sln` runs **398 tests** (95 unit, 303 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
 
 | Project | Tests | What it covers |
 |---|---|---|
@@ -71,12 +71,12 @@ The Playwright suite is not wired into CI yet.
 | `tests/integration/Ordering.IntegrationTests` | 16 | Migrations on a fresh and a legacy SQL Server (Testcontainers), dropped card columns, card fields from old clients and messages are ignored, fail-fast startup, readiness, consumer retries and error queue, no personal data in the logs, consumer idempotency via the MassTransit test harness |
 | `tests/integration/Catalog.IntegrationTests` | 4 | Seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
 | `tests/integration/Basket.IntegrationTests` | 4 | Checkout with and without card fields, readiness with Redis (Testcontainers) |
-| `tests/integration/Authentication.IntegrationTests` | 149 | A table of every endpoint of Basket and Ordering for five callers (it finds new endpoints itself), gateway forwards the token and has no cache, Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with the local realm file (Testcontainers) |
+| `tests/integration/Authentication.IntegrationTests` | 274 | A table of every endpoint and gRPC method for five callers (it finds new ones itself), public reads with bad tokens, gateway forwards the token, has no cache and no route to Discount, Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with the local realm file (Testcontainers) |
 | `tests/integration/Discount.IntegrationTests` | 5 | Coupons survive restart, idempotent seeding, concurrent startups, startup waits for a late database (Testcontainers PostgreSQL) |
 
 ### End-to-end smoke test
 
-<Src path="scripts/smoke/e2e.sh" /> signs in as the local customer and drives the whole system through the gateway: list and fetch products, create a basket (the discount is applied over gRPC), reject an invalid checkout with 400 while keeping the basket, check out (202), then poll Ordering until the order produced by the RabbitMQ consumer appears. It also asserts the error contracts (404 problem details, clamped paging) and the access rules (401 without a token, 403 for another user).
+<Src path="scripts/smoke/e2e.sh" /> signs in as the local customer and drives the whole system through the gateway: list and fetch products, create a basket (the discount is applied over gRPC), reject an invalid checkout with 400 while keeping the basket, check out (202), then poll Ordering until the order produced by the RabbitMQ consumer appears. It also asserts the error contracts (404 problem details, clamped paging) and the access rules (401 without a token, 403 for another user, catalog changes only for the admin).
 
 ```bash
 cp .env.example .env

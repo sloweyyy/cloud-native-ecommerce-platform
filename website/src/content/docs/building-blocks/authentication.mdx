@@ -3,14 +3,11 @@ title: Sign-in
 description: How the services check access tokens, how to sign in locally with Keycloak, and how to connect another OpenID Connect provider.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
 import Src from '../../../components/Src.astro';
 
 The four services check access tokens with one shared setup, <Src path="src/BuildingBlocks/Common.Api/ApiAuthentication.cs" />. Keycloak is the default provider. Any OpenID Connect provider works through settings.
 
-<Aside type="caution" title="Not enforced everywhere yet">
-Basket and Ordering require sign-in. Catalog and Discount check a token when a request has one, but they still accept requests without a token.
-</Aside>
+Every endpoint of the four services requires sign-in, except the health endpoints and the ones marked with `[AllowAnonymous]`.
 
 ## What is checked
 
@@ -21,9 +18,21 @@ A token must have the right issuer, audience and signature, and an expiry time t
 | Any signed-in user | `[Authorize]` |
 | Admin | `[Authorize(Policy = ApiAuthentication.AdminPolicy)]`: the role claim contains `admin` |
 | Owner or admin | `authorization.IsOwnerOrAdminAsync(User, userName)`: the name is exactly the `sub` claim. Return 403 when it is false |
-| Sign-in for every endpoint without a rule | `services.RequireSignInByDefault()`, used by Basket and Ordering |
+| Sign-in for every endpoint without a rule | `services.RequireSignInByDefault()`, used by all four services |
+| Public | `[AllowAnonymous]` on the action, never on the controller |
 
 A missing or bad token gives 401. A wrong owner or role gives 403.
+
+## Rules in Catalog and Discount
+
+| Request | Who |
+|---|---|
+| Read products, brands and types | Everyone. A bad or expired token does not matter here |
+| Create, change or delete products, brands and types; upload an image; `MigrateImagesToS3` | Admin |
+| gRPC `GetDiscount` | Everyone who can reach the service. Basket calls it without a token |
+| gRPC `CreateDiscount`, `UpdateDiscount`, `DeleteDiscount` | Admin |
+
+The gateway has no route to Discount. In Kubernetes, the network policy lets only Basket, Istio and the monitoring namespace connect to it. The Helm charts have no network policies, so there every pod can read coupons. See [Discount](/services/discount/#manage-coupons) for how an admin changes one.
 
 ## Rules in Basket and Ordering
 

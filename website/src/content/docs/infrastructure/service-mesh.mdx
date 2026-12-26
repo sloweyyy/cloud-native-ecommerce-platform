@@ -15,7 +15,7 @@ Istio adds a sidecar proxy (Envoy) to each opted-in pod. Without any change to s
 | <Src path="deploy/istio/istio-init.yaml" /> | Istio CRDs (from the Istio Helm chart) |
 | <Src path="deploy/istio/istio-minikube.yaml" /> | A rendered Istio **1.10.3** control plane and add-ons (Prometheus 2.21, Grafana 7.2, Jaeger all-in-one 1.20, Kiali 1.23) for offline Minikube installs |
 | <Src path="deploy/istio/gateway.yaml" /> | `Gateway` `ecommerce-gateway` on the default `istio: ingressgateway`, port 80, all hosts |
-| <Src path="deploy/istio/virtualservices.yaml" /> | Routes `/api/v1/Catalog`, `/api/v1/Basket`, `/api/v1/Order`, `/api/v1/Discount` from the ingress gateway to the services |
+| <Src path="deploy/istio/virtualservices.yaml" /> | Sends all public traffic to the Ocelot gateway, and sets retries for the gRPC calls from Basket to Discount |
 | <Src path="deploy/istio/monitoring-virtualservices.yaml" /> | `/grafana/`, `/prometheus/`, `/jaeger/` through the same gateway |
 | <Src path="deploy/istio/telemetry-tracing.yaml" /> | `Telemetry` `mesh-default`: Jaeger provider, **100% sampling** |
 | <Src path="deploy/istio/tracing-config.yaml" /> | The same Telemetry resource, plus an `IstioOperator` `extensionProviders` entry for Jaeger over OpenTelemetry on port 4317 |
@@ -28,9 +28,10 @@ Istio adds a sidecar proxy (Envoy) to each opted-in pod. Without any change to s
 ```mermaid
 flowchart LR
   ext(["Client"]) --> igw["istio-ingressgateway (Gateway: ecommerce-gateway)"]
-  igw -->|"VirtualService /api/v1/Catalog"| cat["catalog + Envoy"]
-  igw -->|"/api/v1/Basket"| bas["basket + Envoy"]
-  igw -->|"/api/v1/Order"| ord["ordering (no sidecar)"]
+  igw -->|"VirtualService, all paths"| gw["Ocelot gateway"]
+  gw --> cat["catalog + Envoy"]
+  gw --> bas["basket + Envoy"]
+  gw --> ord["ordering (no sidecar)"]
   igw -->|"/grafana/ /prometheus/ /jaeger/"| mon["monitoring UIs"]
   bas <-->|"sidecar to sidecar, auto mTLS"| dis["discount + Envoy"]
   cat -.->|"spans"| jae["Jaeger collector :4317"]
@@ -38,7 +39,7 @@ flowchart LR
   dis -.-> jae
 ```
 
-There are two entry points into the cluster. Istio's ingress gateway routes straight to the services on their `/api/v1/...` paths, and the Ocelot gateway Service (type `LoadBalancer` in Helm) uses the friendly paths. They are alternatives, and you do not need both. With Istio in front, the Ocelot layer could be dropped, or kept only for response caching and rate limiting.
+All public traffic goes through the Ocelot gateway, which owns the routes and the rate limits. Istio's ingress gateway forwards every path to it.
 
 ## mTLS: what is and is not configured
 
