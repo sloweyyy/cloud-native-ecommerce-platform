@@ -120,6 +120,8 @@ The new key is `products/{sanitized}_{yyyyMMddHHmmss}_{8 hex}.ext`. Update and d
 
 `CatalogSeeder` runs **once at startup** from `Program.cs`. It creates case-insensitive unique indexes on brand and type names, then seeds empty collections from the JSON files in <Src path="src/Services/Catalog/Catalog.Infrastructure/Data/SeedData" tree /> with awaited bulk inserts (duplicate-key errors from a concurrent replica are ignored). `IMongoClient` and `ICatalogContext` are singletons, and a seeding failure stops the process.
 
+A collection that has data is never changed. A database from before the GIGABYTE M28U monitor had its own id does not have that product: it shared its id with the AERO 16 laptop, and only the laptop was stored. An admin can add the monitor with `CreateProduct`.
+
 <Aside type="caution" title="Known issues">
 - `ProductActivityEvent.Actor` is hard-coded to `"system"` (with a `TODO: Get from auth context`). The services know the caller now, but the event does not use it yet.
 - A basket keeps the image address from the time when the product was added, so an older basket can still show a broken image.
