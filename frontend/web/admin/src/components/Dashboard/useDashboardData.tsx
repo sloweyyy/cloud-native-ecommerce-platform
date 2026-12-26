@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useRouteContext } from '@tanstack/react-router';
 import { useGetAllProducts } from '../../services/products';
 import { useGetAllOrders } from '../../services/orders';
 import { useGetRecentActivities } from '../../services/activities';
@@ -36,19 +35,13 @@ export function useDashboardData(): {
   isRetrying: boolean;
   retryFailed: () => void;
 } {
-  const routeContext = useRouteContext({ from: '__root__' });
-  const routerUser = routeContext?.auth?.user as
-    | { username?: string }
-    | undefined;
   const { user } = useAuth();
-  const currentUserName =
-    routerUser?.username || user?.username || user?.email || user?.id || '';
 
   const productsQuery = useGetAllProducts({ pageIndex: 1, pageSize: 1 });
   const { data: productsData, isLoading: isLoadingProducts } = productsQuery;
 
-  const ordersQuery = useGetAllOrders(currentUserName || '', {
-    enabled: !!currentUserName,
+  const ordersQuery = useGetAllOrders(user?.sub ?? '', {
+    enabled: !!user,
   });
   const { data: orders = [], isLoading: isLoadingOrders } = ordersQuery;
 

@@ -7,15 +7,13 @@ import type { OrderResponse, Order } from './types';
 
 export const apiFactory = createApiFactory('/Order', { version: '' });
 
-export async function getOrders(request?: {
-  params?: GetOrdersInput;
+export async function getOrders(request: {
+  params: GetOrdersInput;
 }): Promise<{ data: Order[] } | null> {
-  const userName = request?.params?.userName || 'guest';
-
   const result = await apiFactory<OrderResponse[], Order[]>(
     'GET',
     `/:userName`,
-    { params: { ...request?.params, userName } },
+    { params: request.params },
     {
       transformer: (response) => {
         if (!response || !Array.isArray(response)) {
@@ -32,7 +30,7 @@ export async function getOrders(request?: {
         return orders;
       },
       responseSchema: z.array(orderResponseSchema),
-      useMock: request?.params?.useMock ?? false,
+      useMock: request.params.useMock ?? false,
     }
   );
 

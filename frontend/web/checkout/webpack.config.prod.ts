@@ -40,10 +40,6 @@ export default composePlugins(
           __dirname,
           '../packages/app-injector/dist/index.js'
         ),
-        '@ecommerce-platform/auth-provider': path.resolve(
-          __dirname,
-          '../packages/auth-provider/dist/index.js'
-        ),
       };
     }
 

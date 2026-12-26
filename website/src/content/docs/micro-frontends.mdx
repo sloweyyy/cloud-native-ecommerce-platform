@@ -12,7 +12,7 @@ The storefront and admin UI live in <Src path="frontend/web" tree />: an **Nx 23
 
 | App | Dev port | Role | Federation |
 |---|---|---|---|
-| `host` | 4200 | Shell: layout, routing, MSAL sign-in, loads remotes | consumer; no static remotes in production |
+| `host` | 4200 | Shell: layout, routing, sign-in, loads remotes | consumer; no static remotes in production |
 | `store` | 4201 | Product browsing and search | exposes `./ConsoleMicroApp` |
 | `checkout` | 4202 | Cart and checkout | exposes `./ConsoleMicroApp` |
 | `account` | 4203 | Profile and order history | exposes `./ConsoleMicroApp` |
@@ -57,17 +57,17 @@ sequenceDiagram
 | Package | Purpose |
 |---|---|
 | <Src path="frontend/web/packages/app-injector" tree /> | `createAppInjector` and `createEnhancedAppInjector`: the mount/unmount contract |
-| <Src path="frontend/web/packages/auth-provider" tree /> | `EcommerceAuthProvider`, which switches between an MSAL (Azure AD B2C) provider and an internal provider, plus the `useAuth` hook and an error boundary |
+| <Src path="frontend/web/packages/auth-provider" tree /> | The OpenID Connect session, the `useAuth` hook, and `attachAuth`, which adds the access token to API calls |
 | <Src path="frontend/web/packages/shared-layout" tree /> | Navbar, Footer, Layout, CartPreview, LanguageSwitcher |
 
 The packages are built with `tsup` (`npm run build:packages`) and copied into `node_modules/@ecommerce-platform/*` during the Amplify build, so every app uses the local build.
 
 ## Stack
 
-React 18.3, TanStack Router and Query, Zustand, Axios, Ant Design 5, MSAL (`@azure/msal-browser`, `@azure/msal-react`), Nx 23.2.1 with `@nx/react` and `@nx/module-federation`, and webpack 5.104.1. The configuration only passes `NX_*` environment variables to the bundle, through `DefinePlugin`. `NX_API_BASE_URL` points at the Ocelot gateway and defaults to `http://localhost:8010` (<Src path="frontend/web/host/src/config/env.config.ts" />).
+React 18.3, TanStack Router and Query, Zustand, Axios, Ant Design 5, oidc-client-ts, Nx 23.2.1 with `@nx/react` and `@nx/module-federation`, and webpack 5.104.1. The configuration only passes `NX_*` environment variables to the bundle, through `DefinePlugin`. `NX_API_BASE_URL` points at the Ocelot gateway and defaults to `http://localhost:8010` (<Src path="frontend/web/host/src/config/env.config.ts" />).
 
 <Aside type="note" title="Auth reality check">
-The host signs users in with Azure AD B2C, and the store and checkout HTTP clients attach a `Bearer` token to API calls. The services can [check tokens](/building-blocks/authentication/), but no endpoint requires one yet.
+The host signs users in with an OpenID Connect provider (Keycloak by default) and shares one session with the remote apps. All five HTTP clients send the access token, only to the configured API address. Tokens stay in memory. The services can [check tokens](/building-blocks/authentication/), but no endpoint requires one yet. Only people with the `admin` role see the admin app, but this is not a protection until the APIs enforce it.
 </Aside>
 
 ## Build and deploy

@@ -16,7 +16,7 @@ This project consists of:
 Located in `packages/`:
 
 - **app-injector** - Standardized micro-frontend injection utilities (React 18+ createRoot API)
-- **auth-provider** - Authentication provider with MSAL support
+- **auth-provider** - Sign-in with any OpenID Connect provider ([settings and token handling](packages/auth-provider/README.md))
 
 ## Prerequisites
 

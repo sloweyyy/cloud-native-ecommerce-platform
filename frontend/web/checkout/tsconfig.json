@@ -16,7 +16,8 @@
       "@hooks/*": ["src/hooks/*"],
       "@utils/*": ["src/utils/*"],
       "@ecommerce-platform/app-injector": ["../packages/app-injector/src/index.ts"],
-      "@ecommerce-platform/auth-provider": ["../packages/auth-provider/src/index.ts"]
+      "@ecommerce-platform/auth-provider": ["../packages/auth-provider/src/index.ts"],
+      "@ecommerce-platform/shared-layout": ["../packages/shared-layout/src/index.ts"]
     }
   },
   "files": [],

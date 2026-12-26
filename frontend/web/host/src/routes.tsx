@@ -3,12 +3,15 @@ import { RouteObject } from 'react-router';
 import Layout from './components/Layout';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
+import AuthCallbackPage from './pages/AuthCallbackPage';
 import MicroFrontendApp from './microFe/MicroFrontendApp';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { AUTH_CALLBACK_PATH } from './auth/session';
 
 interface MicroFrontendRouteProps {
   appName: string;
   isProtected?: boolean;
+  requiredRole?: string;
 }
 
 /**
@@ -16,10 +19,14 @@ interface MicroFrontendRouteProps {
  *
  * Wraps micro-frontends with optional authentication protection.
  */
-const MicroFrontendRoute: React.FC<MicroFrontendRouteProps> = ({ appName, isProtected }) => {
+const MicroFrontendRoute: React.FC<MicroFrontendRouteProps> = ({
+  appName,
+  isProtected,
+  requiredRole,
+}) => {
   if (isProtected) {
     return (
-      <ProtectedRoute>
+      <ProtectedRoute requiredRole={requiredRole}>
         <MicroFrontendApp appName={appName} />
       </ProtectedRoute>
     );
@@ -51,10 +58,16 @@ export const routes: RouteObject[] = [
     path: '/login',
     element: <LoginPage />,
   },
-  // Admin - protected route (auth required) - standalone without Layout
+  {
+    path: AUTH_CALLBACK_PATH,
+    element: <AuthCallbackPage />,
+  },
+  // Admin - only for the admin role - standalone without Layout
   {
     path: '/admin/*',
-    element: <MicroFrontendRoute appName="admin" isProtected />,
+    element: (
+      <MicroFrontendRoute appName="admin" isProtected requiredRole="admin" />
+    ),
   },
   {
     path: '/',

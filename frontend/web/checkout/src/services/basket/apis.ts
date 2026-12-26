@@ -44,10 +44,10 @@ export async function addToCart(request: {
 }
 
 export async function updateBasketItem(request: {
-  payload: UpdateBasketItemInput & { userName?: string };
+  payload: UpdateBasketItemInput & { userName: string };
   currentBasket?: Basket | null;
 }): Promise<{ data: Basket } | null> {
-  const userName = request.payload.userName || 'guest';
+  const userName = request.payload.userName;
   const currentItems = request.currentBasket?.items || [];
 
   const updatedItems = currentItems
@@ -101,7 +101,7 @@ export async function updateBasketItem(request: {
 }
 
 export async function removeBasketItem(request: {
-  payload: RemoveBasketItemInput & { userName?: string };
+  payload: RemoveBasketItemInput & { userName: string };
   currentBasket?: Basket | null;
 }): Promise<{ data: Basket } | null> {
   return updateBasketItem({
@@ -115,9 +115,9 @@ export async function removeBasketItem(request: {
 }
 
 export async function checkout(request: {
-  payload: CheckoutInput & { userName?: string };
+  payload: CheckoutInput & { userName: string };
 }) {
-  const userName = request.payload.userName || 'guest';
+  const userName = request.payload.userName;
   const url = API_CONFIG.BASKET.CHECKOUT;
 
   const payload = {

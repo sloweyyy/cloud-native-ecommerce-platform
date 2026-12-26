@@ -1,25 +1,21 @@
-import React, { useMemo, createContext, useContext } from 'react';
+import React, { useMemo } from 'react';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider, type ThemeConfig } from 'antd';
 import { AppInjectorProps } from '@ecommerce-platform/app-injector';
 import {
-  AuthConsumerProvider,
+  AuthProvider,
+  type AuthSession,
   useAuth,
 } from '@ecommerce-platform/auth-provider';
 import { themeConfig as sharedThemeConfig } from '@ecommerce-platform/shared-layout';
+import { HostConfigContext, useHostConfig } from './context/HostConfigContext';
 import { routeTree } from './routeTree.gen';
 import { queryClient } from './services/queryClient';
 import { getBasepath } from './utils/basepath';
 import { createSearchSerializer } from './utils/searchParams';
 
 type Props = AppInjectorProps;
-
-type RouterContextValue = {
-  config?: AppInjectorProps['config'];
-};
-
-const RouterContext = createContext<RouterContextValue>({});
 
 const searchSerializer = createSearchSerializer([
   'brandId',
@@ -31,9 +27,9 @@ const searchSerializer = createSearchSerializer([
 ]);
 
 function InnerApp() {
-  const { config } = useContext(RouterContext);
+  const config = useHostConfig();
   const { user, isAuthenticated } = useAuth();
-  const appContext = config?.appContext;
+  const appContext = config.appContext;
   const basePath = appContext?.basePath || getBasepath();
 
   const router = useMemo(() => {
@@ -62,7 +58,7 @@ function InnerApp() {
 
   const auth = {
     user,
-    isAuthenticated: isAuthenticated ?? false,
+    isAuthenticated,
     logout: () => undefined,
   };
 
@@ -87,33 +83,19 @@ function App(props: Props) {
   const { config } = props;
   const { appContext } = config || {};
 
-  const authConfig = useMemo(() => {
-    if (!appContext) {
-      return undefined;
-    }
-
-    return {
-      user: appContext.user,
-      token: appContext.token,
-      tokenExpiry: appContext.tokenExpiry as number | null | undefined,
-      isAuthenticated: appContext.isAuthenticated as boolean | undefined,
-      requestTokenRefresh: appContext.requestTokenRefresh as
-        | (() => Promise<string | null>)
-        | undefined,
-    };
-  }, [appContext]);
+  const authSession = appContext?.authSession as AuthSession | undefined;
 
   const themeConfig = sharedThemeConfig as ThemeConfig;
 
   return (
     <ConfigProvider theme={themeConfig}>
-      <AuthConsumerProvider config={authConfig}>
+      <AuthProvider session={authSession}>
         <QueryClientProvider client={queryClient}>
-          <RouterContext.Provider value={{ config }}>
+          <HostConfigContext.Provider value={config}>
             <InnerApp />
-          </RouterContext.Provider>
+          </HostConfigContext.Provider>
         </QueryClientProvider>
-      </AuthConsumerProvider>
+      </AuthProvider>
     </ConfigProvider>
   );
 }

@@ -19,7 +19,6 @@ import {
   DeleteOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { useRouteContext } from '@tanstack/react-router';
 import { AppInjectorProps } from '@ecommerce-platform/app-injector';
 import { useAuth } from '@ecommerce-platform/auth-provider';
 import { useGetAllOrders, useDeleteOrder } from '../../services';
@@ -55,18 +54,14 @@ function OrdersManagement(props: OrdersManagementProps) {
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
   const { token } = theme.useToken();
-  const routeContext = useRouteContext({ from: '__root__' });
-  const routerUser = routeContext?.auth?.user as { username?: string } | undefined;
   const { user } = useAuth();
-  const currentUserName =
-    routerUser?.username || user?.username || user?.email || user?.id || '';
   const {
     data: orders = [],
     isLoading,
     isError,
     isFetching,
     refetch,
-  } = useGetAllOrders(currentUserName || '', { enabled: !!currentUserName });
+  } = useGetAllOrders(user?.sub ?? '', { enabled: !!user });
   const loadFailed = isError && orders.length === 0;
   const { mutate: deleteOrder } = useDeleteOrder();
   const filteredOrders = useMemo(() => {

@@ -40,13 +40,13 @@ function ProfileView(props: ProfileViewProps) {
             {user.lastName || 'N/A'}
           </Descriptions.Item>
           <Descriptions.Item label="User ID">
-            {user.id || 'N/A'}
+            {user.sub}
           </Descriptions.Item>
         </Descriptions>
 
         <Text type="secondary" style={{ textAlign: 'center' }}>
-          Profile information is managed through Azure AD B2C. Contact your
-          administrator to update your profile.
+          Your sign-in account holds this information. Contact support to change
+          it.
         </Text>
       </Space>
     </Card>

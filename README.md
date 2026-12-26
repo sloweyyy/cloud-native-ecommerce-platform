@@ -327,7 +327,7 @@ For detailed deployment instructions, see [docs/deployment-guide.md](docs/deploy
 | **Routing** | React Router (Host) / TanStack Router (Remotes) | 6 / 1 | URL management |
 | **State Management** | TanStack Query + Zustand | 5 / 5 | Server + client state |
 | **UI Components** | Ant Design | 5.22 | Component library |
-| **Authentication** | Azure MSAL | 3.27 | OAuth/OIDC support |
+| **Authentication** | oidc-client-ts | 3.5 | Sign-in with any OpenID Connect provider |
 | **Form Validation** | Zod | 3.24 | Type-safe validation |
 | **Testing** | Playwright + Jest | 1.56 / 30 | E2E and unit tests |
 

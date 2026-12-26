@@ -1,15 +1,14 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { message } from 'antd';
-import { MicroFrontendConfig, AppContext, User } from '@ecommerce-platform/app-injector';
+import { MicroFrontendConfig, AppContext } from '@ecommerce-platform/app-injector';
 import { useAuth } from '@ecommerce-platform/auth-provider';
+import { authSession } from '../auth/session';
 
 interface AppConfigContextType {
   appContext: AppContext;
   config: MicroFrontendConfig;
   updateTheme: (theme: 'light' | 'dark') => void;
-  /** Force refresh auth token */
-  refreshToken: () => Promise<string | null>;
 }
 
 const AppConfigContext = createContext<AppConfigContextType | undefined>(
@@ -20,7 +19,7 @@ export const AppConfigProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const navigate = useNavigate();
-  const auth = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const storedTheme = localStorage.getItem('theme');
@@ -46,13 +45,12 @@ export const AppConfigProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const handleLogout = useCallback(async () => {
     try {
-      await auth.logout();
-      message.success('Logged out successfully');
+      await logout();
     } catch (error) {
       console.error('[AppConfig] Logout error:', error);
       message.error('Logout failed');
     }
-  }, [auth]);
+  }, [logout]);
 
   const handleError = useCallback((error: Error) => {
     console.error('[AppConfig] Micro-frontend error:', error);
@@ -60,52 +58,20 @@ export const AppConfigProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   /**
-   * Refresh token function for remote modules
+   * App context for remote modules. They read the token through authSession.
    */
-  const refreshToken = useCallback(async (): Promise<string | null> => {
-    return auth.getAccessToken();
-  }, [auth]);
-
-  /**
-   * Convert auth user to app-injector User type
-   */
-  const convertToAppUser = useCallback((): User | null => {
-    if (!auth.user) {
-      return null;
-    }
-
-    return {
-      id: auth.user.id,
-      email: auth.user.email,
-      username: auth.user.username,
-      firstName: auth.user.firstName,
-      lastName: auth.user.lastName,
-      displayName: auth.user.displayName,
-    };
-  }, [auth.user]);
-
-  /**
-   * App context with auth data for remote modules
-   */
-  const appContext = useMemo<AppContext>(() => ({
-    user: convertToAppUser(),
-    token: auth.accessToken,
-    theme,
-    locale: 'en-US',
-    basePath: '',
-    apiBaseUrl: process.env.NX_API_BASE_URL || 'http://localhost:3000/api',
-    // Additional auth context for remotes
-    isAuthenticated: auth.isAuthenticated,
-    tokenExpiry: auth.tokenExpiry,
-    requestTokenRefresh: auth.getAccessToken,
-  }), [
-    convertToAppUser,
-    auth.accessToken,
-    auth.isAuthenticated,
-    auth.tokenExpiry,
-    auth.getAccessToken,
-    theme,
-  ]);
+  const appContext = useMemo<AppContext>(
+    () => ({
+      user: user && { ...user },
+      isAuthenticated,
+      authSession,
+      theme,
+      locale: 'en-US',
+      basePath: '',
+      apiBaseUrl: process.env.NX_API_BASE_URL || 'http://localhost:3000/api',
+    }),
+    [user, isAuthenticated, theme]
+  );
 
   /**
    * Micro-frontend config with callbacks
@@ -121,8 +87,7 @@ export const AppConfigProvider: React.FC<{ children: React.ReactNode }> = ({
     appContext,
     config,
     updateTheme,
-    refreshToken,
-  }), [appContext, config, updateTheme, refreshToken]);
+  }), [appContext, config, updateTheme]);
 
   return (
     <AppConfigContext.Provider value={value}>

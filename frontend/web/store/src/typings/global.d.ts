@@ -10,7 +10,6 @@ declare namespace NodeJS {
     NX_API_BASE_URL?: string;
     NX_API_TIMEOUT?: string;
     NX_USE_MOCK_DATA?: string;
-    NX_ENABLE_AUTHENTICATION?: string;
     NX_ENABLE_DISCOUNT_SERVICE?: string;
     NX_ENABLE_ORDER_TRACKING?: string;
     NX_LOG_LEVEL?: string;

@@ -10,8 +10,7 @@ const { Title, Text } = Typography;
 /**
  * Login Page Component
  *
- * Handles user authentication via Azure AD B2C using MSAL.
- * Redirects to Azure B2C login page when user clicks sign in.
+ * Sends people to the sign-in page of the OpenID Connect provider.
  */
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -28,12 +27,9 @@ const LoginPage: React.FC = () => {
     }
   }, [isAuthenticated, isLoading, navigate, from]);
 
-  const handleLogin = async () => {
-    try {
-      await login();
-    } catch (err) {
-      console.error('Login failed:', err);
-    }
+  const handleLogin = () => {
+    // The error is shown below.
+    login(from).catch(() => undefined);
   };
 
   // Show loading state while checking auth
@@ -166,12 +162,12 @@ const LoginPage: React.FC = () => {
                 boxShadow: '0 8px 24px rgba(102, 126, 234, 0.35)',
               }}
             >
-            Sign In with Azure AD
+            Sign In
             </Button>
 
           <div style={{ textAlign: 'center' }}>
             <Text type="secondary" style={{ fontSize: 13 }}>
-              You will be redirected to Microsoft login page
+              You will go to our sign-in page and then come back here
             </Text>
           </div>
         </Space>

@@ -6,6 +6,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 
 import { useGetProductById } from '../services/products/hooks';
+import { useHostConfig } from '../context/HostConfigContext';
 import { useProductActions } from '../hooks/useProductActions';
 import { isProductInStock } from '../helpers/productUtils';
 import { Product } from '../services/products/schemas';
@@ -27,6 +28,7 @@ type ProductDetailProps = {
 function ProductDetail(props: ProductDetailProps) {
   const { productId } = props;
   const navigate = useNavigate();
+  const { onNavigate } = useHostConfig();
 
   const {
     data: productData,
@@ -74,7 +76,12 @@ function ProductDetail(props: ProductDetailProps) {
     try {
       const success = await handleAddToCart();
       if (success) {
-        window.location.href = '/checkout';
+        // A full page load would drop the access token, which is in memory.
+        if (onNavigate) {
+          onNavigate('/checkout');
+        } else {
+          window.location.href = '/checkout';
+        }
       }
     } catch (error) {
       console.error('Failed to proceed to checkout:', error);

@@ -3,6 +3,7 @@ import { message } from 'antd';
 import { Product } from '../services/products/schemas';
 import { isProductInStock, getProductQuantity } from '../helpers/productUtils';
 import { useAddToCart } from '../services/basket';
+import { useRequireSignIn } from './useRequireSignIn';
 
 type UseProductActionsProps = {
   product: Product | null;
@@ -12,7 +13,6 @@ type UseProductActionsReturn = {
   quantity: number;
   setQuantity: (quantity: number) => void;
   handleAddToCart: () => Promise<boolean>;
-  handleBuyNow: () => void;
   handleAddToWishlist: () => void;
   canAddToCart: boolean;
   maxQuantity: number | undefined;
@@ -27,6 +27,7 @@ export function useProductActions({
   // Use the real add to cart mutation
   const addToCartMutation = useAddToCart();
   const isAddingToCart = addToCartMutation.isPending;
+  const requireSignIn = useRequireSignIn();
 
   const stockQuantity = product ? getProductQuantity(product) : 0;
   const hasStockInfo = product && (product as { stock?: { quantity?: number } }).stock !== undefined;
@@ -50,6 +51,10 @@ export function useProductActions({
       return false;
     }
 
+    if (!(await requireSignIn())) {
+      return false;
+    }
+
     try {
       // Call the real Basket API
       await addToCartMutation.mutateAsync({
@@ -67,28 +72,7 @@ export function useProductActions({
       message.error('Failed to add item to cart');
       return false;
     }
-  }, [product, quantity, canAddToCart, addToCartMutation]);
-
-  const handleBuyNow = useCallback(async () => {
-    if (!product) {
-      message.error('Product not available');
-      return;
-    }
-
-    if (!canAddToCart) {
-      message.warning('Cannot buy now. Please check stock availability.');
-      return;
-    }
-
-    try {
-      const success = await handleAddToCart();
-      if (success) {
-        window.location.href = '/checkout';
-      }
-    } catch (error) {
-      message.error('Failed to proceed to checkout');
-    }
-  }, [product, canAddToCart, handleAddToCart]);
+  }, [product, quantity, canAddToCart, addToCartMutation, requireSignIn]);
 
   const handleAddToWishlist = useCallback(async () => {
     if (!product) {
@@ -126,7 +110,6 @@ export function useProductActions({
     quantity,
     setQuantity: handleSetQuantity,
     handleAddToCart,
-    handleBuyNow,
     handleAddToWishlist,
     canAddToCart,
     maxQuantity,

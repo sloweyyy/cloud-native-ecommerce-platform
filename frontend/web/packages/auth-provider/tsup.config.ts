@@ -9,14 +9,7 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   minify: false,
-  external: [
-    'react',
-    'react-dom',
-    'react-dom/client',
-    '@azure/msal-browser',
-    '@azure/msal-react',
-    '@tanstack/react-query',
-  ],
+  external: ['axios', 'oidc-client-ts', 'react'],
   esbuildOptions(options) {
     options.jsx = 'automatic';
   },
