@@ -83,11 +83,93 @@ The admin console is at `http://localhost:8180`, with `KEYCLOAK_ADMIN` and `KEYC
 
 In Kubernetes, run <Src path="deploy/k8s/port-forward.sh" />. It opens Keycloak on the same address.
 
+## Create an account
+
+A visitor selects **Register** on the sign-in page of Keycloak. The new account gets the role `customer` and nothing more. The role comes from the default role of the realm (`default-roles-ecommerce`), which also lets people edit their own profile in Keycloak. Only an operator can give the role `admin`, in the admin console.
+
+The registration form, the account page and the account API of Keycloak cannot add a role or change `sub`, `roles` or `aud`. Tests check this with a real Keycloak (<Src path="tests/integration/Authentication.IntegrationTests/SignUpTests.cs" />).
+
+The web app can open the form directly: add `prompt=create` to the sign-in request.
+
+| Rule | Value |
+|---|---|
+| Password | 12 to 128 characters, not the user name, not the email address |
+| Wrong passwords | After 10 wrong passwords, or two within one second, the account is locked for a minute. The time grows to 15 minutes at most. It ends by itself |
+| Email address | One account for each address |
+
+### Check of the email address
+
+`REALM_VERIFY_EMAIL` decides if a new customer must open a link in an email before the first sign-in.
+
+| Environment | Value |
+|---|---|
+| Docker Compose, the `local` and `ci` overlays | `false`, because there is no mail server |
+| Kubernetes base, and a realm file without the setting | `true` |
+
+With `true`, Keycloak needs a mail server. Without one, nobody can finish the sign-up. In Kubernetes, create the Secret `keycloak-smtp`:
+
+| Key | Default |
+|---|---|
+| `REALM_SMTP_HOST` | none, required |
+| `REALM_SMTP_FROM` | `no-reply@example.com`. Change it |
+| `REALM_SMTP_PORT` | `587` |
+| `REALM_SMTP_STARTTLS`, `REALM_SMTP_AUTH` | `true` |
+| `REALM_SMTP_USER`, `REALM_SMTP_PASSWORD` | none |
+
+Keycloak reads these values only when it creates the realm. With `components/network-policies`, also allow Keycloak to connect to the mail server.
+
+**While the check is off:**
+
+- Anyone can make an account with the email address of another person. That person then cannot sign up with it.
+- An email address in a token or an order proves nothing. The token has `email_verified: false`.
+- Never decide by email address who somebody is or what they own. The services do not: the owner of a basket or an order is the `sub`. The email address is only contact data in an order. Do not link accounts of another provider by email address either.
+- Nothing slows down a program that makes many accounts.
+
+**Not protected in any environment:** there is no CAPTCHA, and no list of known stolen passwords. The form tells if a name or an address is in use. Somebody who types wrong passwords can lock the account of another person for up to 15 minutes at a time. There is no "forgot password" link. An operator sets a new password; turn on `resetPasswordAllowed` when Keycloak has a mail server.
+
+### Where the accounts are
+
+Keycloak runs here with its embedded database. **All new accounts are lost when the container or the pod is replaced**, for example after `docker compose down`. A person who signs up again gets a new `sub`, so the old orders are visible only to an admin. A shared environment needs Keycloak with a real database.
+
+### A Keycloak that already has the realm
+
+Keycloak imports the realm file only when the realm does not exist. A change of the file does not change an existing realm.
+
+- **Docker Compose:** `docker compose up -d` replaces the container when its settings in the Compose file changed. When only the realm file changed, run `docker compose rm -sf keycloak` first. Both remove all accounts except the two from the file.
+- **Kubernetes base and overlays:** `kubectl apply -k` replaces the pod, because the name of the ConfigMap changes. This also removes the accounts.
+- **Your own Keycloak with a database, also for Helm:** there is no Helm chart for Keycloak. Run these steps once, in this order. They keep all accounts.
+
+```bash
+# In the Keycloak container. It asks for the password of the operator.
+kcadm=/opt/keycloak/bin/kcadm.sh
+$kcadm config credentials --server http://localhost:8080 --realm master --user <operator>
+
+# 1. The role for new accounts. Existing accounts with the default role become customers too.
+$kcadm add-roles -r ecommerce --rname default-roles-ecommerce --cclientid ecommerce-api --rolename customer
+
+# 2. Passwords and locks. Existing passwords stay valid.
+$kcadm update realms/ecommerce \
+  -s 'passwordPolicy="length(12) and maxLength(128) and notUsername(undefined) and notEmail(undefined)"' \
+  -s bruteForceProtected=true -s permanentLockout=false -s failureFactor=10 \
+  -s waitIncrementSeconds=60 -s maxFailureWaitSeconds=900 -s maxDeltaTimeSeconds=43200
+
+# 3. The mail server and the check of the email address.
+$kcadm update realms/ecommerce -s verifyEmail=true \
+  -s 'smtpServer.host=<mail server>' -s 'smtpServer.port=587' -s 'smtpServer.from=<sender>' \
+  -s 'smtpServer.starttls=true' -s 'smtpServer.auth=true' -s 'smtpServer.user=<user>' -s 'smtpServer.password=<password>'
+
+# 4. Open the sign-up last. Then check the list: customer, and no admin role.
+$kcadm update realms/ecommerce -s registrationAllowed=true
+$kcadm get roles/default-roles-ecommerce/composites -r ecommerce --fields name
+```
+
+Step 3 also asks existing accounts without a confirmed address to confirm it at the next sign-in.
+
 ## Two realm files
 
 | File | Content | Used by |
 |---|---|---|
-| <Src path="deploy/k8s/base/identity/ecommerce-realm.json" /> | Roles, audience and the web client | Kubernetes base |
+| <Src path="deploy/k8s/base/identity/ecommerce-realm.json" /> | Roles, audience, the web client and the rules for new accounts | Kubernetes base |
 | <Src path="deploy/k8s/components/local-sign-in/ecommerce-realm.json" /> | The same, plus the two users and the password grant for scripts | Docker Compose, the `local` and `ci` overlays |
 
 The passwords are public, so the second file must never reach a shared environment. In the base, Keycloak does not start until you create the Secret `keycloak-admin`. <Src path="deploy/k8s/check-sign-in-defaults.sh" /> fails when the base or a Helm chart has local accounts.
@@ -96,7 +178,7 @@ The passwords are public, so the second file must never reach a shared environme
 
 1. Register an API with the audience `ecommerce-api`, and a public web client with PKCE.
 2. Add the audience to the access tokens.
-3. Add a claim to the access token and the ID token: a top-level list with `admin` or `customer`. Only an operator may set it. It must not be a field that users can edit.
+3. Add a claim to the access token and the ID token: a top-level list with `admin` or `customer`. Only an operator may set it. It must not be a field that users can edit. A new account gets only `customer`.
 4. Give the services these settings:
 
 | Setting | Value |
