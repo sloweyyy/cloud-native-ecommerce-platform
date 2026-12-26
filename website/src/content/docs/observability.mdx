@@ -38,7 +38,7 @@ flowchart LR
 
 ## Logs: Elasticsearch and Kibana
 
-Every service writes structured JSON events to the index `ecommerce-Logs-{yyyy.MM.dd}`, enriched with `ApplicationName`, `EnvironmentName` and exception details (see [Common.Logging](/building-blocks/logging/)). In Kibana, create an index pattern `ecommerce-logs-*` and filter by `fields.ApplicationName`. Consumer logs carry the `correlationId` scope, so you can reconstruct one checkout across Basket and Ordering.
+Every service writes structured JSON events to the data stream `logs-ecommerce-default`, enriched with `ApplicationName`, `EnvironmentName` and exception details (see [Common.Logging](/building-blocks/logging/)). In Kibana, create a data view with the pattern `logs-ecommerce-*` and filter by `fields.ApplicationName`. Older logs are in [other indices](/building-blocks/logging/#logs-from-before-this-change). Consumer logs carry the `correlationId` scope, so you can reconstruct one checkout across Basket and Ordering.
 
 - Compose: Kibana on http://localhost:5601.
 - Kubernetes: <Src path="deploy/k8s/components/logging/elasticsearch.yaml" /> and <Src path="deploy/k8s/components/logging/kibana.yaml" />, or the `elasticsearch` and `kibana` Helm charts.
