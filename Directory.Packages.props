@@ -23,7 +23,6 @@
     <PackageVersion Include="AspNetCore.HealthChecks.MongoDb" Version="9.0.0" />
 
     <!-- AWS SDK v4. -->
-    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100.1" />
     <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
     <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.100.1" />
 
@@ -36,11 +35,7 @@
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16" />
     <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
-    <!-- Pin SharpCompress to override transitive 0.30.1 from older deps
-         (GHSA-6c8g-7p36-r338, moderate). -->
-    <PackageVersion Include="SharpCompress" Version="0.48.1" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
 
     <!-- Validation -->
@@ -75,9 +70,6 @@
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <!-- Pin to override 10.0.2, which JwtBearer brings (GHSA-jhxf-6qff-p2jg, high). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-
-    <!-- Tooling -->
-    <PackageVersion Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.23.0" />
 
     <!-- API gateway. Stay on 24.0.x. Ocelot 24.1.0 has a new rate limiter that returns
          503 when a request has no client ID header. The frontends do not send this
