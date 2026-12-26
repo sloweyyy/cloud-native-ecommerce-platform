@@ -11,7 +11,7 @@
 # basket (preferring a product with a seeded coupon) -> get basket -> checkout ->
 # poll Ordering until the order shows up. Also checks a few error contracts
 # (404 for unknown product, 400 for invalid checkout) and the access rules (401 without a
-# token, 403 for the data of another user).
+# token, 403 for the data of another user, catalog changes only for the admin).
 #
 # Env:
 #   GATEWAY_URL   gateway base URL            (default http://localhost:8010)
@@ -35,7 +35,8 @@ command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 2; }
 
 BODY_FILE="$(mktemp)"
 AUTH_FILE="$(mktemp)"   # Authorization header of the signed-in user; empty before sign-in
-trap 'rm -f "$BODY_FILE" "$AUTH_FILE"' EXIT
+ADMIN_FILE="$(mktemp)"  # the same for the admin
+trap 'rm -f "$BODY_FILE" "$AUTH_FILE" "$ADMIN_FILE" "${CUSTOMER_FILE:-}"' EXIT
 
 STEP=""
 HTTP_CODE=""
@@ -127,6 +128,7 @@ expect_status 200
 PRODUCT_NAME="$(json "d['name']")"
 PRODUCT_PRICE="$(json "d['price']")"
 PRODUCT_IMAGE="$(json "d.get('imageFile') or ''")"
+NEW_PRODUCT="$(json "{'name': 'Smoke test product', 'summary': 's', 'description': 'd', 'imageFile': '', 'price': 1, 'brands': d['brands'], 'types': d['types']}")"
 ok "$PRODUCT_NAME @ $PRODUCT_PRICE"
 
 step "Unknown / malformed product id returns 404"
@@ -136,7 +138,14 @@ request GET "/Catalog/GetProductById/not-an-object-id"
 expect_status 404
 ok "404 problem details"
 
-step "Basket and orders need sign-in"
+step "No route to Discount"
+request GET "/Discount/test"
+expect_status 404
+ok "the gateway does not reach Discount"
+
+step "Baskets, orders and catalog changes need sign-in"
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 401
 request GET "/Basket/GetBasket/anyone"
 expect_status 401
 request GET "/Order/anyone"
@@ -146,6 +155,27 @@ ok "401 without a token"
 step "Sign in as the local customer"
 USER_NAME="$("$SCRIPT_DIR/sign-in.sh" "$AUTH_FILE")" || fail "no token from Keycloak"
 ok "signed in as $USER_NAME"
+
+step "Only the admin changes the catalog"
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 403
+request DELETE "/Catalog/$PRODUCT_ID"
+expect_status 403
+"$SCRIPT_DIR/sign-in.sh" "$ADMIN_FILE" admin >/dev/null || fail "no admin token from Keycloak"
+CUSTOMER_FILE="$AUTH_FILE"; AUTH_FILE="$ADMIN_FILE"
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 200
+NEW_ID="$(json "d['id']")"
+request DELETE "/Catalog/$NEW_ID"
+expect_status 200
+# An unusable token must not close the public catalog.
+echo "Authorization: Bearer not-a-token" >"$ADMIN_FILE"
+request GET "/Catalog/GetProductById/$PRODUCT_ID"
+expect_status 200
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 401
+AUTH_FILE="$CUSTOMER_FILE"
+ok "403 for the customer; the admin added and deleted a product; reading works with a bad token"
 
 step "Data of another user is refused"
 request GET "/Basket/GetBasket/anyone"

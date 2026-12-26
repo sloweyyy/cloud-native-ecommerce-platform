@@ -143,7 +143,7 @@ jobs:
           # One route for each HTTP service, through the gateway.
           check http://localhost:8010/Catalog/GetAllBrands
 
-          # Basket and Ordering need sign-in. The script prints the user id, never the token.
+          # Sign-in is required, except for reading the catalog. The script prints the user id, never the token.
           expect() {
             local status="$1"; shift
             local got
@@ -158,6 +158,11 @@ jobs:
             expect 403 -H "@$header" "http://localhost:8010/$path/someone-else"
             expect 200 -H "@$header" "http://localhost:8010/$path/$customer"
           done
+          brand=http://localhost:8010/Catalog/CreateBrand
+          expect 401 -X POST "$brand"
+          expect 403 -X POST -H "@$header" "$brand"
+          expect 200 -H "Authorization: Bearer not-a-token" http://localhost:8010/Catalog/GetAllBrands
+          expect 404 http://localhost:8010/Discount/test
           rm -f "$header"
 
           echo "✅ API endpoint tests completed"
