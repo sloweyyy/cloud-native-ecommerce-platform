@@ -1,5 +1,7 @@
+using Common.Api;
 using Catalog.Application.Commands;
 using Common.Mediator;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
@@ -24,6 +26,7 @@ public class AdminController : ApiController
     /// </summary>
     /// <returns>Migration report with details of successes and failures</returns>
     [HttpPost]
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("MigrateImagesToS3")]
     [ProducesResponseType(typeof(MigrationReport), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.InternalServerError)]

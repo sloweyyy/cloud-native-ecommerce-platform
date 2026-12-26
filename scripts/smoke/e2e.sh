@@ -11,7 +11,7 @@
 # basket (preferring a product with a seeded coupon) -> get basket -> checkout ->
 # poll Ordering until the order shows up. Also checks a few error contracts
 # (404 for unknown product, 400 for invalid checkout) and the access rules (401 without a
-# token, 403 for the data of another user).
+# token, 403 for the data of another user, catalog changes only for the admin).
 #
 # Env:
 #   GATEWAY_URL   gateway base URL            (default http://localhost:8010)
@@ -35,7 +35,8 @@ command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 2; }
 
 BODY_FILE="$(mktemp)"
 AUTH_FILE="$(mktemp)"   # Authorization header of the signed-in user; empty before sign-in
-trap 'rm -f "$BODY_FILE" "$AUTH_FILE"' EXIT
+ADMIN_FILE="$(mktemp)"  # the same for the admin
+trap 'rm -f "$BODY_FILE" "$AUTH_FILE" "$ADMIN_FILE" "${CUSTOMER_FILE:-}"' EXIT
 
 STEP=""
 HTTP_CODE=""
@@ -127,6 +128,7 @@ expect_status 200
 PRODUCT_NAME="$(json "d['name']")"
 PRODUCT_PRICE="$(json "d['price']")"
 PRODUCT_IMAGE="$(json "d.get('imageFile') or ''")"
+NEW_PRODUCT="$(json "{'name': 'Smoke test product', 'summary': 's', 'description': 'd', 'imageFile': '', 'price': 1, 'brands': d['brands'], 'types': d['types']}")"
 ok "$PRODUCT_NAME @ $PRODUCT_PRICE"
 
 step "Unknown / malformed product id returns 404"
@@ -136,7 +138,14 @@ request GET "/Catalog/GetProductById/not-an-object-id"
 expect_status 404
 ok "404 problem details"
 
-step "Basket and orders need sign-in"
+step "No route to Discount"
+request GET "/Discount/test"
+expect_status 404
+ok "the gateway does not reach Discount"
+
+step "Baskets, orders and catalog changes need sign-in"
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 401
 request GET "/Basket/GetBasket/anyone"
 expect_status 401
 request GET "/Order/anyone"
@@ -146,6 +155,27 @@ ok "401 without a token"
 step "Sign in as the local customer"
 USER_NAME="$("$SCRIPT_DIR/sign-in.sh" "$AUTH_FILE")" || fail "no token from Keycloak"
 ok "signed in as $USER_NAME"
+
+step "Only the admin changes the catalog"
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 403
+request DELETE "/Catalog/$PRODUCT_ID"
+expect_status 403
+"$SCRIPT_DIR/sign-in.sh" "$ADMIN_FILE" admin >/dev/null || fail "no admin token from Keycloak"
+CUSTOMER_FILE="$AUTH_FILE"; AUTH_FILE="$ADMIN_FILE"
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 200
+NEW_ID="$(json "d['id']")"
+request DELETE "/Catalog/$NEW_ID"
+expect_status 200
+# An unusable token must not close the public catalog.
+echo "Authorization: Bearer not-a-token" >"$ADMIN_FILE"
+request GET "/Catalog/GetProductById/$PRODUCT_ID"
+expect_status 200
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 401
+AUTH_FILE="$CUSTOMER_FILE"
+ok "403 for the customer; the admin added and deleted a product; reading works with a bad token"
 
 step "Data of another user is refused"
 request GET "/Basket/GetBasket/anyone"
@@ -168,13 +198,17 @@ step "Create basket"
 BASKET_JSON="$(python3 -c '
 import json,sys
 print(json.dumps({"userName": sys.argv[1], "items": [{
-  "quantity": 2, "price": float(sys.argv[2]), "productId": sys.argv[3],
-  "imageFile": sys.argv[4], "productName": sys.argv[5]}]}))
-' "$USER_NAME" "$PRODUCT_PRICE" "$PRODUCT_ID" "$PRODUCT_IMAGE" "$PRODUCT_NAME")"
+  "quantity": 2, "productId": sys.argv[2],
+  # False values. The service must take all of these from Catalog and Discount.
+  "price": 0.01, "originalPrice": 0.01, "discountAmount": 0, "productName": "False name", "imageFile": "false.png"}]}))
+' "$USER_NAME" "$PRODUCT_ID")"
 request POST "/Basket/CreateBasket" "$BASKET_JSON"
 expect_status 200
 DISCOUNT="$(json "d['items'][0]['discountAmount']")"
 TOTAL="$(json "d['totalPrice']")"
+[[ "$(json "d['items'][0]['productName']")" == "$PRODUCT_NAME" ]] || fail "the name must come from Catalog"
+[[ "$(json "d['items'][0]['imageFile']")" == "$PRODUCT_IMAGE" ]] || fail "the image must come from Catalog"
+[[ "$(json "abs(d['totalPrice'] - 2 * ($PRODUCT_PRICE - $DISCOUNT)) < 0.01")" == "True" ]] || fail "the price must come from Catalog, but the total is $TOTAL"
 if [[ "$PRODUCT_NAME" == "$COUPON_PRODUCT" ]] && python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > 0 else 1)" "$DISCOUNT"; then
   ok "basket total $TOTAL (coupon applied: -$DISCOUNT per item)"
 elif [[ "$PRODUCT_NAME" == "$COUPON_PRODUCT" ]]; then
@@ -182,6 +216,18 @@ elif [[ "$PRODUCT_NAME" == "$COUPON_PRODUCT" ]]; then
 else
   ok "basket total $TOTAL (no coupon product in catalog)"
 fi
+
+step "Unknown product and wrong quantity are refused"
+basket_of() { echo "{\"userName\": \"$USER_NAME\", \"items\": [{\"productId\": \"$1\", \"quantity\": $2}]}"; }
+request POST "/Basket/CreateBasket" "$(basket_of 000000000000000000000000 1)"
+expect_status 400
+[[ "$(json "d['code']")" == "product-unavailable" ]] || fail "expected the code product-unavailable"
+for quantity in 0 101; do
+  request POST "/Basket/CreateBasket" "$(basket_of "$PRODUCT_ID" "$quantity")"
+  expect_status 400
+  [[ "$(json "d['code']")" == "quantity-not-allowed" ]] || fail "expected the code quantity-not-allowed"
+done
+ok "400 with a code; the saved basket stays"
 
 step "Get basket"
 request GET "/Basket/GetBasket/$USER_NAME"
@@ -198,6 +244,28 @@ print(json.dumps({"userName": sys.argv[1], "totalPrice": 0,
   "paymentMethod": 1}))
 ' "$USER_NAME" "$1"
 }
+
+step "A changed price and a deleted product stop the checkout"
+"$SCRIPT_DIR/sign-in.sh" "$ADMIN_FILE" admin >/dev/null || fail "no admin token from Keycloak"
+as_admin() { AUTH_FILE="$ADMIN_FILE"; request "$@"; AUTH_FILE="$CUSTOMER_FILE"; expect_status 200; }
+as_admin POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+NEW_ID="$(json "d['id']")"
+CHANGED_PRODUCT="$(json "{'id': d['id'], 'name': d['name'], 'summary': 's', 'description': 'd', 'imageFile': '', 'price': 7, 'brands': d['brands'], 'types': d['types']}")"
+request POST "/Basket/CreateBasket" "$(basket_of "$NEW_ID" 1)"
+expect_status 200
+as_admin PUT "/Catalog/UpdateProduct" "$CHANGED_PRODUCT"
+request_retry_429 POST "/Basket/Checkout" "$(checkout_json "smoke@example.com")"
+expect_status 409
+[[ "$(json "d['code']")" == "basket-price-changed" ]] || fail "expected the code basket-price-changed"
+request GET "/Basket/GetBasket/$USER_NAME"
+[[ "$(json "float(d['totalPrice'])")" == "7.0" ]] || fail "the basket should show the new price"
+as_admin DELETE "/Catalog/$NEW_ID"
+request_retry_429 POST "/Basket/Checkout" "$(checkout_json "smoke@example.com")"
+expect_status 409
+[[ "$(json "d['code']")" == "product-unavailable" ]] || fail "expected the code product-unavailable"
+request POST "/Basket/CreateBasket" "$BASKET_JSON"
+expect_status 200
+ok "409 with a code; the basket shows the new price"
 
 step "Invalid checkout is rejected with 400 and keeps the basket"
 request_retry_429 POST "/Basket/Checkout" "$(checkout_json "not-an-email")"

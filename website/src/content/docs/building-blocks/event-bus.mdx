@@ -74,7 +74,7 @@ The v2 checkout sends a **new message type** (`BasketCheckoutEventV2`) with its 
 |---|---|
 | Publish reliability | Fire-and-forget after the DB write; **no outbox**, so an event can be lost if the process crashes between the two steps |
 | Consumer retries | None configured (`UseMessageRetry` is not set); faults go straight to `<queue>_error` |
-| Idempotency | Activity consumers check `EventId` against a unique index. The checkout consumer has no dedupe, so a redelivery creates a second order |
+| Idempotency | Activity consumers check `EventId` against a unique index. The checkout consumers check `CorrelationId` against a unique index. Basket sends the `CheckoutId` of the cart there, so a second checkout of the same cart creates no second order |
 | Ordering | Not guaranteed, and no consumer depends on order |
 | Correlation | `CorrelationId` is set in the base class, but it is not tied to the OpenTelemetry trace |
 

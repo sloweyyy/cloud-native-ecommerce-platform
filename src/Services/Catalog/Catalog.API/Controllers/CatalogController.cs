@@ -1,4 +1,5 @@
-﻿using Common.Logging;
+﻿using Common.Api;
+using Common.Logging;
 using Catalog.Application.Commands;
 using Catalog.Application.Queries;
 using Catalog.Application.Responses;
@@ -6,6 +7,7 @@ using Catalog.Core.Specs;
 using EventBus.Messages.Events;
 using MassTransit;
 using Common.Mediator;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
@@ -28,6 +30,7 @@ public class CatalogController : ApiController
     }
 
     [HttpGet]
+    [AllowAnonymous]
     [Route("[action]/{id}", Name = "GetProductById")]
     [ProducesResponseType(typeof(ProductResponse), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.NotFound)]
@@ -39,6 +42,7 @@ public class CatalogController : ApiController
     }
 
     [HttpGet]
+    [AllowAnonymous]
     [Route("[action]/{productName}", Name = "GetProductByProductName")]
     [ProducesResponseType(typeof(IList<ProductResponse>), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<IList<ProductResponse>>> GetProductByProductName(string productName)
@@ -50,6 +54,7 @@ public class CatalogController : ApiController
     }
 
     [HttpGet]
+    [AllowAnonymous]
     [Route("GetAllProducts")]
     [ProducesResponseType(typeof(Pagination<ProductResponse>), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<IList<ProductResponse>>> GetAllProducts(
@@ -61,6 +66,7 @@ public class CatalogController : ApiController
     }
 
     [HttpGet]
+    [AllowAnonymous]
     [Route("GetAllBrands")]
     [ProducesResponseType(typeof(IList<BrandResponse>), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<IList<BrandResponse>>> GetAllBrands()
@@ -71,6 +77,7 @@ public class CatalogController : ApiController
     }
 
     [HttpPost]
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("CreateBrand")]
     [ProducesResponseType(typeof(BrandResponse), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<BrandResponse>> CreateBrand([FromBody] CreateBrandCommand brandCommand)
@@ -80,6 +87,7 @@ public class CatalogController : ApiController
     }
 
     [HttpGet]
+    [AllowAnonymous]
     [Route("GetAllTypes")]
     [ProducesResponseType(typeof(IList<TypesResponse>), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<IList<TypesResponse>>> GetAllTypes()
@@ -90,6 +98,7 @@ public class CatalogController : ApiController
     }
 
     [HttpPost]
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("CreateType")]
     [ProducesResponseType(typeof(TypesResponse), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<TypesResponse>> CreateType([FromBody] CreateTypeCommand typeCommand)
@@ -99,6 +108,7 @@ public class CatalogController : ApiController
     }
 
     [HttpGet]
+    [AllowAnonymous]
     [Route("[action]/{brand}", Name = "GetProductsByBrandName")]
     [ProducesResponseType(typeof(IList<ProductResponse>), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<IList<ProductResponse>>> GetProductsByBrandName(string brand)
@@ -109,6 +119,7 @@ public class CatalogController : ApiController
     }
 
     [HttpPost]
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("CreateProduct")]
     [ProducesResponseType(typeof(ProductResponse), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<ProductResponse>> CreateProduct([FromBody] CreateProductCommand productCommand)
@@ -136,6 +147,7 @@ public class CatalogController : ApiController
     }
 
     [HttpPost]
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("UploadProductImage")]
     [ProducesResponseType(typeof(ImageUploadResponse), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.BadRequest)]
@@ -153,6 +165,7 @@ public class CatalogController : ApiController
     }
 
     [HttpPut]
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("UpdateProduct")]
     [ProducesResponseType(typeof(bool), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<ProductResponse>> UpdateProduct([FromBody] UpdateProductCommand productCommand)
@@ -182,6 +195,7 @@ public class CatalogController : ApiController
     }
 
     [HttpDelete]
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("{id}", Name = "DeleteProduct")]
     [ProducesResponseType(typeof(bool), (int)HttpStatusCode.OK)]
     public async Task<ActionResult<ProductResponse>> DeleteProduct(string id)

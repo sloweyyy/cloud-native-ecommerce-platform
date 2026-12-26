@@ -1,0 +1,105 @@
+name: Logging Stack
+
+# Proves that a log line from a service reaches Elasticsearch and that Kibana
+# is ready, with the versions in Compose, the Helm charts and the manifests.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docker-compose*.yml"
+      - "deploy/helm/elasticsearch/**"
+      - "deploy/helm/kibana/**"
+      - "deploy/k8s/components/logging/**"
+      - "src/BuildingBlocks/Common.Logging/**"
+      - "Directory.Packages.props"
+      - ".github/workflows/logging-stack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: logging-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: Compose, with logs from Discount
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_ENV_FILES: .env.example
+    steps:
+      - uses: actions/checkout@v7
+
+      # Discount needs the fewest other containers.
+      - name: Start Elasticsearch, Kibana and Discount
+        run: docker compose up -d --build --wait --wait-timeout 420 elasticsearch kibana discount.api
+
+      - name: Find a log line from Discount
+        run: |
+          curl -fsS http://localhost:9200 | jq -e .version.number
+          for _ in $(seq 30); do
+            # A new index answers with an error until its shard has started.
+            hits=$(curl -fsS 'http://localhost:9200/ecommerce-logs-*/_search?q=fields.ApplicationName:Discount.API&size=1') || hits='{}'
+            if jq -e '.hits.total.value > 0' <<< "$hits" > /dev/null; then
+              jq '{total: .hits.total.value, index: .hits.hits[0]._index, message: .hits.hits[0]._source.message, application: .hits.hits[0]._source.fields.ApplicationName}' <<< "$hits"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "No log line from Discount arrived."
+          curl -sS 'http://localhost:9200/_cat/indices?v'
+          exit 1
+
+      - name: Wait for Kibana
+        run: .github/scripts/wait-kibana.sh http://localhost:5601
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80 elasticsearch kibana discount.api
+
+  kubernetes:
+    name: Kubernetes, ${{ matrix.source }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [helm, manifests]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create a cluster
+        run: kind create cluster --wait 120s
+
+      - name: Install the Helm charts
+        if: matrix.source == 'helm'
+        run: |
+          helm install eshopping-elasticsearch deploy/helm/elasticsearch
+          helm install eshopping-kibana deploy/helm/kibana
+
+      - name: Apply the manifests
+        if: matrix.source == 'manifests'
+        run: kubectl apply -f deploy/k8s/components/logging/elasticsearch.yaml -f deploy/k8s/components/logging/kibana.yaml
+
+      - name: Wait for Kibana
+        run: |
+          kubectl rollout status deployment/eshopping-kibana --timeout=600s
+          # The Helm chart has no readiness probe, so the pod may still be starting.
+          while true; do
+            kubectl port-forward svc/eshopping-kibana 5601:5601 > /dev/null 2>&1 || true
+            sleep 3
+          done &
+          .github/scripts/wait-kibana.sh http://localhost:5601
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          kubectl get pods -o wide
+          kubectl describe pods | tail -60
+          for app in elasticsearch kibana; do
+            kubectl logs -l "app.kubernetes.io/name=$app" --tail=80 || true
+          done

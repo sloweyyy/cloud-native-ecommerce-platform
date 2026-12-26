@@ -13,4 +13,5 @@ data:
   EventBusSettings__HostAddress: amqp://guest:guest@eshopping-rabbitmq:5672
   CacheSettings__ConnectionString: eshopping-basketdb:6379
   GrpcSettings__DiscountUrl: http://eshopping-discount-discount-grpc:8080
+  CatalogSettings__CatalogUrl: http://eshopping-catalog:80
   ElasticConfiguration__Uri: http://eshopping-elasticsearch:9200

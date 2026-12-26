@@ -63,11 +63,15 @@ public sealed class ServiceHost<TService>(TestProvider provider, Dictionary<stri
         })
         .Distinct().Order(StringComparer.Ordinal).ToList();
 
-    public async Task<HttpResponseMessage> SendAsync(string method, string path, string? token, string? json = null)
+    public async Task<HttpResponseMessage> SendAsync(string method, string path, string? token, string? json = null) =>
+        await SendAsync(method, path, token,
+            json is null ? null : new StringContent(json, Encoding.UTF8, "application/json"));
+
+    public async Task<HttpResponseMessage> SendAsync(string method, string path, string? token, HttpContent? content)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (json is not null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        request.Content = content;
         return await CreateClient().SendAsync(request);
     }
 

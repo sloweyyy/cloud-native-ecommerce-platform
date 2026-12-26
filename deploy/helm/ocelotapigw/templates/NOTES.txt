@@ -40,7 +40,6 @@
 📊 Available API Endpoints:
    • Catalog API: /Catalog
    • Basket API: /Basket
-   • Discount API: /Discount
    • Ordering API: /Order
 
 🔧 Useful Commands:

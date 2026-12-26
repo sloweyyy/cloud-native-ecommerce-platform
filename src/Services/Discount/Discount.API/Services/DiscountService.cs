@@ -2,7 +2,9 @@
 using Discount.Application.Queries;
 using Discount.Grpc.Protos;
 using Grpc.Core;
+using Common.Api;
 using Common.Mediator;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Discount.API.Services;
 
@@ -15,6 +17,8 @@ public class DiscountService : DiscountProtoService.DiscountProtoServiceBase
         _mediator = mediator;
     }
 
+    // Basket calls this without a user. The network limits who can reach the service.
+    [AllowAnonymous]
     public override async Task<CouponModel> GetDiscount(GetDiscountRequest request, ServerCallContext context)
     {
         var query = new GetDiscountQuery(request.ProductName);
@@ -22,6 +26,7 @@ public class DiscountService : DiscountProtoService.DiscountProtoServiceBase
         return result;
     }
 
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     public override async Task<CouponModel> CreateDiscount(CreateDiscountRequest request, ServerCallContext context)
     {
         var cmd = new CreateDiscountCommand
@@ -34,6 +39,7 @@ public class DiscountService : DiscountProtoService.DiscountProtoServiceBase
         return result;
     }
 
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     public override async Task<CouponModel> UpdateDiscount(UpdateDiscountRequest request, ServerCallContext context)
     {
         var cmd = new UpdateDiscountCommand
@@ -47,6 +53,7 @@ public class DiscountService : DiscountProtoService.DiscountProtoServiceBase
         return result;
     }
 
+    [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     public override async Task<DeleteDiscountResponse> DeleteDiscount(DeleteDiscountRequest request,
         ServerCallContext context)
     {

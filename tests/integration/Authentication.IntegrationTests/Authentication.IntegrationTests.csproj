@@ -8,9 +8,12 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers" />
     <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Catalog.IntegrationTests\MongoFixture.cs" Link="MongoFixture.cs" />
+    <Compile Include="..\Discount.IntegrationTests\PostgresFixture.cs" Link="PostgresFixture.cs" />
     <Compile Include="..\Ordering.IntegrationTests\SqlServerFixture.cs" Link="SqlServerFixture.cs" />
     <None Include="..\..\..\src\ApiGateways\Ocelot.ApiGateway\ocelot.Development.json" Link="routes\Development.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\ApiGateways\Ocelot.ApiGateway\ocelot.k8s.json" Link="routes\k8s.json" CopyToOutputDirectory="PreserveNewest" />
@@ -23,6 +26,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\ApiGateways\Ocelot.ApiGateway\Ocelot.ApiGateway.csproj" Aliases="Gateway" />
     <ProjectReference Include="..\..\..\src\Services\Basket\Basket.API\Basket.API.csproj" />
+    <!-- It has its own copy of the gRPC messages. The alias keeps them apart from the ones of Discount. -->
+    <ProjectReference Include="..\..\..\src\Services\Basket\Basket.Application\Basket.Application.csproj" Aliases="BasketApplication" />
     <ProjectReference Include="..\..\..\src\Services\Catalog\Catalog.API\Catalog.API.csproj" />
     <ProjectReference Include="..\..\..\src\Services\Discount\Discount.API\Discount.API.csproj" />
     <ProjectReference Include="..\..\..\src\Services\Ordering\Ordering.API\Ordering.API.csproj" />

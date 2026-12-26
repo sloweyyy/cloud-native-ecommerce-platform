@@ -71,8 +71,8 @@ Catalog seeds brands, types and products from JSON files on first use, Discount 
 | PostgreSQL | `discountdb` | 5432 | Discount store |
 | SQL Server 2022 | `orderdb` | 1433 | Ordering store (Developer edition) |
 | RabbitMQ | `rabbitmq` | 5672, 15672 | Management UI on 15672 |
-| Elasticsearch 7.9.2 | `elasticsearch` | 9200 | Log sink, security disabled |
-| Kibana 7.9.2 | `kibana` | 5601 | Log exploration |
+| Elasticsearch 8.19.27 | `elasticsearch` | 9200 | Log sink. No login and no TLS, for local use only. An old 7.x volume needs [one step first](/infrastructure/docker-compose/#upgrade-an-old-elasticsearch-volume) |
+| Kibana 8.19.27 | `kibana` | 5601 | Log exploration |
 | Keycloak | `keycloak` | 8180 | [Sign-in](/building-blocks/authentication/), only reachable from this machine |
 | LocalStack | `localstack` | 4566 | S3 emulation for product images |
 | pgAdmin | `pgadmin` | 5050 | PostgreSQL admin UI |
