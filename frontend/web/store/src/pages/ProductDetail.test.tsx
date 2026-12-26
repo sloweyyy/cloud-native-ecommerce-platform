@@ -31,6 +31,17 @@ function renderPage() {
   );
 }
 
+const product = {
+  id: 'p1',
+  name: 'Lamp',
+  summary: '',
+  description: 'A lamp',
+  imageFile: '',
+  price: 10,
+  brands: { id: 'b1', name: 'Brand' },
+  types: { id: 't1', name: 'Type' },
+};
+
 describe('ProductDetail', () => {
   let api: MockAdapter;
   let consoleError: jest.SpyInstance;
@@ -54,6 +65,19 @@ describe('ProductDetail', () => {
 
     expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
     expect(screen.queryByText(/status code/)).not.toBeInTheDocument();
+  });
+
+  it('shows a placeholder for a product without an image', async () => {
+    api.onGet(/GetProductById/).reply(200, { ...product, imageFile: '' });
+    renderPage();
+
+    expect(await screen.findByText('No image available')).toBeInTheDocument();
+    // React 19 reports an image with an empty address.
+    expect(consoleError).not.toHaveBeenCalledWith(
+      expect.stringContaining('An empty string'),
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it.each([
@@ -85,17 +109,6 @@ describe('ProductDetail', () => {
   });
 
   describe('add to cart', () => {
-    const product = {
-      id: 'p1',
-      name: 'Lamp',
-      summary: '',
-      description: 'A lamp',
-      imageFile: '',
-      price: 10,
-      brands: { id: 'b1', name: 'Brand' },
-      types: { id: 't1', name: 'Type' },
-    };
-
     async function addToCart(
       items: object[] = [],
       answer: [number, object] = [200, { userName: 's1', items: [] }]

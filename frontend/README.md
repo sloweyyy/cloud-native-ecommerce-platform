@@ -4,7 +4,7 @@ This folder contains the platform's web application.
 
 | Folder | Status | Stack | What it is |
 |---|---|---|---|
-| [`web/`](web/) | ✅ Current | React 18, Nx, Webpack Module Federation, Ant Design | The storefront and admin dashboard, split into independently deployable micro-frontends |
+| [`web/`](web/) | ✅ Current | React 19, Nx, Webpack Module Federation, Ant Design | The storefront and admin dashboard, split into independently deployable micro-frontends |
 
 ## `web/`: micro-frontends
 

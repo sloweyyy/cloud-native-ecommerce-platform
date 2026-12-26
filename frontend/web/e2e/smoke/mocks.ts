@@ -41,6 +41,7 @@ const responses: [RegExp, unknown][] = [
     /\/Catalog\/GetAllProducts/,
     { pageIndex: 1, pageSize: 10, count: 1, data: [product] },
   ],
+  [/\/Catalog\/GetProductById/, product],
   [/\/Catalog\/GetAllBrands/, [product.brands]],
   [/\/Catalog\/GetAllTypes/, [product.types]],
   [/\/Basket\//, { userName: 'smoke-sub', items: [orderLine] }],

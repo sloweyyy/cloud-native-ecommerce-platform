@@ -36,7 +36,7 @@ This is a portfolio-scale e-commerce backend built as a set of independently dep
 
 The repository contains more than application code. It also includes the delivery infrastructure: Dockerfiles and a Compose stack for local development, raw Kubernetes manifests and Helm charts, an Istio service mesh with Jaeger and Kiali, Terraform modules and CloudFormation templates for AWS (VPC, EKS, ECR and managed data stores), and GitHub Actions pipelines for CI, image publishing, SBOM generation, Terraform checks and deployment to EKS.
 
-The frontend is a React 18 micro-frontend application built with Nx and Webpack Module Federation, found in <Src path="frontend/web" tree />. It is covered in its own [section](/micro-frontends/).
+The frontend is a React 19 micro-frontend application built with Nx and Webpack Module Federation, found in <Src path="frontend/web" tree />. It is covered in its own [section](/micro-frontends/).
 
 ## Architecture at a glance
 
@@ -88,7 +88,7 @@ The [architecture page](/architecture/) covers service boundaries, data ownershi
 | Cloud | Terraform (AWS provider ~> 5.80) and CloudFormation | <Src path="deploy/terraform" tree />, <Src path="deploy/aws/cloudformation" tree /> |
 | CI/CD | GitHub Actions, Trivy, CodeQL, Syft/Grype SBOM, semantic-release, Dependabot | <Src path=".github/workflows" tree /> |
 | Load testing | k6 (smoke, load, stress, spike, soak, workflow scripts) | <Src path="tests/load/k6" tree /> |
-| Frontend | React 18, Nx 23.2.1, Module Federation, TanStack Router/Query, Ant Design, oidc-client-ts | <Src path="frontend/web" tree /> |
+| Frontend | React 19, Nx 23.2.1, Module Federation, TanStack Router/Query, Ant Design, oidc-client-ts | <Src path="frontend/web" tree /> |
 
 ## Quick start
 
