@@ -579,6 +579,10 @@ helm uninstall eshopping-basket eshopping-basketdb eshopping-catalog eshopping-c
   eshopping-ordering eshopping-rabbitmq eshopping-elasticsearch eshopping-kibana -n default
 helm uninstall prometheus -n monitoring
 
+# The volumes of the databases stay. This deletes their data for ever:
+kubectl get pvc -n default
+kubectl delete pvc -n default data-eshopping-{basketdb,catalogdb,discountdb,orderdb,rabbitmq,elasticsearch}-0
+
 # Delete namespaces
 kubectl delete namespace monitoring istio-system
 

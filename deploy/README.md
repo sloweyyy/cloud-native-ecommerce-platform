@@ -122,11 +122,131 @@ helm uninstall eshopping-basket
 # ... and so on
 ```
 
+The volumes of the databases stay, see [Uninstall and delete the data](#uninstall-and-delete-the-data).
+
 ### Upgrade Existing Release
 
 ```bash
 helm upgrade eshopping-catalog catalog --set image.tag=v2.0.0
 ```
+
+The database charts from before version 1.0.0 need more steps, see
+[Upgrade a database from a chart without a volume](#upgrade-a-database-from-a-chart-without-a-volume).
+
+### Data of the Helm databases
+
+`catalogdb`, `basketdb`, `discountdb`, `orderdb`, `rabbitmq` and `elasticsearch` keep their data
+on a volume, `data-<release>-0`. They start the same database as `deploy/k8s`: CI fails when
+image, user, security settings, probes, resources or volume of a chart and its manifest differ
+(`.github/scripts/compare-helm-with-manifests.py`). Two differences are intended: a chart takes
+the login from `values.yaml` and keeps its own Istio setting.
+
+| Value | Default | Meaning |
+|-------|---------|---------|
+| `persistence.enabled` | `true` | `false`: each new pod starts without data |
+| `persistence.size` | as in `deploy/k8s` (1 to 5 GiB) | Size of the volume |
+| `persistence.storageClass` | empty | Empty: the default storage class of the cluster |
+
+- **EKS:** use `--set persistence.storageClass=gp2`. EKS has no default storage class since 1.30.
+  The cluster also needs the EBS CSI driver, and the role of its nodes needs the policy
+  `AmazonEBSCSIDriverPolicy`. Without them the volume and the pod stay `Pending`. The
+  CloudFormation templates add the policy to a new cluster. The Terraform module does not.
+- **Login:** the database reads user and password only when its volume is empty. A new password
+  in `values.yaml` does not change the password of an existing database.
+- **Size, storage class and `enabled`** cannot change with `helm upgrade`: Kubernetes refuses it. For a
+  larger volume, when the storage class allows it:
+
+  ```bash
+  kubectl patch pvc data-eshopping-catalogdb-0 -p '{"spec":{"resources":{"requests":{"storage":"5Gi"}}}}'
+  kubectl delete statefulset eshopping-catalogdb --cascade=orphan   # the pod and the data stay
+  helm upgrade eshopping-catalogdb catalogdb --set persistence.size=5Gi
+  ```
+
+- **Keycloak** has no Helm chart. In `deploy/k8s` it has its own PostgreSQL. With Helm you bring
+  your own sign-in provider (`OIDC_AUTHORITY`), and its data is not covered here.
+
+#### Uninstall and delete the data
+
+`helm uninstall` deletes the pod but **not** the volume. A new install with the same release name
+in the same namespace uses the old data and the old password again. To delete the data for ever:
+
+```bash
+helm uninstall eshopping-catalogdb
+kubectl get pvc                                    # look first
+kubectl delete pvc data-eshopping-catalogdb-0      # the data is lost
+```
+
+Deleting the namespace or the cluster deletes the data too. `scripts/cleanup/cleanup-aws.sh`
+deletes all volumes on purpose.
+
+#### Upgrade a database from a chart without a volume
+
+> **Warning: the data in the old pod is lost.** Before version 1.0.0 these charts had a
+> Deployment without a volume. Version 1.0.0 has a StatefulSet, and Helm deletes the Deployment
+> with its data. Every other change of the old pod deletes the data too.
+
+To protect the data, `helm upgrade` stops with an error and changes nothing while the old
+Deployment exists. This also stops the CD workflow. `deploy-aws.sh` and `deploy-aws-minimal.sh`
+show the error and continue with the old database. Do these steps for each database:
+
+1. On EKS, make sure that the cluster can create a volume (see above).
+2. Stop the services, so that nothing writes:
+   `kubectl scale deployment eshopping-catalog eshopping-basket eshopping-discount-discount-grpc eshopping-ordering --replicas=0`
+3. Save the data. Skip this only when you do not need it.
+
+   ```bash
+   # MongoDB
+   kubectl exec deploy/eshopping-catalogdb -- sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db CatalogDb --archive --gzip' > catalogdb.gz
+
+   # Redis. The old chart ran a newer Redis. Version 7.2 cannot read its RDB file, so save commands.
+   kubectl exec deploy/eshopping-basketdb -- sh -c 'redis-cli config set aof-use-rdb-preamble no && redis-cli config set appendonly yes && while redis-cli info persistence | grep -qE "aof_rewrite_(in_progress|scheduled):1"; do sleep 1; done'
+   kubectl exec deploy/eshopping-basketdb -- sh -c 'cat /data/appendonlydir/*.aof' > basketdb.aof
+
+   # PostgreSQL
+   kubectl exec deploy/eshopping-discountdb -- sh -c 'pg_dump -U "$POSTGRES_USER" --clean --if-exists "$POSTGRES_DB"' > discountdb.sql
+
+   # SQL Server
+   kubectl exec deploy/eshopping-orderdb -- sh -c '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$SA_PASSWORD" -Q "BACKUP DATABASE OrderDb TO DISK='"'/var/opt/mssql/OrderDb.bak'"'"'
+   kubectl exec deploy/eshopping-orderdb -- cat /var/opt/mssql/OrderDb.bak > orderdb.bak
+
+   # RabbitMQ: the services create the queues again. Look for messages that are still there,
+   # and save a queue that you need, for example an error queue.
+   kubectl exec deploy/eshopping-rabbitmq -- rabbitmqctl list_queues name messages
+   kubectl exec deploy/eshopping-rabbitmq -- rabbitmqadmin -f raw_json get queue=<name> count=10000 ackmode=ack_requeue_true > <name>.json
+
+   # Elasticsearch: only logs. This saves at most 10,000 lines, to read and not to restore.
+   kubectl exec deploy/eshopping-elasticsearch -- curl -fsS 'localhost:9200/ecommerce-logs-*/_search?size=10000' > logs.json
+   ```
+
+4. Look into the files: `ls -l`. An empty file is not a backup.
+5. Delete the old Deployment. **Its data is gone after this.** Then upgrade:
+
+   ```bash
+   kubectl delete deployment eshopping-catalogdb
+   helm upgrade eshopping-catalogdb catalogdb --wait --timeout 10m
+   ```
+
+   Do not use `--reuse-values`: it keeps the old image version and the old settings. Your own values
+   file must use `MSSQL_SA_PASSWORD` in place of `SA_PASSWORD`, and `ingress`, `autoscaling` and
+   `replicaCount` have no effect any more.
+6. Put the data back:
+
+   ```bash
+   kubectl exec -i eshopping-catalogdb-0 -- sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < catalogdb.gz
+
+   kubectl exec -i eshopping-basketdb-0 -- redis-cli --pipe < basketdb.aof
+
+   kubectl exec -i eshopping-discountdb-0 -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < discountdb.sql
+
+   kubectl exec -i eshopping-orderdb-0 -- sh -c 'cat > /var/opt/mssql/OrderDb.bak' < orderdb.bak
+   kubectl exec eshopping-orderdb-0 -- sh -c '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "RESTORE DATABASE OrderDb FROM DISK='"'/var/opt/mssql/OrderDb.bak'"' WITH REPLACE" && rm /var/opt/mssql/OrderDb.bak'
+   ```
+
+7. Start the services again with the command of step 2 and `--replicas=1`.
+
+The new charts have other major versions: MongoDB 4.4 became 7.0, PostgreSQL 13 became 16 and
+Redis 8 became 7.2, all as in `deploy/k8s`. No data files need a migration, because the old
+charts had no volume and the new volume starts empty. The files of step 3 work across these versions.
 
 ## Kubernetes Manifest Deployment
 

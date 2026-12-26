@@ -251,11 +251,11 @@ helm upgrade --install aws-ebs-csi-driver eks/aws-ebs-csi-driver \
 cd deploy/helm
 
 # Databases
-helm upgrade --install eshopping-catalogdb ./catalogdb -n default
-helm upgrade --install eshopping-basketdb ./basketdb -n default
-helm upgrade --install eshopping-discountdb ./discountdb -n default
-helm upgrade --install eshopping-orderdb ./orderdb -n default
-helm upgrade --install eshopping-rabbitmq ./rabbitmq -n default
+helm upgrade --install eshopping-catalogdb ./catalogdb -n default --set persistence.storageClass=gp2
+helm upgrade --install eshopping-basketdb ./basketdb -n default --set persistence.storageClass=gp2
+helm upgrade --install eshopping-discountdb ./discountdb -n default --set persistence.storageClass=gp2
+helm upgrade --install eshopping-orderdb ./orderdb -n default --set persistence.storageClass=gp2
+helm upgrade --install eshopping-rabbitmq ./rabbitmq -n default --set persistence.storageClass=gp2
 
 # Services (with ECR images)
 ECR_REGISTRY="<account-id>.dkr.ecr.ap-southeast-1.amazonaws.com"
@@ -441,6 +441,16 @@ aws cloudformation deploy \
 ```
 
 Helm releases are updated with `helm upgrade --install`, so re-running the script will update existing releases.
+A database from a chart without a volume needs manual steps first, see
+[the deployment guide](../../README.md#upgrade-a-database-from-a-chart-without-a-volume).
+
+The databases need volumes. The role of the nodes has the policy `AmazonEBSCSIDriverPolicy` for this, but only in
+a new stack: `deploy-aws.sh` does not update an existing EKS stack. For an existing cluster, add it by hand:
+
+```bash
+aws iam attach-role-policy --role-name <role of the nodes> \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy
+```
 
 ## 🚀 Next Steps
 
