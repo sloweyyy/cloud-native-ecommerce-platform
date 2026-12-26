@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -136,6 +137,25 @@ public class MigrationTests(SqlServerFixture sql) : IClassFixture<SqlServerFixtu
             }));
 
         attempts.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Startup_migration_that_does_not_fit_the_database_is_not_retried()
+    {
+        var connectionString = sql.NewDatabaseConnectionString();
+        await using (var context = SqlServerFixture.CreateContext(connectionString))
+        {
+            await context.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            await context.Database.ExecuteSqlRawAsync("CREATE TABLE [Orders] ([Id] int)");
+        }
+
+        using var host = BuildHost(connectionString);
+
+        // With retries this takes 150 seconds.
+        var error = await Should.ThrowAsync<SqlException>(() =>
+            host.MigrateDatabaseAsync<OrderContext>((_, _, _) => Task.CompletedTask)
+                .WaitAsync(TimeSpan.FromSeconds(20)));
+        error.Number.ShouldBe(2714);
     }
 
     private static IHost BuildHost(string connectionString)
