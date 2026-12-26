@@ -154,9 +154,12 @@ the login from `values.yaml` and keeps its own Istio setting.
 - **Login:** the database reads user and password only when its volume is empty. A new password
   in `values.yaml` does not change the password of an existing database.
 - **Size, storage class and `enabled`** cannot change with `helm upgrade`: Kubernetes refuses it. For a
-  larger volume, when the storage class allows it:
+  larger volume (never a smaller one):
 
   ```bash
+  # Only when the storage class does not allow larger volumes yet. "gp2" of EKS often does not.
+  kubectl patch storageclass gp2 -p '{"allowVolumeExpansion":true}'
+
   kubectl patch pvc data-eshopping-catalogdb-0 -p '{"spec":{"resources":{"requests":{"storage":"5Gi"}}}}'
   kubectl delete statefulset eshopping-catalogdb --cascade=orphan   # the pod and the data stay
   helm upgrade eshopping-catalogdb catalogdb --set persistence.size=5Gi

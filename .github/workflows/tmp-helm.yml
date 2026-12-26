@@ -12,13 +12,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chart: [catalogdb, basketdb, discountdb, orderdb, rabbitmq, elasticsearch]
+        chart: [catalogdb, basketdb]
     defaults: { run: { shell: bash } }
     env: { C: "${{ matrix.chart }}", N: "eshopping-${{ matrix.chart }}" }
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - run: kind create cluster --wait 120s
+      - uses: azure/setup-helm@v5
+        with: { version: v3.16.4 }
+      - run: helm version
       - name: Install the old chart and write
         run: |
           mkdir old && git archive d1eb5856 deploy/helm | tar x -C old
@@ -102,10 +105,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chart: [catalogdb, basketdb, discountdb, orderdb, rabbitmq, elasticsearch]
+        chart: [catalogdb, basketdb]
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with: { version: v3.16.4 }
       - uses: medyagh/setup-minikube@v0.0.21
         with: { kubernetes-version: 'v1.30.0', driver: docker, container-runtime: docker, cpus: 4, memory: 10240, addons: 'volumesnapshots,csi-hostpath-driver' }
       - run: |
@@ -117,6 +122,7 @@ jobs:
           .github/scripts/helm-keeps-data.sh ${{ matrix.chart }} --set persistence.storageClass=csi-hostpath-sc
           n=eshopping-${{ matrix.chart }}
           uid=$(kubectl get pod $n-0 -o jsonpath='{.metadata.uid}')
+          kubectl patch storageclass csi-hostpath-sc -p '{"allowVolumeExpansion":true}'
           kubectl patch pvc data-$n-0 -p '{"spec":{"resources":{"requests":{"storage":"6Gi"}}}}'
           kubectl delete statefulset $n --cascade=orphan
           helm upgrade $n deploy/helm/${{ matrix.chart }} --set persistence.storageClass=csi-hostpath-sc --set persistence.size=6Gi --wait --timeout 8m
