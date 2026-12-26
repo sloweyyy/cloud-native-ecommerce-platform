@@ -1,0 +1,79 @@
+name: Temporary Dependabot check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        eco: [docker, docker-compose]
+        versions: [now, old]
+    env:
+      LOCAL_GITHUB_ACCESS_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Prepare the manifests and the job
+        env:
+          ECO: ${{ matrix.eco }}
+          VERSIONS: ${{ matrix.versions }}
+        run: |
+          mkdir work && cp docker-compose*.yml work/
+          git archive origin/fix/k8s-hardening-data deploy/k8s 2>/dev/null | tar x -C work || cp -R deploy work/
+          if [ "$VERSIONS" = old ]; then
+            find work -name '*.y*ml' -exec sed -i -E \
+              -e 's#(image: redis:)7.2.*#\17.2.5-alpine#' -e 's#(image: mongo:)7.*#\17.0.12#' \
+              -e 's#(image: postgres:)16.*#\116.4-alpine#' -e 's#(server:)2022-CU.*#\12022-CU14-ubuntu-22.04#' \
+              -e 's#(image: rabbitmq:)3.13.*#\13.13.3-management-alpine#' -e 's#(keycloak:)26.*#\126.1.0#' \
+              -e 's#(localstack:)3.8.*#\13.6.0#' -e 's#((elasticsearch|kibana):)8.*#\18.15.3#' {} +
+          fi
+          grep -rhoE 'image: .*' work | sort -u
+          python3 - <<'P'
+          import os, yaml
+          eco = os.environ['ECO']
+          for b in yaml.safe_load(open('.github/dependabot.yml'))['updates']:
+              dirs = b.get('directories') or [b['directory']]
+              if b['package-ecosystem'] == eco and not dirs[0].startswith('/src'):
+                  break
+          import glob
+          real = sorted({'/' + os.path.relpath(m, 'work') for d in dirs for m in glob.glob('work' + d) if os.path.isdir(m)}) if dirs != ['/'] else ['/']
+          print(real)
+          job = {'job': {
+              'package-manager': 'docker_compose' if eco == 'docker-compose' else 'docker',
+              'allowed-updates': [{'dependency-type': 'direct', 'update-type': 'all'}],
+              'dependency-groups': [{'name': n, 'rules': {'patterns': g['patterns']}} for n, g in b['groups'].items()],
+              'ignore-conditions': [{'dependency-name': i['dependency-name'], 'update-types': i['update-types'], 'source': 'dependabot.yml'} for i in b['ignore']],
+              'source': {'provider': 'github', 'repo': 'sloweyyy/cloud-native-ecommerce-platform', 'directories': real, 'commit': None},
+          }}
+          del job['job']['source']['commit']
+          yaml.safe_dump(job, open('job.yml', 'w'))
+          P
+          cat job.yml
+          git -C work init -q && git -C work add -A && git -C work -c user.name=t -c user.email=t@example.com commit -qm t
+      - name: Run Dependabot
+        run: |
+          curl -sSfL https://github.com/dependabot/cli/releases/download/v1.99.0/dependabot-v1.99.0-linux-amd64.tar.gz | tar xz dependabot
+          ./dependabot update -f job.yml --local work -o out.yml --timeout 15m > log.txt 2>&1 || echo "exit $?"
+          grep -E 'Checking if|Latest version|No update|Requirements|Filtered|Error|error|Skipping|ignored|Updating' log.txt | cut -c1-220 | sort | uniq -c | tail -80 || true
+          tail -30 log.txt
+          echo "=== changes"
+          python3 - <<'P'
+          import yaml, difflib, os
+          for o in (yaml.safe_load(open('out.yml')) or {}).get('output', []):
+              e = o['expect']['data'] if 'expect' in o else o
+              t = o.get('type')
+              print('RESULT', t)
+              for d in (e.get('dependencies') or []) if t in ('create_pull_request', 'update_pull_request') else []:
+                  print('RESULT  ', d['name'], d.get('previous-version'), '->', d.get('version'))
+              if t == 'create_pull_request':
+                  for f in e['updated-dependency-files']:
+                      p = 'work/' + os.path.join(f['directory'], f['name']).lstrip('/')
+                      for l in difflib.unified_diff(open(p).read().splitlines(), f['content'].splitlines(), n=0, lineterm=''):
+                          if l[0] in '+-' and l[:3] not in ('+++', '---'): print('RESULT    ', f['name'], l.strip())
+          P
