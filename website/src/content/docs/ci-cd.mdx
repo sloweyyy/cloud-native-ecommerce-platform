@@ -68,19 +68,22 @@ Path filtering keeps PRs fast. A frontend-only change skips the .NET build, and 
 
 ## Dependabot policy
 
-<Src path=".github/dependabot.yml" /> covers four ecosystems every Monday at 06:00. The rationale is written up in <Src path="docs/dependency-management.md" />.
+<Src path=".github/dependabot.yml" /> covers five ecosystems every Monday at 06:00. The rationale is written up in <Src path="docs/dependency-management.md" />.
 
 | Ecosystem | Directory | Grouping | Ignored |
 |---|---|---|---|
 | NuGet | `/` (central `Directory.Packages.props`) | `dotnet-minor-and-patch` | `Ocelot` >= 24.1.0, semver-major |
 | npm | `/frontend/web` | `minor-and-patch` | `nx`, `@nx/*`, `@nrwl/*`, semver-major |
 | Docker | `/src/Services/*/*.API`, `/src/ApiGateways/*` | `docker-images` | semver-major |
+| Docker | `/deploy/k8s/base/*`, `/deploy/k8s/components/*`, `/deploy/k8s/addons/*` | `platform-images` | semver-major, minor of `mongo` and `redis` |
+| Docker Compose | `/` (exact versions only) | `compose-images` | semver-major |
 | GitHub Actions | `/` | `github-actions` | |
 
-Two decisions stand out:
+Three decisions stand out:
 
 - **Nx is excluded.** Nx core and every `@nx/*` plugin must move together through `nx migrate`. Piecemeal Dependabot bumps previously left the toolchain split across versions and produced a lockfile that `npm ci` rejected, which broke `frontend-quality` repeatedly. Nx upgrades are now a deliberate, manual migration (the most recent aligned everything on 23.2.1).
 - **Grouping plus auto-merge.** Non-major updates arrive as one PR per ecosystem and merge automatically once `ci-gate` and `website-build` are green, provided both are required checks. Majors wait for a human. This keeps weekly dependency hygiene to a few minutes of review.
+- **Database and tool images wait for a person.** The required checks do not start these images, so a PR that changes `deploy/` or a Compose file does not merge by itself. Look at `k8s-deployment-test` and the logging stack first. A new major needs a data migration, so Dependabot does not propose it. It cannot follow the SQL Server tag either: update that one by hand.
 
 ## Security scanning
 

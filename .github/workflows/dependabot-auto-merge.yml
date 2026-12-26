@@ -1,7 +1,8 @@
 name: Auto-merge bot PRs
 
 # Turns on auto-merge for dependabot[bot] PRs where every update is a patch or
-# minor bump.
+# minor bump. Images of databases and tools wait for a person, because the
+# required checks do not start them.
 #
 # Auto-merge is only turned on when the base branch requires both ci-gate and
 # website-build. Without these rules GitHub would merge before CI finishes.
@@ -57,6 +58,11 @@ jobs:
                 elif all(. == "version-update:semver-minor" or . == "version-update:semver-patch") then "minor"
                 else "unknown" end
             end' <<< "$DEPS") || level=unknown
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename') || level=unknown
+          if grep -qE '^(deploy/|docker-compose)' <<< "$files" && [ "$level" = "minor" ]; then
+            echo "::notice::This PR changes the image of a database or tool. A person has to merge it."
+            level=platform
+          fi
           echo "level=${level:-unknown}" | tee -a "$GITHUB_OUTPUT"
 
       # A later push can add a major to a PR that already has auto-merge.
