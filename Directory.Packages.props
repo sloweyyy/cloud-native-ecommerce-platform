@@ -91,7 +91,6 @@
     <!-- The version of this sink follows the version of Elasticsearch. -->
     <PackageVersion Include="Elastic.Serilog.Sinks" Version="8.19.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageVersion Include="Serilog.Enrichers.Environment" Version="3.0.1" />
     <PackageVersion Include="Serilog.Exceptions" Version="8.4.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
 
