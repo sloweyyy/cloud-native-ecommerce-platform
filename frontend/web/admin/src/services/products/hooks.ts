@@ -44,9 +44,10 @@ export const useGetAllProducts = (
     ...rest,
     enabled: Boolean(enabled),
     queryKey: [productsKeys.all.create(params)],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const result = await productsApi.getProducts({
         params: { ...params, useMock: shouldUseMock },
+        options: { signal },
       });
       return result?.data ?? null;
     },
@@ -86,8 +87,11 @@ export const useGetProductById = (
     ...rest,
     enabled: !!id && Boolean(enabled),
     queryKey: [productsKeys.detail.create(id)],
-    queryFn: async () => {
-      const result = await productsApi.getProductById({ params: { id, useMock } });
+    queryFn: async ({ signal }) => {
+      const result = await productsApi.getProductById({
+        params: { id, useMock },
+        options: { signal },
+      });
       return result?.data ?? null;
     },
     initialData: initialData as Product | null | undefined,

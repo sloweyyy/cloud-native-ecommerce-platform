@@ -75,7 +75,7 @@ export const useGetRecentActivities = (
       to,
       actor,
     }),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const result = await activitiesApi.getRecentActivities({
         params: {
           pageIndex,
@@ -87,6 +87,7 @@ export const useGetRecentActivities = (
           actor,
           useMock: shouldUseMock,
         },
+        options: { signal },
       });
       return result?.data ?? {
         items: [],

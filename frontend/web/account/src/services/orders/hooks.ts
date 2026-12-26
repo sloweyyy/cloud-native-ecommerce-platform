@@ -15,9 +15,10 @@ export function useGetOrders(
   return useQuery({
     ...queryOptions,
     queryKey: orderKeys.get.create({ ...input, userName }),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const result = await apis.getOrders({
         params: { ...input, userName },
+        options: { signal },
       });
       return result ?? null;
     },

@@ -17,8 +17,11 @@ import type { OrdersPage } from './types';
 export const useGetAllOrders = (params: OrdersParamsInput) =>
   useQuery<OrdersPage>({
     queryKey: ordersKeys.all.create(params),
-    queryFn: async () => {
-      const result = await ordersApi.getOrders({ params });
+    queryFn: async ({ signal }) => {
+      const result = await ordersApi.getOrders({
+        params,
+        options: { signal },
+      });
       if (!result) {
         throw new Error('The orders are missing in the answer');
       }

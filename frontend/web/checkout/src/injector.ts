@@ -1,11 +1,18 @@
 import '@ant-design/v5-patch-for-react-19';
-import { createAppInjector, AppInjectorProps } from '@ecommerce-platform/app-injector';
+import {
+  clearQueryClient,
+  createAppInjector,
+  AppInjectorProps,
+} from '@ecommerce-platform/app-injector';
 import App from './App';
+import { queryClient } from './services/queryClient';
 import { setupMocks } from './services/mocks';
 
 setupMocks();
 
-const CheckoutAppInjector = createAppInjector(App);
+const CheckoutAppInjector = createAppInjector(App, {
+  onUnmount: () => clearQueryClient(queryClient),
+});
 
 export const inject = (elementId: string, props?: AppInjectorProps) => {
   CheckoutAppInjector.inject(elementId, props);

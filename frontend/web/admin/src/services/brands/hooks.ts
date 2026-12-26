@@ -33,9 +33,10 @@ export const useGetAllBrands = (
     ...rest,
     enabled: Boolean(enabled),
     queryKey: [brandsKeys.all.create()],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const result = await brandsApi.getBrands({
         params: { useMock: shouldUseMock },
+        options: { signal },
       });
       return result?.data ?? [];
     },
@@ -113,9 +114,10 @@ export const useGetAllTypes = (
     ...rest,
     enabled: Boolean(enabled),
     queryKey: [brandsKeys.types.create()],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const result = await brandsApi.getTypes({
         params: { useMock: shouldUseMock },
+        options: { signal },
       });
       return result?.data ?? [];
     },

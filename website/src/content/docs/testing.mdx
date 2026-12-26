@@ -55,6 +55,8 @@ In CI, <Src path=".github/workflows/performance-test.yml" /> runs on demand only
   - `production-build.smoke.ts`: every app loads from its own remote, only the API gets the token, sign-in, and the admin role.
   - `navigation.smoke.ts`: back and forward across the apps, product links, filters in the address, Buy Now, sign-out, an app that does not load, an unknown address, and an API error.
   - `checkout.smoke.ts`: keyboard, field errors, a changed price, and a small screen.
+  - `leave-app.smoke.ts`: no React root, timer, listener or loading request of an app stays after the customer leaves it.
+  - `standalone.smoke.ts`: each app starts on its own port, without the host.
   - `outside-scripts.smoke.ts`: no page loads a script from another host.
 
 ## Backend tests

@@ -1,7 +1,11 @@
 import React, { useMemo, createContext, useContext } from 'react';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { AppInjectorProps } from '@ecommerce-platform/app-injector';
+import {
+  AppInjectorProps,
+  createDisposableRouter,
+  useDispose,
+} from '@ecommerce-platform/app-injector';
 import {
   AuthProvider,
   type AuthSession,
@@ -37,29 +41,34 @@ function InnerApp() {
   const appContext = config?.appContext;
   const basePath = (appContext?.basePath as string) || getBasepath();
 
-  const router = useMemo(() => {
-    return createRouter({
-      routeTree,
-      basepath: basePath,
-      defaultPreload: 'intent',
-      scrollRestoration: true,
-      context: {
-        queryClient,
-        auth: {
-          user: null,
-          isAuthenticated: false,
-          logout: () => undefined,
-        },
-      },
-      stringifySearch: (search) => {
-        const str = searchSerializer.stringify(search);
-        return str ? `?${str}` : '';
-      },
-      parseSearch: (searchStr) => {
-        return searchSerializer.parse(searchStr);
-      },
-    });
-  }, [basePath]);
+  const { router, dispose } = useMemo(
+    () =>
+      createDisposableRouter(() =>
+        createRouter({
+          routeTree,
+          basepath: basePath,
+          defaultPreload: 'intent',
+          scrollRestoration: true,
+          context: {
+            queryClient,
+            auth: {
+              user: null,
+              isAuthenticated: false,
+              logout: () => undefined,
+            },
+          },
+          stringifySearch: (search) => {
+            const str = searchSerializer.stringify(search);
+            return str ? `?${str}` : '';
+          },
+          parseSearch: (searchStr) => {
+            return searchSerializer.parse(searchStr);
+          },
+        })
+      ),
+    [basePath]
+  );
+  useDispose(dispose);
 
   // This only hides the pages. The APIs have to check the role themselves.
   if (!user?.roles.includes('admin')) {

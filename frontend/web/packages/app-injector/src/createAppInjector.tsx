@@ -1,6 +1,11 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { AppInjectorProps, InjectorContainer, AppInjector } from './types';
+import type {
+  AppInjectorOptions,
+  AppInjectorProps,
+  InjectorContainer,
+  AppInjector,
+} from './types';
 
 /**
  * Creates a higher-order function that provides standardized inject and unmount methods
@@ -9,6 +14,7 @@ import type { AppInjectorProps, InjectorContainer, AppInjector } from './types';
  * Uses React 18+ createRoot API for rendering.
  *
  * @param AppComponent - The React component to be injected
+ * @param options - Options, see AppInjectorOptions
  * @returns An object with inject and unmount functions
  *
  * @example
@@ -32,9 +38,13 @@ import type { AppInjectorProps, InjectorContainer, AppInjector } from './types';
  */
 export function createAppInjector<
   P extends AppInjectorProps = AppInjectorProps
->(AppComponent: React.ComponentType<P>): AppInjector {
+>(
+  AppComponent: React.ComponentType<P>,
+  { onUnmount }: AppInjectorOptions = {}
+): AppInjector {
   /**
-   * Injects the component into the specified parent element
+   * Injects the component into the specified parent element. If it already runs
+   * there, it gets the new props and keeps its state.
    *
    * @param parentElementId - The ID of the parent element to inject into
    * @param props - Props to pass to the component including config
@@ -55,11 +65,10 @@ export function createAppInjector<
     }
 
     try {
-      const root: Root = createRoot(container);
-      root.render(<AppComponent {...(props as P)} />);
-
-      // Store the root instance on the container to be able to unmount it later
+      // Two roots in one element remove the nodes of each other.
+      const root: Root = container.__root ?? createRoot(container);
       container.__root = root;
+      root.render(<AppComponent {...(props as P)} />);
     } catch (error) {
       console.error('[AppInjector] Error injecting component:', error);
       if (props.config?.onError) {
@@ -85,14 +94,21 @@ export function createAppInjector<
       return;
     }
 
-    try {
-      if (container.__root) {
-        container.__root.unmount();
-        delete container.__root;
-      }
-    } catch (error) {
-      console.error('[AppInjector] Error unmounting component:', error);
+    const root = container.__root;
+    if (!root) {
+      return;
     }
+    delete container.__root;
+    // The host calls this while React works on its own page. React can end
+    // another root only after that. The root does not need the element for it.
+    queueMicrotask(() => {
+      try {
+        root.unmount();
+        onUnmount?.();
+      } catch (error) {
+        console.error('[AppInjector] Error unmounting component:', error);
+      }
+    });
   };
 
   return {

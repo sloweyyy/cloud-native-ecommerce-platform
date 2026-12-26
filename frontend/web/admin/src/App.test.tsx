@@ -5,7 +5,7 @@ import App from './App';
 
 jest.mock('./routeTree.gen', () => ({ routeTree: {} }));
 jest.mock('@tanstack/react-router', () => ({
-  createRouter: () => ({}),
+  createRouter: () => ({ history: { destroy: () => undefined } }),
   RouterProvider: () => <p>admin pages</p>,
 }));
 
