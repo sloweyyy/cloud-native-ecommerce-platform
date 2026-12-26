@@ -73,6 +73,7 @@ describe('admin pages when a request fails', () => {
       .onGet(/GetAllProducts/)
       .reply(200, { pageIndex: 1, pageSize: 10, count: 0, data: [] });
     api.onGet(/Activity/).reply(200, { ...emptyPage, items: [] });
+    api.onGet('Order').reply(200, { ...emptyPage, items: [] });
     api.onGet().reply(200, []);
   }
 

@@ -26,6 +26,14 @@ export const orderResponseSchema = z.object({
   items: z.array(orderItemResponseSchema).optional().nullable(),
 });
 
+export const ordersPageResponseSchema = z.object({
+  items: z.array(orderResponseSchema),
+  totalCount: z.number(),
+  pageIndex: z.number(),
+  pageSize: z.number(),
+  totalPages: z.number(),
+});
+
 export const orderItemSchema = z.object({
   productId: z.string(),
   productName: z.string(),
@@ -50,18 +58,4 @@ export const orderSchema = z.object({
   country: z.string().optional().nullable(),
   state: z.string().optional().nullable(),
   zipCode: z.string().optional().nullable(),
-});
-
-export const updateOrderInputSchema = z.object({
-  id: z.number(),
-  userName: z.string().optional(),
-  totalPrice: z.number().optional(),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
-  emailAddress: z.string().optional(),
-  addressLine: z.string().optional(),
-  country: z.string().optional(),
-  state: z.string().optional(),
-  zipCode: z.string().optional(),
-  paymentMethod: z.number().optional(),
 });

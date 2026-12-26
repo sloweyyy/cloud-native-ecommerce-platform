@@ -10,6 +10,7 @@ const API = 'https://api.example/shop';
 function setUp(options: {
   token: string | null;
   accepts?: string | null;
+  rejectsWith?: number;
   renewal?: RenewalResult;
 }) {
   let { token } = options;
@@ -31,7 +32,7 @@ function setUp(options: {
     const ok =
       options.accepts === undefined || header === `Bearer ${options.accepts}`;
     const response = {
-      status: ok ? 200 : 401,
+      status: ok ? 200 : options.rejectsWith ?? 401,
       statusText: '',
       headers: {},
       data: config.data,
@@ -102,6 +103,20 @@ describe('attachAuth', () => {
     expect(received).toEqual(['Bearer a', 'Bearer new']);
     expect(session.renew).toHaveBeenCalledTimes(1);
     expect(session.loginAfterRejection).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not renew or sign in after a 403', async () => {
+    const { client, session, received } = setUp({
+      token: 'a',
+      accepts: 'x',
+      rejectsWith: 403,
+    });
+    await expect(client.get('/Order')).rejects.toMatchObject({
+      response: { status: 403 },
+    });
+    expect(received).toEqual(['Bearer a']);
+    expect(session.renew).not.toHaveBeenCalled();
+    expect(session.loginAfterRejection).not.toHaveBeenCalled();
   });
 
   it('goes to the sign-in when the session has ended', async () => {

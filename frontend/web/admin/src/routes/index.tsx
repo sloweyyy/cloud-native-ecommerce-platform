@@ -22,6 +22,7 @@ function Dashboard() {
     isLoadingActivities,
     activitiesFailed,
     hasError,
+    error,
     isRetrying,
     retryFailed,
   } = useDashboardData();
@@ -57,12 +58,13 @@ function Dashboard() {
       {hasError && (
         <LoadError
           message="We couldn't load all dashboard data"
+          error={error}
           isRetrying={isRetrying}
           onRetry={retryFailed}
         />
       )}
 
-      <StatsCards statistics={statistics} />
+      <StatsCards statistics={statistics} colSpan={{ xs: 24, sm: 12 }} />
 
       <Row gutter={[token.sizeUnit * 2, token.sizeUnit * 2]}>
         <Col xs={24} lg={16}>
