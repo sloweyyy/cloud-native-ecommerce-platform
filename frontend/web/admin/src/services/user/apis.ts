@@ -10,17 +10,17 @@ import {
 import {
   UserResponse,
 } from './types';
-import { getStoredUser } from '@ecommerce-platform/auth-provider';
+import type { AuthUser } from '@ecommerce-platform/auth-provider';
 
 export const apiFactory = createApiFactory('/user', { version: 'v1' });
 
 /**
  * Get user profile for current user
- * Uses auth-provider to get authenticated user info from Azure MSAL
+ * Uses the signed-in user, because there is no user API
  *
  * @param request - Optional request parameters
  * @param request.params.userName - Optional user name (defaults to current user)
- * @param request.params.user - Optional user object from auth-provider
+ * @param request.params.user - The signed-in user
  * @param request.params.useMock - Use mock data for development/testing
  * @returns User profile data
  *
@@ -31,9 +31,10 @@ export const apiFactory = createApiFactory('/user', { version: 'v1' });
  * });
  * ```
  */
-export async function getUserProfile(request?: Request<GetUserProfileInput & { user?: ReturnType<typeof getStoredUser> }>) {
-  // Get current authenticated user from auth-provider (MSAL)
-  const currentUser = request?.params?.user || getStoredUser();
+export async function getUserProfile(
+  request?: Request<GetUserProfileInput & { user?: AuthUser | null }>
+) {
+  const currentUser = request?.params?.user;
 
   if (!currentUser) {
     return null;
@@ -41,14 +42,13 @@ export async function getUserProfile(request?: Request<GetUserProfileInput & { u
 
   // Transform auth-provider user to UserResponse format
   const userResponse: UserResponse = {
-    id: currentUser.id || currentUser.username || currentUser.email || '',
-    userName: currentUser.username || currentUser.email || currentUser.id || '',
-    firstName: currentUser.displayName?.split(' ')[0] || currentUser.username || currentUser.email || '',
-    lastName: currentUser.displayName?.split(' ').slice(1).join(' ') || '',
-    email: currentUser.email || `${currentUser.username || currentUser.id}@example.com`,
-    phone: undefined,
-    role: 'customer',
-    avatar: undefined,
+    id: currentUser.sub,
+    userName: currentUser.username,
+    firstName: currentUser.firstName ?? currentUser.displayName,
+    lastName: currentUser.lastName,
+    email: currentUser.email,
+    // For display only. The APIs have to check the role themselves.
+    role: currentUser.roles.includes('admin') ? 'admin' : 'customer',
   };
 
   // Map to frontend User type
@@ -65,7 +65,7 @@ export async function getUserProfile(request?: Request<GetUserProfileInput & { u
 /**
  * Update user profile
  * Note: Currently not supported as there's no backend endpoint.
- * User profile updates would typically be handled via Azure AD B2C portal.
+ * User profile updates belong to the sign-in provider.
  *
  * @param request - Request with user profile data
  * @param request.payload - User profile update data
@@ -87,9 +87,8 @@ export async function updateUserProfile(
 ) {
   console.warn(
     '[User API] updateUserProfile is not currently supported.',
-    'Profile updates should be done via Azure AD B2C portal.'
+    'Profile updates belong to the sign-in provider.'
   );
 
-  // Return current profile to indicate success (no actual update)
-  return getUserProfile();
+  return null;
 }

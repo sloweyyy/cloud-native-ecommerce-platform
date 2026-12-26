@@ -13,6 +13,7 @@ import {
   PaginatedProducts,
 } from '../services/products/schemas';
 import { useAddToCart } from '../services/basket';
+import { useRequireSignIn } from '../hooks/useRequireSignIn';
 import {
   ProductHeader,
   ProductGrid,
@@ -57,6 +58,7 @@ function ProductList() {
     | undefined;
 
   const addToCartMutation = useAddToCart();
+  const requireSignIn = useRequireSignIn();
 
   const products = useMemo(() => {
     return typedPaginatedProducts?.data || [];
@@ -71,6 +73,10 @@ function ProductList() {
 
       if (!product) {
         message.error('Product not found');
+        return;
+      }
+
+      if (!(await requireSignIn())) {
         return;
       }
 
@@ -89,7 +95,7 @@ function ProductList() {
         message.error('Failed to add item to cart');
       }
     },
-    [products, addToCartMutation]
+    [products, addToCartMutation, requireSignIn]
   );
 
   function handleViewDetails(productId: string) {

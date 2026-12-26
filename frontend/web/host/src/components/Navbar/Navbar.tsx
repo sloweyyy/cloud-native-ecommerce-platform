@@ -29,17 +29,13 @@ function Navbar() {
 
   // Listen for cart updates from other modules (e.g., store)
   useEffect(() => {
-    function handleCartUpdated(event: Event) {
-      const customEvent = event as CustomEvent;
-      const eventUserName = customEvent.detail?.userName;
-      
-      // Get current username from auth to ensure we use the latest user info
-      const currentUserName =
-        user?.email || user?.displayName || user?.id || 'guest';
-      
+    function handleCartUpdated() {
+      if (!user) {
+        return;
+      }
       // Invalidate cache to force refetch, even if data is still fresh
       queryClient.invalidateQueries({
-        queryKey: basketCacheKeys.byUser(currentUserName),
+        queryKey: basketCacheKeys.byUser(user.sub),
       });
     }
 

@@ -1,0 +1,2 @@
+# The .gitignore of the repository skips NuGet "packages" folders. These are ours.
+!packages/**

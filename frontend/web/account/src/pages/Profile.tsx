@@ -13,7 +13,7 @@ type ProfilePageProps = {
 /**
  * ProfilePage - Container Component
  *
- * Displays user profile information from Azure AD B2C.
+ * Displays user profile information from the sign-in provider.
  * No API calls needed - user data comes directly from authentication context.
  */
 function ProfilePage(props: ProfilePageProps) {
@@ -37,7 +37,7 @@ function ProfilePage(props: ProfilePageProps) {
     <Space direction="vertical" size="large" style={{ width: '100%', padding: '24px' }}>
       <Title level={2}>My Profile</Title>
       <Text type="secondary">
-        View your profile information from Azure AD B2C
+        View your profile information
       </Text>
       <ProfileView
         user={user}

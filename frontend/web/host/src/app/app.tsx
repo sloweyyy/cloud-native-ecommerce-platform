@@ -1,33 +1,22 @@
-import React, { ReactNode } from 'react';
 import { BrowserRouter, useRoutes } from 'react-router';
 import { ConfigProvider, theme } from 'antd';
-import { EcommerceAuthProvider as EcommerceAuthProviderOriginal, MsalConfigOptions } from '@ecommerce-platform/auth-provider';
-import {
-  B2C_CONFIG,
-  buildB2CAuthority,
-  defaultScopes,
-} from '../auth/msal/config';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider } from '@ecommerce-platform/auth-provider';
+import { authSession } from '../auth/session';
 import { AppConfigProvider, useAppConfig } from '../context/AppConfigContext';
 import { routes } from '../routes';
 import { themeConfig } from '../config/theme';
 import '../i18n/config';
 import '../styles.less';
 
-// Type assertion to fix React types version mismatch in monorepo
-const EcommerceAuthProvider = EcommerceAuthProviderOriginal as React.ComponentType<{
-  msalConfig: MsalConfigOptions;
-  children: ReactNode;
-}>;
-
-/**
- * MSAL configuration for the auth provider package
- */
-const msalConfig = {
-  clientId: process.env.NX_AZURE_CLIENT_ID || B2C_CONFIG.CLIENT_ID,
-  authority: buildB2CAuthority(),
-  knownAuthorities: [B2C_CONFIG.B2C_DOMAIN],
-  scopes: defaultScopes,
-};
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 /**
  * Router Component that uses useRoutes hook
@@ -74,16 +63,18 @@ function ThemedApp() {
  * Theme is now managed through AppConfigContext for proper state management
  * and synchronization across the application.
  *
- * Authentication is managed by @ecommerce-platform/auth-provider using Azure AD B2C.
+ * Sign-in uses the OpenID Connect provider from the NX_OIDC_* settings.
  */
 export function App() {
   return (
     <BrowserRouter>
-      <EcommerceAuthProvider msalConfig={msalConfig}>
-        <AppConfigProvider>
-          <ThemedApp />
-        </AppConfigProvider>
-      </EcommerceAuthProvider>
+      <AuthProvider session={authSession}>
+        <QueryClientProvider client={queryClient}>
+          <AppConfigProvider>
+            <ThemedApp />
+          </AppConfigProvider>
+        </QueryClientProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

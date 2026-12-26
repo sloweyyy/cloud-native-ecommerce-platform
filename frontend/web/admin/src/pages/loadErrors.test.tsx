@@ -13,7 +13,10 @@ import ProductsManagement from './Products/ProductsManagement';
 jest.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
   useNavigate: () => jest.fn(),
-  useRouteContext: () => ({ auth: { user: { username: 'john' } } }),
+}));
+jest.mock('@ecommerce-platform/auth-provider', () => ({
+  attachAuth: jest.fn(),
+  useAuth: () => ({ user: { sub: 's1' } }),
 }));
 
 // These parts do not depend on the failed request and are slow to render.

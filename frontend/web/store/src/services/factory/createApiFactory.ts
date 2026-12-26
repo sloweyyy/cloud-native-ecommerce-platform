@@ -7,7 +7,6 @@ import { buildPath } from '../helpers/buildPath';
 import { filterUsedKeys } from '../helpers/filterUsedKeys';
 import { parseParams, parseResponse } from '../helpers/validations';
 
-import { AuthStrategyType, createAuthStrategy } from '../auth/strategies';
 import { mergeHeaderLocale } from '../helpers/mergeHeaderLocale';
 import { axiosClient, createAxiosClientWithAuth } from '../httpClient';
 import {
@@ -35,7 +34,6 @@ export type ApiFactoryOptions<TResponse, TTransformed = TResponse> = {
  */
 type CreateApiFactoryOptions = {
   version?: string; // See above for usage
-  authStrategy?: AuthStrategyType;
   client?: AxiosInstance;
   baseURL?: string;
 };
@@ -46,7 +44,6 @@ export function createApiFactory(
 ) {
   const {
     version = 'v1',
-    authStrategy = 'bearer',
     client: providedClient,
     baseURL: providedBaseURL,
   } = options;
@@ -62,8 +59,7 @@ export function createApiFactory(
 
   // Create custom client if baseURL is provided
   if (providedBaseURL && !providedClient) {
-    const strategy = createAuthStrategy(authStrategy);
-    selectedClient = createAxiosClientWithAuth(providedBaseURL, strategy);
+    selectedClient = createAxiosClientWithAuth(providedBaseURL);
   }
   return async function <
     TResponse,

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { B2C_CONFIG } from '../../host/src/auth/msal/config';
+const PROVIDER = 'http://localhost:8180/realms/ecommerce';
+export const ACCESS_TOKEN = 'smoke-access-token';
 
 const product = {
   id: 'p1',
@@ -23,7 +24,7 @@ const orderLine = {
 // The fields that the web apps use from OrderResponse.cs.
 const order = {
   id: 7,
-  userName: 'smoke@example.com',
+  userName: 'smoke-sub',
   totalPrice: 20.5,
   firstName: 'Smoke',
   lastName: 'User',
@@ -42,7 +43,7 @@ const responses: [RegExp, unknown][] = [
   ],
   [/\/Catalog\/GetAllBrands/, [product.brands]],
   [/\/Catalog\/GetAllTypes/, [product.types]],
-  [/\/Basket\//, { userName: 'smoke', items: [orderLine] }],
+  [/\/Basket\//, { userName: 'smoke-sub', items: [orderLine] }],
   [/\/Order\//, [order]],
   [
     /\/Activity/,
@@ -73,20 +74,63 @@ export async function mockNetwork(page: Page) {
   });
 }
 
-/** Puts a fake account in the MSAL cache, so protected routes open. */
-export async function mockSignedInUser(page: Page) {
-  const account = {
-    homeAccountId: 'smoke-user.smoke-tenant',
-    environment: B2C_CONFIG.B2C_DOMAIN,
-    realm: 'smoke-tenant',
-    localAccountId: 'smoke-user',
-    username: 'smoke@example.com',
-    authorityType: 'MSSTS',
+const base64Url = (value: unknown) =>
+  Buffer.from(JSON.stringify(value)).toString('base64url');
+
+/** Plays the OpenID Connect provider. It signs everybody in without a form. */
+export async function mockProvider(page: Page, roles = ['customer']) {
+  const claims = {
+    iss: PROVIDER,
+    aud: 'ecommerce-web',
+    sub: 'smoke-sub',
+    exp: Math.floor(Date.now() / 1000) + 300,
+    iat: Math.floor(Date.now() / 1000),
     name: 'Smoke User',
+    email: 'smoke@example.com',
+    roles,
   };
-  await page.addInitScript((entity) => {
-    const key = `${entity.homeAccountId}-${entity.environment}-${entity.realm}`;
-    localStorage.setItem(key, JSON.stringify(entity));
-    localStorage.setItem('msal.account.keys', JSON.stringify([key]));
-  }, account);
+  await page.route(`${PROVIDER}/**`, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/openid-configuration')) {
+      return route.fulfill({
+        headers: cors,
+        json: {
+          issuer: PROVIDER,
+          authorization_endpoint: `${PROVIDER}/auth`,
+          token_endpoint: `${PROVIDER}/token`,
+          end_session_endpoint: `${PROVIDER}/logout`,
+        },
+      });
+    }
+    if (url.pathname.endsWith('/auth')) {
+      const callback = new URL(url.searchParams.get('redirect_uri') ?? '');
+      callback.searchParams.set('code', 'smoke-code');
+      callback.searchParams.set('state', url.searchParams.get('state') ?? '');
+      return route.fulfill({
+        status: 302,
+        headers: { location: callback.href },
+      });
+    }
+    if (url.pathname.endsWith('/token')) {
+      return route.fulfill({
+        headers: cors,
+        json: {
+          access_token: ACCESS_TOKEN,
+          refresh_token: 'smoke-refresh-token',
+          id_token: `${base64Url({ alg: 'none' })}.${base64Url(claims)}.x`,
+          token_type: 'Bearer',
+          expires_in: 300,
+        },
+      });
+    }
+    return route.abort();
+  });
+}
+
+/** The person signed in before, so the app signs them in silently. */
+export async function mockSignedInUser(page: Page, roles?: string[]) {
+  await mockProvider(page, roles);
+  await page.addInitScript(() =>
+    localStorage.setItem('auth:signed-in-before', '1')
+  );
 }

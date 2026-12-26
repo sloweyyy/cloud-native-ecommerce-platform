@@ -24,7 +24,7 @@ function createOrder(id: number, overrides = {}) {
 }
 
 const config = {
-  appContext: { user: { id: 'u1', email: 'john@example.com' } },
+  appContext: { user: { sub: 's1', email: 'john@example.com' } },
 } as unknown as Parameters<typeof OrdersPage>[0]['config'];
 
 function renderPage() {
@@ -64,7 +64,7 @@ describe('OrdersPage', () => {
   });
 
   it('shows the orders from the plain array that the API sends', async () => {
-    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    api.onGet(/Order\/s1$/).reply(200, [createOrder(7)]);
     renderPage();
 
     const row = (await screen.findByText('#7')).closest('tr') as HTMLElement;
@@ -73,7 +73,7 @@ describe('OrdersPage', () => {
   });
 
   it('does not invent a date, item count or status', async () => {
-    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    api.onGet(/Order\/s1$/).reply(200, [createOrder(7)]);
     renderPage();
 
     const row = (await screen.findByText('#7')).closest('tr') as HTMLElement;
@@ -83,7 +83,7 @@ describe('OrdersPage', () => {
 
   it('shows an order without a total', async () => {
     api
-      .onGet(/Order\/john/)
+      .onGet(/Order\/s1$/)
       .reply(200, [createOrder(7), createOrder(8, { totalPrice: null })]);
     renderPage();
 
@@ -93,7 +93,7 @@ describe('OrdersPage', () => {
 
   it('splits the full list into pages of 10', async () => {
     const orders = Array.from({ length: 11 }, (_, i) => createOrder(i + 1));
-    api.onGet(/Order\/john/).reply(200, orders);
+    api.onGet(/Order\/s1$/).reply(200, orders);
     renderPage();
 
     expect(await screen.findByText('#10')).toBeTruthy();
@@ -102,14 +102,14 @@ describe('OrdersPage', () => {
   });
 
   it('shows the empty text when there are no orders', async () => {
-    api.onGet(/Order\/john/).reply(200, []);
+    api.onGet(/Order\/s1$/).reply(200, []);
     renderPage();
 
     expect(await screen.findByText('No orders found')).toBeTruthy();
   });
 
   it('shows an error when the request fails, and can try again', async () => {
-    api.onGet(/Order\/john/).reply(500);
+    api.onGet(/Order\/s1$/).reply(500);
     renderPage();
 
     expect(
@@ -117,7 +117,7 @@ describe('OrdersPage', () => {
     ).toBeTruthy();
     expect(screen.queryByText('No orders found')).toBeNull();
 
-    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    api.onGet(/Order\/s1$/).reply(200, [createOrder(7)]);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('#7')).toBeTruthy();
     expect(screen.queryByText("We couldn't load your orders")).toBeNull();
@@ -125,7 +125,7 @@ describe('OrdersPage', () => {
 
   // The API cannot return one order, so there is no details page.
   it('does not link to a details page', async () => {
-    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    api.onGet(/Order\/s1$/).reply(200, [createOrder(7)]);
     renderPage();
 
     expect(await screen.findByText('#7')).toBeTruthy();
@@ -133,7 +133,7 @@ describe('OrdersPage', () => {
   });
 
   it('does not print the orders or the user', async () => {
-    api.onGet(/Order\/john/).reply(200, [createOrder(7)]);
+    api.onGet(/Order\/s1$/).reply(200, [createOrder(7)]);
     renderPage();
 
     expect(await screen.findByText('#7')).toBeTruthy();
