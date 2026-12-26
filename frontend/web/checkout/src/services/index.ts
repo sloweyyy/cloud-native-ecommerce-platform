@@ -6,7 +6,7 @@ export const checkoutClient = {
     getBasket: basketApis.getBasket,
     addToCart: basketApis.addToCart,
     updateBasketItem: basketApis.updateBasketItem,
-    removeBasketItem: basketApis.removeBasketItem,
+    removeBasketItems: basketApis.removeBasketItems,
     checkout: basketApis.checkout,
   },
 };

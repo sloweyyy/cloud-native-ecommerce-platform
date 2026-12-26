@@ -34,23 +34,25 @@ export const updateBasketItemInput = createApiInputFactory(
 
 export const removeBasketItemInput = createApiInputFactory(
   z.object({
-    productId: z.string(),
+    productIds: z.array(z.string()),
   })
 );
 
-export const checkoutInput = createApiInputFactory(
-  z.object({
-    totalPrice: z.number(),
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
-    emailAddress: z.string().optional(),
-    addressLine: z.string().optional(),
-    country: z.string().optional(),
-    state: z.string().optional(),
-    zipCode: z.string().optional(),
-    paymentMethod: z.number().optional(),
-  })
-);
+/**
+ * Body of POST /Basket/Checkout. The API takes the owner from the token and the
+ * total from the basket. It has no limit for the last four texts, but it
+ * rejects a request that leaves one of them out, so an empty state is sent.
+ */
+export const checkoutInput = z.object({
+  firstName: z.string(),
+  lastName: z.string(),
+  emailAddress: z.string(),
+  addressLine: z.string(),
+  country: z.string(),
+  state: z.string(),
+  zipCode: z.string(),
+  paymentMethod: z.number(),
+});
 
 export type GetBasketInput = z.infer<typeof getBasketInput>;
 export type AddToCartInput = z.infer<typeof addToCartInput>;

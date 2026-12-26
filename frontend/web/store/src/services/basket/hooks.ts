@@ -5,6 +5,8 @@ import { AddToCartInput } from './input';
 import { FilterOptions } from '@services/types';
 import { basketKeys } from './keys';
 import { Basket } from './schemas';
+import { MAX_QUANTITY } from './limits';
+import { QuantityLimitError } from './errors';
 
 export const CART_UPDATED_EVENT = 'ecommerce:cart:updated';
 
@@ -61,6 +63,11 @@ export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
         (item) => item.productId === payload.productId
       );
 
+      const inCart = existingItems[existingItemIndex]?.quantity ?? 0;
+      if (inCart + payload.quantity > MAX_QUANTITY) {
+        throw new QuantityLimitError(inCart);
+      }
+
       let updatedItems: Basket['items'];
 
       if (existingItemIndex >= 0) {
@@ -90,6 +97,8 @@ export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
         ];
       }
 
+      // An API before the price check in Basket takes names and prices from here.
+      // A newer one reads only ProductId and Quantity.
       const command: AddToCartInput = {
         UserName: userName,
         Items: updatedItems.map((item) => ({

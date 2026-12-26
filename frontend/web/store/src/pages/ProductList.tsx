@@ -13,6 +13,7 @@ import {
   PaginatedProducts,
 } from '../services/products/schemas';
 import { useAddToCart } from '../services/basket';
+import { getAddToCartError } from '../services/basket/errors';
 import { useRequireSignIn } from '../hooks/useRequireSignIn';
 import {
   ProductHeader,
@@ -91,8 +92,8 @@ function ProductList() {
         });
 
         message.success(`${productName} added to cart!`);
-      } catch {
-        message.error('Failed to add item to cart');
+      } catch (error) {
+        message.error(getAddToCartError(error, product.id));
       }
     },
     [products, addToCartMutation, requireSignIn]

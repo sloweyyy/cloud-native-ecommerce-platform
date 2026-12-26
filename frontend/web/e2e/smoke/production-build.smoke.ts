@@ -13,9 +13,9 @@ const pages = [
   { name: 'store', path: '/store', text: 'Smoke Lamp', port: 4201 },
   { name: 'checkout', path: '/checkout', text: 'Order Summary', port: 4202 },
   { name: 'account', path: '/account', text: 'My Profile', port: 4203 },
-  { name: 'order history', path: '/account/orders', text: '#7', port: 4203 },
+  { name: 'order history', path: '/account/orders', text: '1 Smoke Street', port: 4203 },
   { name: 'admin', path: '/admin', text: 'Total Products', port: 4204 },
-  { name: 'admin orders', path: '/admin/orders', text: '#7', port: 4204 },
+  { name: 'admin orders', path: '/admin/orders', text: '1 Smoke Street', port: 4204 },
 ];
 
 for (const { name, path, text, port } of pages) {

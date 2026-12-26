@@ -28,7 +28,12 @@ export class ApiErrorHandler {
     const responseData = error.response?.data as any;
 
     let message = 'An unexpected error occurred';
-    let errors: Record<string, string> | undefined;
+    let errors: ApiError['errors'];
+    const code =
+      typeof responseData?.code === 'string' ? responseData.code : undefined;
+    const productIds = Array.isArray(responseData?.productIds)
+      ? responseData.productIds
+      : undefined;
 
     if (responseData) {
       message =
@@ -63,6 +68,8 @@ export class ApiErrorHandler {
     return {
       message,
       statusCode,
+      code,
+      productIds,
       errors,
       originalError: error,
     };

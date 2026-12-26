@@ -29,8 +29,8 @@ const order = {
   firstName: 'Smoke',
   lastName: 'User',
   emailAddress: 'smoke@example.com',
-  addressLine: null,
-  country: null,
+  addressLine: '1 Smoke Street',
+  country: 'Vietnam',
   state: null,
   zipCode: null,
   paymentMethod: null,
@@ -62,7 +62,7 @@ const responses: [RegExp, unknown][] = [
   ],
 ];
 
-const cors = {
+export const cors = {
   'access-control-allow-headers': '*',
   'access-control-allow-methods': '*',
   'access-control-allow-origin': '*',
@@ -97,6 +97,8 @@ export async function mockProvider(page: Page, roles = ['customer']) {
     exp: Math.floor(Date.now() / 1000) + 300,
     iat: Math.floor(Date.now() / 1000),
     name: 'Smoke User',
+    given_name: 'Smoke',
+    family_name: 'User',
     email: 'smoke@example.com',
     roles,
   };

@@ -12,6 +12,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import type { OrdersViewProps } from '../types';
 import type { Order } from '../../services/orders';
+import { formatAddress } from '../../helpers/formatAddress';
 
 const { Title, Text } = Typography;
 
@@ -61,6 +62,25 @@ function OrdersView(props: OrdersViewProps) {
         key: 'totalPrice',
         render: (total: number | null) =>
           total === null ? 'N/A' : `$${total.toFixed(2)}`,
+      },
+      {
+        title: 'Deliver to',
+        key: 'deliverTo',
+        render: (_: unknown, order: Order) => {
+          const name = [order.firstName, order.lastName]
+            .filter(Boolean)
+            .join(' ');
+          const address = formatAddress(order);
+          if (!name && !address) {
+            return 'N/A';
+          }
+          return (
+            <Space direction="vertical" size={0} style={{ minWidth: 160 }}>
+              {name && <Text>{name}</Text>}
+              {address && <Text type="secondary">{address}</Text>}
+            </Space>
+          );
+        },
       },
       {
         title: 'Status',
@@ -120,6 +140,7 @@ function OrdersView(props: OrdersViewProps) {
           dataSource={orders}
           columns={columns}
           rowKey="id"
+          scroll={{ x: true }}
           pagination={{ pageSize: 10 }}
           locale={{
             emptyText: 'No orders found',
