@@ -87,6 +87,17 @@ public class ProblemDetailsExceptionHandlerTests
     }
 
     [Fact]
+    public async Task ProblemException_gives_its_status_code_and_products()
+    {
+        var (status, body) = await Handle(new ProblemException(503, "some-code", "Try later", ["a"]));
+
+        status.ShouldBe(503);
+        body.GetProperty("code").GetString().ShouldBe("some-code");
+        body.GetProperty("detail").GetString().ShouldBe("Try later");
+        body.GetProperty("productIds")[0].GetString().ShouldBe("a");
+    }
+
+    [Fact]
     public async Task BadRequestException_maps_to_400()
     {
         var (status, _) = await Handle(new BadRequestException("Brand name is required"));

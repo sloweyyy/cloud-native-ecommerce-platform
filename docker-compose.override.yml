@@ -163,6 +163,7 @@ services:
       - ASPNETCORE_HTTP_PORTS=80
       - CacheSettings__ConnectionString=${REDIS_URL}
       - GrpcSettings__DiscountUrl=http://discount.api:8080
+      - CatalogSettings__CatalogUrl=http://catalog.api:80
       - EventBusSettings__HostAddress=${RABBITMQ_URL}
       - ElasticConfiguration__Uri=${ELASTICSEARCH_URL}
       - Authentication__Schemes__Bearer__Authority=http://localhost:8180/realms/ecommerce

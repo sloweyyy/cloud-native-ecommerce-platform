@@ -21,7 +21,11 @@ public class DiscountGrpcService : IDiscountService
         _logger = logger;
     }
 
-    public async Task<CouponModel> GetDiscount(string productName, CancellationToken cancellationToken = default)
+    // Graceful degradation: no discount when the service is unavailable or too slow.
+    public async Task<CouponModel> GetDiscount(string productName, CancellationToken cancellationToken = default) =>
+        await FindDiscount(productName, cancellationToken) ?? NoDiscount(productName);
+
+    public async Task<CouponModel?> FindDiscount(string productName, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -31,17 +35,20 @@ public class DiscountGrpcService : IDiscountService
             return await _discountProtoServiceClient.GetDiscountAsync(discountRequest,
                 deadline: deadline, cancellationToken: cancellationToken);
         }
+        catch (RpcException ex) when (ex.StatusCode is StatusCode.NotFound)
+        {
+            // This is an answer: the product has no coupon.
+            return NoDiscount(productName);
+        }
         catch (RpcException ex) when (ex.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded)
         {
-            // Graceful degradation: return no discount when service is unavailable or too slow
-            _logger.LogWarning("Discount service {StatusCode} for product {ProductName}. Continuing without discount.",
-                ex.StatusCode, productName);
-            return NoDiscount(productName);
+            _logger.LogWarning("Discount service {StatusCode} for product {ProductName}.", ex.StatusCode, productName);
+            return null;
         }
         catch (RpcException ex)
         {
             _logger.LogError(ex, "gRPC error getting discount for product {ProductName}", productName);
-            return NoDiscount(productName);
+            return null;
         }
     }
 

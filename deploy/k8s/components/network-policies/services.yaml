@@ -15,6 +15,10 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: ocelotapigw
+        # Basket reads the prices.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: basket
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: istio-system
@@ -78,7 +82,7 @@ spec:
         - protocol: TCP
           port: 4317
 ---
-# Basket API: Redis, Discount gRPC, RabbitMQ
+# Basket API: Redis, Catalog (prices), Discount gRPC, RabbitMQ
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -112,6 +116,13 @@ spec:
       ports:
         - protocol: TCP
           port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: catalog
+      ports:
+        - protocol: TCP
+          port: 80
     - to:
         - podSelector:
             matchLabels:
