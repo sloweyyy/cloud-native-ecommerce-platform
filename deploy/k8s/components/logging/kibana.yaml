@@ -25,6 +25,10 @@ metadata:
     app.kubernetes.io/name: kibana
     app.kubernetes.io/instance: eshopping-kibana
     app.kubernetes.io/component: logging
+  annotations:
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-image-pull-policy
 spec:
   replicas: 1
   selector:
@@ -41,6 +45,10 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       securityContext:
+        # Kibana has no volume with data, so any user works.
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -59,12 +67,20 @@ spec:
               value: "0.0.0.0"
             - name: NODE_OPTIONS
               value: "--max-old-space-size=768"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 100m
               memory: 512Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "2"
               memory: 1Gi
+              ephemeral-storage: 1Gi
           # Kibana needs minutes to optimize bundles on first start.
           startupProbe:
             httpGet:
@@ -84,3 +100,13 @@ spec:
               port: http
             periodSeconds: 30
             failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/kibana/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

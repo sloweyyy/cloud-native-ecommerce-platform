@@ -18,4 +18,5 @@ components:
   - ../../components/local-sign-in
   - ../../components/logging
   - ../../components/network-policies
+  - ../../components/network-policies-logging
   - ../../components/ingress

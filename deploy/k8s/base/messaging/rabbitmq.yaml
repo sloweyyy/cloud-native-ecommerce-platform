@@ -30,6 +30,12 @@ metadata:
     app.kubernetes.io/name: rabbitmq
     app.kubernetes.io/instance: eshopping-rabbitmq
     app.kubernetes.io/component: messaging
+  annotations:
+    # User and group: the image and the files on the volume use its "rabbitmq" user.
+    # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-rabbitmq
   replicas: 1
@@ -47,11 +53,41 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       securityContext:
+        # The "rabbitmq" user of the image. The files on the volume belong to it.
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # fsGroup gives the group access to every file on an old volume. RabbitMQ does not
+        # start when others than the owner can read its cookie.
+        - name: cookie
+          image: rabbitmq:3.13.7-management-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "f=/var/lib/rabbitmq/.erlang.cookie; [ ! -f $f ] || chmod 600 $f"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+              ephemeral-storage: 10Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 100Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
       containers:
         - name: rabbitmq
-          image: rabbitmq:3.13-management-alpine
+          image: rabbitmq:3.13.7-management-alpine
           imagePullPolicy: IfNotPresent
           ports:
             - name: amqp
@@ -68,12 +104,20 @@ spec:
           envFrom:
             - secretRef:
                 name: rabbitmq-credentials
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 100m
               memory: 256Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "1"
               memory: 1Gi
+              ephemeral-storage: 1Gi
           startupProbe:
             exec:
               command: ["rabbitmq-diagnostics", "-q", "ping"]
@@ -94,6 +138,11 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/rabbitmq
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: data

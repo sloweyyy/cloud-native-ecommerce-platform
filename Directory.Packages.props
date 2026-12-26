@@ -72,8 +72,8 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
     <!-- API gateway. Stay on 24.0.x. Ocelot 24.1.0 has a new rate limiter that returns
-         503 when a request has no client ID header. The frontends do not send this
-         header, so checkout would fail. -->
+         503 when a request has no client ID header. No route uses a limit now, so an
+         update is possible after a test of all routes. -->
     <PackageVersion Include="Ocelot" Version="24.0.1" />
 
     <!-- Observability. 1.15.3 fixes 3 moderate CVEs reported against 1.15.0:

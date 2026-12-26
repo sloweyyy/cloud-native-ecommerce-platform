@@ -41,6 +41,7 @@ const responses: [RegExp, unknown][] = [
     /\/Catalog\/GetAllProducts/,
     { pageIndex: 1, pageSize: 10, count: 1, data: [product] },
   ],
+  [/\/Catalog\/GetProductById\/p1$/, product],
   [/\/Catalog\/GetAllBrands/, [product.brands]],
   [/\/Catalog\/GetAllTypes/, [product.types]],
   [/\/Basket\//, { userName: 'smoke-sub', items: [orderLine] }],
@@ -136,6 +137,10 @@ export async function mockProvider(page: Page, roles = ['customer']) {
         },
       });
     }
+    if (url.pathname.endsWith('/logout')) {
+      const back = url.searchParams.get('post_logout_redirect_uri') ?? '';
+      return route.fulfill({ status: 302, headers: { location: back } });
+    }
     return route.abort();
   });
 }
@@ -143,7 +148,11 @@ export async function mockProvider(page: Page, roles = ['customer']) {
 /** The person signed in before, so the app signs them in silently. */
 export async function mockSignedInUser(page: Page, roles?: string[]) {
   await mockProvider(page, roles);
-  await page.addInitScript(() =>
-    localStorage.setItem('auth:signed-in-before', '1')
-  );
+  await page.addInitScript(() => {
+    // Only once per tab, so that signing out stays signed out after a reload.
+    if (!sessionStorage.getItem('smoke:started')) {
+      sessionStorage.setItem('smoke:started', '1');
+      localStorage.setItem('auth:signed-in-before', '1');
+    }
+  });
 }

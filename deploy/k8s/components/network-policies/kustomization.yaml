@@ -21,4 +21,3 @@ resources:
   - services.yaml
   - data-stores.yaml
   - identity.yaml
-  - logging.yaml

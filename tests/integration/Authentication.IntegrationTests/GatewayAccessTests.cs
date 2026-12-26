@@ -41,6 +41,15 @@ public class GatewayAccessTests
                                                           (string)route["UpstreamHttpMethod"]![0]! == "GET");
     }
 
+    [Theory]
+    [MemberData(nameof(RouteFiles))]
+    public void No_route_has_a_limit_of_the_gateway(string file)
+    {
+        // It knows a client only by a header, so any client can choose its own count.
+        Routes(file, "/").ShouldAllBe(route => route["RateLimitOptions"] == null);
+        File.ReadAllText($"routes/{file}").ShouldNotContain("RateLimit");
+    }
+
     [Fact]
     public async Task Token_reaches_the_service_and_each_user_gets_their_own_answer()
     {
@@ -63,8 +72,6 @@ public class GatewayAccessTests
                 {
                     changes[$"{route.Path}:DownstreamHostAndPorts:0:Host"] = address.Host;
                     changes[$"{route.Path}:DownstreamHostAndPorts:0:Port"] = $"{address.Port}";
-                    // The limit is for all users together, and it is not part of this test.
-                    changes[$"{route.Path}:RateLimitOptions:EnableRateLimiting"] = "false";
                 }
 
                 configuration.AddInMemoryCollection(changes);

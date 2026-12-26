@@ -26,6 +26,11 @@ metadata:
     app.kubernetes.io/name: orderdb
     app.kubernetes.io/instance: eshopping-orderdb
     app.kubernetes.io/component: database
+  annotations:
+    # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-orderdb
   replicas: 1
@@ -45,6 +50,7 @@ spec:
       securityContext:
         # The image runs as the non-root "mssql" user (uid 10001); fsGroup makes
         # the PVC writable for it.
+        runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
         fsGroup: 10001
@@ -52,7 +58,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mssql
-          image: mcr.microsoft.com/mssql/server:2022-latest
+          image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
           imagePullPolicy: IfNotPresent
           ports:
             - name: mssql
@@ -66,12 +72,22 @@ spec:
           envFrom:
             - secretRef:
                 name: orderdb-credentials
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              # The sqlservr file has this capability and does not start without it.
+              add: ["NET_BIND_SERVICE"]
           resources:
             requests:
               cpu: 250m
               memory: 2Gi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "2"
               memory: 3Gi
+              ephemeral-storage: 1Gi
           startupProbe:
             tcpSocket:
               port: mssql
@@ -95,6 +111,11 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/opt/mssql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: data

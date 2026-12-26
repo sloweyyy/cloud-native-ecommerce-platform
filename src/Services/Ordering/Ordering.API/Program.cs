@@ -7,6 +7,7 @@ using OpenTelemetry.Trace;
 using Ordering.API.EventBusConsumer;
 using Ordering.API.Extensions;
 using Ordering.Application.Extensions;
+using Ordering.Core.Common;
 using Ordering.Infrastructure.Data;
 using Ordering.Infrastructure.Extensions;
 using Serilog;
@@ -60,6 +61,10 @@ builder.Services.AddApplicationServices();
 
 //Infra services
 builder.Services.AddInfraServices(builder.Configuration);
+
+// The name in CreatedBy and LastModifiedBy
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditUser, HttpAuditUser>();
 
 //Consumer class
 builder.Services.AddScoped<BasketOrderingConsumer>();
