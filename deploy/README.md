@@ -174,6 +174,7 @@ deploy/k8s/
 Services read their settings from environment variables named after the real
 .NET configuration keys (`DatabaseSettings__ConnectionString`,
 `CacheSettings__ConnectionString`, `GrpcSettings__DiscountUrl`,
+`CatalogSettings__CatalogUrl`,
 `EventBusSettings__HostAddress`, `ConnectionStrings__OrderingConnectionString`,
 `ElasticConfiguration__Uri`, `AWS__S3__*`, ...), the same keys the Helm charts
 set, so the `${MONGODB_URL}`-style placeholders in `appsettings.json` are always
@@ -248,10 +249,10 @@ kubectl apply -k deploy/k8s/addons/monitoring   # optional
 `components/network-policies` puts a `default-deny-all` policy on the namespace
 and ships, in the same component, the allow rules each workload needs: DNS to
 kube-dns, service → own data store, publishers/consumers → RabbitMQ, Basket →
-Discount gRPC, Catalog → LocalStack/AWS S3 (443), all .NET workloads →
+Discount gRPC and Catalog (prices), Catalog → LocalStack/AWS S3 (443), all .NET workloads →
 Elasticsearch, Keycloak and the OTLP collector in `istio-system`, and gateway → the four
 APIs. The gateway and Kibana accept ingress from anywhere; the APIs only from the
-gateway, `istio-system` and `monitoring`. Enforcement needs a policy-capable CNI
+gateway, `istio-system` and `monitoring`, and Catalog also from Basket. Enforcement needs a policy-capable CNI
 (Calico, Cilium, kindnet ≥ v0.24, AWS VPC CNI with network policies enabled).
 
 ### Cleanup

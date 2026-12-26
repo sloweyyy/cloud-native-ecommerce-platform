@@ -34,8 +34,8 @@ flowchart TB
     kc["keycloak 26.8 :8180"]
   end
   subgraph ops["Tooling"]
-    es[("elasticsearch 7.9.2")]
-    kb["kibana 7.9.2"]
+    es[("elasticsearch 8.19.27")]
+    kb["kibana 8.19.27"]
     pga["pgadmin"]
     port["portainer"]
   end
@@ -65,6 +65,40 @@ flowchart TB
 Redis and RabbitMQ only use `service_started`. The services cover the remaining races themselves: Discount retries its migration 5 times, Ordering wraps its migration in a Polly back-off, and EF Core retries transient SQL errors.
 
 The APIs have `/health/live` and `/health/ready`, but Compose does not use them as health checks.
+
+## Upgrade an old Elasticsearch volume
+
+The stack used Elasticsearch 7.9.2 before. Version 8.19 does not start on that data: it must pass through 7.17 first. A new installation does not need this.
+
+Do this once, before `docker compose up`. It needs the old `elasticsearch` container, stopped or running. Nothing here deletes data. A back-up of the volume is still a good idea, because an upgraded volume cannot go back to 7.9.2.
+
+```bash
+docker compose stop
+
+# 1. Start 7.17.29 on the same volume, then Kibana 7.17.29 for its own indices.
+docker run -d --name es-upgrade --volumes-from elasticsearch \
+  -e discovery.type=single-node -e xpack.security.enabled=false \
+  -e ES_JAVA_OPTS="-Xms1g -Xmx1g" \
+  docker.elastic.co/elasticsearch/elasticsearch:7.17.29
+docker run -d --name kibana-upgrade --network container:es-upgrade \
+  -e ELASTICSEARCH_HOSTS=http://localhost:9200 \
+  docker.elastic.co/kibana/kibana:7.17.29
+
+# 2. Wait until Kibana is green. It can take a few minutes.
+until docker exec kibana-upgrade curl -fsS http://localhost:5601/api/status \
+  | grep -q '"overall":{[^}]*"state":"green"'; do sleep 5; done
+
+# 3. Stop both cleanly and remove only the containers. The volume stays.
+docker stop -t 120 kibana-upgrade es-upgrade
+docker rm kibana-upgrade es-upgrade
+
+# 4. Start the stack on 8.19.27.
+docker compose up -d
+```
+
+If Elasticsearch already failed on the old volume with `cannot upgrade a node from version [7.9.2] directly to version [8.19.27]`, the data is not changed. Follow the same steps.
+
+The Helm chart keeps no data, so it needs no step. The Kubernetes manifests ran 8.15.3 before, which can go to 8.19.27 directly.
 
 ## Dockerfiles
 

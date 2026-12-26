@@ -123,6 +123,8 @@ env:
       key: CacheSettings__ConnectionString
     - name: GrpcSettings__DiscountUrl
       key: GrpcSettings__DiscountUrl
+    - name: CatalogSettings__CatalogUrl
+      key: CatalogSettings__CatalogUrl
     - name: EventBusSettings__HostAddress
       key: EventBusSettings__HostAddress
     - name: ElasticConfiguration__Uri

@@ -1,11 +1,11 @@
 using Basket.Application.Commands;
 using Basket.Application.GrpcService;
 using Basket.Application.Handlers;
+using Basket.Application.Pricing;
 using Basket.Core.Entities;
 using Basket.Core.Repositories;
 using Discount.Grpc.Protos;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Basket.Application.Tests;
 
@@ -13,6 +13,7 @@ public class CreateShoppingCartCommandHandlerTests
 {
     private readonly IBasketRepository _repository = Substitute.For<IBasketRepository>();
     private readonly IDiscountService _discountService = Substitute.For<IDiscountService>();
+    private readonly Dictionary<string, CatalogProduct?> _products = [];
 
     public CreateShoppingCartCommandHandlerTests()
     {
@@ -28,22 +29,28 @@ public class CreateShoppingCartCommandHandlerTests
                 ["BypassDiscount:Enabled"] = bypassDiscount.ToString(),
             })
             .Build();
-        return new CreateShoppingCartCommandHandler(_repository, _discountService, configuration,
-            NullLogger<CreateShoppingCartCommandHandler>.Instance);
+        var catalog = Substitute.For<IProductCatalog>();
+        catalog.GetProducts(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(_products);
+        return new CreateShoppingCartCommandHandler(_repository, new BasketPricing(catalog, _discountService, configuration));
     }
 
     private void CouponFor(string productName, int amount) =>
         _discountService.GetDiscount(productName, Arg.Any<CancellationToken>())
             .Returns(new CouponModel { ProductName = productName, Amount = amount });
 
-    private static ShoppingCartItem Item(string name, decimal price, int quantity = 1) =>
-        new() { ProductName = name, Price = price, Quantity = quantity };
+    /// <summary>A line for a product that Catalog has with this name and price.</summary>
+    private BasketLine Item(string name, decimal price, int quantity = 1)
+    {
+        var id = (_products.Count + 1).ToString("x24");
+        _products[id] = new CatalogProduct(id, name, null, price);
+        return new BasketLine(id, quantity);
+    }
 
     [Fact]
     public async Task Applies_coupon_amount_to_new_items()
     {
         CouponFor("Laptop", 500);
-        var command = new CreateShoppingCartCommand("alice", new List<ShoppingCartItem> { Item("Laptop", 1500m, 2) });
+        var command = new CreateShoppingCartCommand("alice", new List<BasketLine> { Item("Laptop", 1500m, 2) });
 
         var response = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -58,7 +65,7 @@ public class CreateShoppingCartCommandHandlerTests
     public async Task Coupon_larger_than_price_is_clamped_to_a_free_item()
     {
         CouponFor("Cable", 50);
-        var command = new CreateShoppingCartCommand("alice", new List<ShoppingCartItem> { Item("Cable", 20m) });
+        var command = new CreateShoppingCartCommand("alice", new List<BasketLine> { Item("Cable", 20m) });
 
         var response = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -73,7 +80,7 @@ public class CreateShoppingCartCommandHandlerTests
     {
         // DiscountGrpcService returns a zero coupon when Discount fails (see DiscountGrpcServiceTests).
         CouponFor("Laptop", 0);
-        var command = new CreateShoppingCartCommand("alice", new List<ShoppingCartItem> { Item("Laptop", 1500m) });
+        var command = new CreateShoppingCartCommand("alice", new List<BasketLine> { Item("Laptop", 1500m) });
 
         var response = await CreateHandler().Handle(command, CancellationToken.None);
 
@@ -83,21 +90,20 @@ public class CreateShoppingCartCommandHandlerTests
     [Fact]
     public async Task Already_discounted_items_are_not_discounted_again()
     {
-        var command = new CreateShoppingCartCommand("alice", new List<ShoppingCartItem>
-        {
-            new() { ProductName = "Laptop", OriginalPrice = 1500m, Price = 1000m, DiscountAmount = 500m, Quantity = 1 },
-        });
+        CouponFor("Laptop", 500);
+        var command = new CreateShoppingCartCommand("alice", new List<BasketLine> { Item("Laptop", 1500m) });
+        var handler = CreateHandler();
 
-        var response = await CreateHandler().Handle(command, CancellationToken.None);
+        await handler.Handle(command, CancellationToken.None);
+        var response = await handler.Handle(command, CancellationToken.None);
 
         response.Items.ShouldHaveSingleItem().Price.ShouldBe(1000m);
-        await _discountService.DidNotReceiveWithAnyArgs().GetDiscount(default!, default);
     }
 
     [Fact]
     public async Task Bypass_flag_skips_the_discount_service()
     {
-        var command = new CreateShoppingCartCommand("alice", new List<ShoppingCartItem> { Item("Laptop", 1500m) });
+        var command = new CreateShoppingCartCommand("alice", new List<BasketLine> { Item("Laptop", 1500m) });
 
         var response = await CreateHandler(bypassDiscount: true).Handle(command, CancellationToken.None);
 

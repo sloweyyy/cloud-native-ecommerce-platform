@@ -8,7 +8,7 @@ image:
   repository: docker.elastic.co/kibana/kibana
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: "7.9.2"
+  tag: "8.19.27"
 
 imagePullSecrets: []
 nameOverride: ""
@@ -91,5 +91,6 @@ kibanaConfig:
   enabled: true
   config: |
     server.name: kibana
-    server.host: "0"
+    server.host: "0.0.0.0"
+    # For local use only: Elasticsearch has no login and no TLS.
     elasticsearch.hosts: ["http://eshopping-elasticsearch:9200"]

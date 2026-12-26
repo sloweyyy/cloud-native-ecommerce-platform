@@ -38,7 +38,7 @@ flowchart LR
 ```
 
 <Aside type="note" title="Version note">
-The sink is configured with `AutoRegisterTemplateVersion.ESv8`, but the Compose file and the Kubernetes manifests run Elasticsearch **7.9.2**. On AWS, Terraform provisions **OpenSearch 2.11**. The sink package (`Serilog.Sinks.Elasticsearch` 9.0.3) is also deprecated upstream in favour of `Elastic.Serilog.Sinks`. Aligning these versions is on the roadmap.
+The sink is configured with `AutoRegisterTemplateVersion.ESv8`. The Compose file, the Helm charts and the Kubernetes manifests run Elasticsearch and Kibana **8.19.27**. Do not move them to version 9: this sink supports 8. On AWS, Terraform provisions **OpenSearch 2.11**. The sink package (`Serilog.Sinks.Elasticsearch` 9.0.3) is also deprecated upstream in favour of `Elastic.Serilog.Sinks`. Replacing the sink is on the roadmap.
 </Aside>
 
 ## Tracing (per service, not in the shared library)
@@ -58,7 +58,7 @@ builder.Services.AddOpenTelemetry()
 | Service | Instrumentation |
 |---|---|
 | Catalog | ASP.NET Core |
-| Basket | ASP.NET Core + gRPC client (`AddGrpcClientInstrumentation`) |
+| Basket | ASP.NET Core + gRPC client (`AddGrpcClientInstrumentation`) + HTTP client (`System.Net.Http`) |
 | Discount | ASP.NET Core (covers incoming gRPC) |
 | Ordering | ASP.NET Core |
 

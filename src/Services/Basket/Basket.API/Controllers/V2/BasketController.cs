@@ -1,4 +1,4 @@
-﻿using Basket.API.Extensions;
+using Basket.API.Extensions;
 using Asp.Versioning;
 using Basket.Application.Commands;
 using Basket.Application.Mappers;
@@ -38,6 +38,8 @@ public class BasketController : ControllerBase
     [ProducesResponseType((int)HttpStatusCode.Accepted)]
     [ProducesResponseType((int)HttpStatusCode.BadRequest)]
     [ProducesResponseType((int)HttpStatusCode.Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.ServiceUnavailable)]
     public async Task<IActionResult> Checkout([FromBody] BasketCheckoutV2 basketCheckout)
     {
         var owner = CheckoutOwner.Find(User, basketCheckout.UserName);
@@ -47,22 +49,20 @@ public class BasketController : ControllerBase
         // Validate before anything is published or deleted (ValidationException -> 400).
         await _checkoutValidator.ValidateAndThrowAsync(basketCheckout);
 
-        //Get the existing basket with username
-        var query = new GetBasketByUserNameQuery(owner);
-        var basket = await _mediator.Send(query);
-        // Missing and empty baskets look the same (GetBasket returns an empty basket):
-        // either way there is nothing to check out.
-        if (basket.Items.Count == 0)
+        // Reads the basket once and compares its prices with Catalog and Discount.
+        var basket = await _mediator.Send(new CheckBasketCommand(owner), HttpContext.RequestAborted);
+        // A missing and an empty basket are the same: there is nothing to check out.
+        if (basket is null)
             return Problem(statusCode: (int)HttpStatusCode.BadRequest, title: "Basket is empty",
                 detail: $"No items in the basket for user '{owner}'.");
 
         var eventMsg = BasketMapper.Instance.ToBasketCheckoutEventV2(basketCheckout);
+        // Ordering makes one order for each id, also when two requests check out the same basket.
+        eventMsg.CorrelationId = basket.CheckoutId.ToString();
         eventMsg.TotalPrice = basket.TotalPrice;
         await _publishEndpoint.Publish(eventMsg);
         _logger.LogInformation("Basket checkout published with V2 endpoint. CorrelationId: {CorrelationId}", eventMsg.CorrelationId);
-        //remove the basket
-        var deleteCmd = new DeleteBasketByUserNameCommand(owner);
-        await _mediator.Send(deleteCmd);
+        await _mediator.Send(new RemoveOrderedBasketCommand(owner, basket.CheckoutId));
         return Accepted();
     }
 }
