@@ -66,21 +66,9 @@ public static class ApiAuthentication
     /// Stops the process when the sign-in settings are missing or unsafe. Call it before the
     /// service changes its database. The host makes the same check when it starts.
     /// </summary>
-    public static void CheckApiAuthentication(this IHost host)
-    {
-        try
-        {
-            host.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
-                .Get(JwtBearerDefaults.AuthenticationScheme);
-        }
-        catch (Exception exception) when (Environment.ProcessId == 1)
-        {
-            // In a container the service is process 1. There, .NET does not end after an unhandled
-            // exception: it keeps running and uses a full CPU core. So end the process here.
-            Console.Error.WriteLine($"The service does not start. {exception.Message}");
-            Environment.Exit(1);
-        }
-    }
+    public static void CheckApiAuthentication(this IHost host) =>
+        host.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtBearerDefaults.AuthenticationScheme);
 
     /// <summary>The <c>sub</c> claim of the caller, or null.</summary>
     public static string? OwnerId(this ClaimsPrincipal user) => user.FindFirstValue(OwnerClaim);
