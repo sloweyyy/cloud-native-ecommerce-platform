@@ -94,7 +94,7 @@
     <PackageVersion Include="Serilog.Sinks.Elasticsearch" Version="9.0.3" />
 
     <!-- OpenAPI documents and Swagger UI. -->
-    <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+    <PackageVersion Include="Swashbuckle.AspNetCore" Version="11.0.1" />
 
     <!-- Testing. Shouldly (BSD-3) instead of FluentAssertions v8 (commercial licence). -->
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
