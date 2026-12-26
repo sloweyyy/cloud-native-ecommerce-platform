@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { watchOutsideScripts } from './outsideScripts';
 
 import {
   ACCESS_TOKEN,
@@ -20,6 +21,7 @@ for (const { name, path, text, port } of pages) {
   test(`${name} renders from the production build`, async ({ page }) => {
     const errors: string[] = [];
     const remoteEntries: string[] = [];
+    const outsideScripts = watchOutsideScripts(page);
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
       if (message.type() === 'error' && /Error loading/.test(message.text())) {
@@ -52,6 +54,7 @@ for (const { name, path, text, port } of pages) {
         `http://localhost:${port}/remoteEntry.js`
       );
     }
+    expect(outsideScripts).toEqual([]);
   });
 }
 
