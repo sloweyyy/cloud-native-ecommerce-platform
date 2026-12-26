@@ -13,6 +13,7 @@ using Common.Api;
 using Common.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Net;
 
 namespace Basket.API.Controllers;
@@ -72,12 +73,14 @@ public class BasketController : ApiController
         return Ok(await _mediator.Send(cmd));
     }
 
+    [EnableRateLimiting(CheckoutLimit.Policy)]
     [Route("[action]")]
     [HttpPost]
     [ProducesResponseType((int)HttpStatusCode.Accepted)]
     [ProducesResponseType((int)HttpStatusCode.BadRequest)]
     [ProducesResponseType((int)HttpStatusCode.Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.TooManyRequests)]
     [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.ServiceUnavailable)]
     public async Task<IActionResult> Checkout([FromBody] BasketCheckout basketCheckout)
     {

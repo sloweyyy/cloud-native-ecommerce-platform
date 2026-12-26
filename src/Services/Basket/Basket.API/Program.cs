@@ -122,6 +122,7 @@ builder.Services.AddBasketStorage(builder.Configuration.GetValue<string>("CacheS
 
 // Application Services
 builder.Services.AddBasketPricing(builder.Configuration);
+builder.Services.AddCheckoutLimit(builder.Configuration);
 builder.Services.AddGrpcClient<DiscountProtoService.DiscountProtoServiceClient>
     (cfg =>
     {
@@ -167,6 +168,8 @@ if (app.Environment.IsDevelopment())
 app.UseCors("CorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
+// After the sign-in check: a request without a valid token never uses the count of a customer.
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHealthEndpoints();

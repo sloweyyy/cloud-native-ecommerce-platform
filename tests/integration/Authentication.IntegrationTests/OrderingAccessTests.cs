@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using EventBus.Messages.Common;
+using EventBus.Messages.Events;
+using MassTransit.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Ordering.API.Controllers;
@@ -16,6 +19,7 @@ namespace Authentication.IntegrationTests;
 public sealed class OrderingFixture : IAsyncLifetime
 {
     private readonly SqlServerFixture _sql = new();
+    private string _database = null!;
 
     public TestProvider Provider { get; } = new();
     public ServiceHost<OrderController> Host { get; private set; } = null!;
@@ -23,11 +27,13 @@ public sealed class OrderingFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_sql.InitializeAsync(), Provider.InitializeAsync());
-        Host = new ServiceHost<OrderController>(Provider, new()
-        {
-            ["ConnectionStrings:OrderingConnectionString"] = _sql.NewDatabaseConnectionString()
-        });
+        _database = _sql.NewDatabaseConnectionString();
+        Host = NewHost();
     }
+
+    /// <summary>The service with the same database.</summary>
+    public ServiceHost<OrderController> NewHost() =>
+        new(Provider, new() { ["ConnectionStrings:OrderingConnectionString"] = _database });
 
     public async Task DisposeAsync()
     {
@@ -156,6 +162,7 @@ public class OrderingAccessTests(OrderingFixture fixture) : IClassFixture<Orderi
         var orders = await JsonAsync($"/api/v1/Order/{customer}", fixture.Provider.Token(customer));
 
         orders.AsArray().Count.ShouldBe(1);
+        (await FindAsync((int)orders[0]!["id"]!))!.CreatedBy.ShouldBe("ordering-service");
     }
 
     [Fact]
@@ -170,6 +177,81 @@ public class OrderingAccessTests(OrderingFixture fixture) : IClassFixture<Orderi
         (await _ordering.StatusAsync("GET", "/api/v1/Order/old-name@example.com", fixture.Provider.Token(Caller.Owner)))
             .ShouldBe(HttpStatusCode.Forbidden);
         (await JsonAsync("/api/v1/Order/old-name@example.com", fixture.Provider.Token(Caller.Admin))).AsArray().Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Order_keeps_the_admin_who_created_it_and_the_admin_who_changed_it()
+    {
+        // A name in the body changes nothing.
+        var json = OrderJson("0").Replace("\"id\": 0,", "\"id\": 0, \"createdBy\": \"forged\", \"lastModifiedBy\": \"forged\",");
+        using var created = await _ordering.SendAsync("POST", "/api/v1/Order", fixture.Provider.Token("first-admin", ["admin"]), json);
+        created.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var id = await created.Content.ReadFromJsonAsync<int>();
+
+        var order = (await FindAsync(id))!;
+        order.CreatedBy.ShouldBe("first-admin");
+        order.LastModifiedBy.ShouldBeNull();
+        var activity = (await _ordering.Services.GetRequiredService<ITestHarness>().Published
+            .SelectAsync<OrderActivityEvent>(message => message.Context.Message.OrderId == id).FirstOrDefault())!;
+        activity.Context.Message.Actor.ShouldBe("first-admin");
+
+        (await _ordering.StatusAsync("PUT", "/api/v1/Order", fixture.Provider.Token("second-admin", ["admin"]),
+            json.Replace("\"id\": 0", $"\"id\": {id}"))).ShouldBe(HttpStatusCode.NoContent);
+        order = (await FindAsync(id))!;
+        order.CreatedBy.ShouldBe("first-admin");
+        order.LastModifiedBy.ShouldBe("second-admin");
+        // The owner is still the customer.
+        order.UserName.ShouldBe(Owner);
+    }
+
+    [Theory]
+    [InlineData("v1")]
+    [InlineData("v2")]
+    public async Task Order_from_the_queue_has_the_name_of_the_service(string version)
+    {
+        var id = Guid.NewGuid().ToString();
+        var bus = _ordering.Services.GetRequiredService<ITestHarness>().Bus;
+        if (version == "v1")
+            await bus.Publish(new BasketCheckoutEvent
+            {
+                CorrelationId = id, UserName = "queue-customer", TotalPrice = 5, FirstName = "A", LastName = "B",
+                EmailAddress = "a@example.com", AddressLine = "1 Test Street", Country = "VN", State = "HCM",
+                ZipCode = "700000", PaymentMethod = 1
+            });
+        else
+            await bus.Publish(new BasketCheckoutEventV2 { CorrelationId = id, UserName = "queue-customer", TotalPrice = 5 });
+
+        Order? order = null;
+        for (var i = 0; i < 300 && order is null; i++)
+        {
+            await Task.Delay(100);
+            order = await WithOrdersAsync(db => db.Orders.AsNoTracking().SingleOrDefaultAsync(row => row.CorrelationId == id));
+        }
+
+        order.ShouldNotBeNull();
+        order.CreatedBy.ShouldBe("ordering-service");
+        order.UserName.ShouldBe("queue-customer");
+    }
+
+    [Fact]
+    public async Task Start_does_not_change_the_names_in_existing_orders()
+    {
+        var id = await AddOrderAsync("old-audit");
+        await WithOrdersAsync(db => db.Database.ExecuteSqlAsync(
+            $"UPDATE Orders SET CreatedBy = 'slowey', LastModifiedBy = 'slowey' WHERE Id = {id}"));
+
+        await using (var again = fixture.NewHost())
+            (await again.StatusAsync("GET", "/health/live", null)).ShouldBe(HttpStatusCode.OK);
+
+        var order = (await FindAsync(id))!;
+        order.CreatedBy.ShouldBe("slowey");
+        order.LastModifiedBy.ShouldBe("slowey");
+        // An admin who changes the order later does not change who created it.
+        (await _ordering.StatusAsync("PUT", "/api/v1/Order", fixture.Provider.Token(Caller.Admin), OrderJson($"{id}")))
+            .ShouldBe(HttpStatusCode.NoContent);
+        order = (await FindAsync(id))!;
+        order.CreatedBy.ShouldBe("slowey");
+        order.LastModifiedBy.ShouldBe(Admin);
     }
 
     private async Task<JsonNode> JsonAsync(string path, string? token)

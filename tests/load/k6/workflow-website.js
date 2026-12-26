@@ -331,7 +331,8 @@ export default function (data) {
         totalPrice = 3549; // Default fallback
       }
 
-      // Use the real CheckoutV2 endpoint with retry logic for rate limiting
+      // Basket limits the checkouts of each customer: 3 at once, then 1 every 3 seconds.
+      // All virtual users with the same account share this limit.
       const checkoutUrl = `${data.gatewayUrl}/Basket/CheckoutV2`;
       const checkoutPayload = {
         userName: user.userName,
@@ -343,7 +344,7 @@ export default function (data) {
       const maxAttempts = 5;
       let success = false;
 
-      // Retry loop for rate limiting
+      // Try again after a 429
       while (attempts < maxAttempts && !success) {
         attempts++;
         response = postAs(user, checkoutUrl, checkoutPayload,
@@ -365,7 +366,7 @@ export default function (data) {
 
         if (!success) {
           if (response.status === 429) {
-            const retryDelay = Math.min(1000 * Math.pow(2, attempts), 10000); // Exponential backoff
+            const retryDelay = Number(response.headers['Retry-After'] || 3) * 1000;
             console.warn(`Rate limited for ${label}, attempt ${attempts}/${maxAttempts}, retrying in ${retryDelay}ms...`);
             sleep(retryDelay / 1000);
           } else {

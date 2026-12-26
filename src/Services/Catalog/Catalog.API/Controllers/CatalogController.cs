@@ -135,7 +135,7 @@ public class CatalogController : ApiController
                 ActivityType = ProductActivityType.Created,
                 ProductId = result.Id,
                 ProductName = result.Name,
-                Actor = "system", // TODO: Get from auth context
+                Actor = User.OwnerId(),
                 OccurredAt = DateTime.UtcNow
             };
             
@@ -185,7 +185,7 @@ public class CatalogController : ApiController
                 ActivityType = ProductActivityType.Updated,
                 ProductId = productCommand.Id,
                 ProductName = productCommand.Name ?? "Unknown",
-                Actor = "system", // TODO: Get from auth context
+                Actor = User.OwnerId(),
                 OccurredAt = DateTime.UtcNow
             };
             
@@ -214,7 +214,7 @@ public class CatalogController : ApiController
                 ActivityType = ProductActivityType.Deleted,
                 ProductId = id,
                 ProductName = string.Empty, // Not known here without an extra lookup
-                Actor = "system", // TODO: Get from auth context
+                Actor = User.OwnerId(),
                 OccurredAt = DateTime.UtcNow
             };
 
