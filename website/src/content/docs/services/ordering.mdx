@@ -79,7 +79,9 @@ erDiagram
   }
 ```
 
-`OrderContext.SaveChangesAsync` fills the audit fields (`CreatedDate` and `CreatedBy` on insert, `LastModified*` on update) for every `EntityBase` entry. The user is hard-coded as `"slowey"`, with a `TODO: Replace with auth server` (<Src path="src/Services/Ordering/Ordering.Infrastructure/Data/OrderContext.cs" />).
+`OrderContext.SaveChangesAsync` fills the audit fields (`CreatedDate` and `CreatedBy` on insert, `LastModified*` on update) for every `EntityBase` entry. The name is the `sub` of the caller (<Src path="src/Services/Ordering/Ordering.Infrastructure/Data/OrderContext.cs" />). Rows without a caller, such as orders from the queue, activities and the sample order, have the name `ordering-service`. The customer of an order is in `UserName`.
+
+Rows from before this change keep their old name, `slowey`. It does not say who made the change.
 
 `Activities` has a unique constraint on `EventId` and indexes on `CreatedDate`, `OccurredAt`, `ActivityType` and `EntityType`. The seeder creates the table with raw SQL (`IF NOT EXISTS ...`) as a safety net in case the `AddActivitiesTable` migration was not applied (<Src path="src/Services/Ordering/Ordering.Infrastructure/Data/OrderContextSeed.cs" />).
 

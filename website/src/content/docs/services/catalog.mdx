@@ -121,7 +121,6 @@ The new key is `products/{sanitized}_{yyyyMMddHHmmss}_{8 hex}.ext`. Update and d
 `CatalogSeeder` runs **once at startup** from `Program.cs`. It creates case-insensitive unique indexes on brand and type names, then seeds empty collections from the JSON files in <Src path="src/Services/Catalog/Catalog.Infrastructure/Data/SeedData" tree /> with awaited bulk inserts (duplicate-key errors from a concurrent replica are ignored). `IMongoClient` and `ICatalogContext` are singletons, and a seeding failure stops the process.
 
 <Aside type="caution" title="Known issues">
-- `ProductActivityEvent.Actor` is hard-coded to `"system"` (with a `TODO: Get from auth context`). The services know the caller now, but the event does not use it yet.
 - A basket keeps the image address from the time when the product was added, so an older basket can still show a broken image.
 - No pipeline behaviours are registered, so commands are not validated beyond the checks written in the handlers.
 </Aside>
