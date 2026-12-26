@@ -7,13 +7,13 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # A user list, a stored password, the password grant, a value for the admin account.
-FORBIDDEN='"users"|"credentials"|local-only|ecommerce-scripts|"directAccessGrantsEnabled": true|^ *KC_BOOTSTRAP_ADMIN_[A-Z]*:|name: keycloak-admin-'
+FORBIDDEN='"users"|"credentials"|local-only|ecommerce-scripts|"directAccessGrantsEnabled": true|^ *KC_BOOTSTRAP_ADMIN_[A-Z]*:|name: keycloak(-admin|db-credentials)-'
 
 base="$(kubectl kustomize base)"
 # The local component has all of them. When it does not match, the pattern is out of date.
 local_only="$(kubectl kustomize overlays/ci)"
 for word in '"users"' '"credentials"' local-only ecommerce-scripts '"directAccessGrantsEnabled": true' \
-  'KC_BOOTSTRAP_ADMIN_PASSWORD: ' 'name: keycloak-admin-'; do
+  'KC_BOOTSTRAP_ADMIN_PASSWORD: ' 'name: keycloak-admin-' 'name: keycloakdb-credentials-'; do
   grep -qF -- "${word}" <<< "${local_only}" || { echo "FAIL: overlays/ci has no ${word}, update this check" >&2; exit 1; }
 done
 grep -qF '"ecommerce-web"' <<< "${base}" || { echo "FAIL: the base has no realm file" >&2; exit 1; }

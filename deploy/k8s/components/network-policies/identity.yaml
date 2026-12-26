@@ -1,5 +1,6 @@
 # Keycloak: only the services, which read the keys. Browsers use `kubectl port-forward`,
 # which does not traverse pod networking. The management port 9000 is only for the probes.
+# Keycloak itself connects only to its database.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,6 +11,7 @@ spec:
       app.kubernetes.io/name: keycloak
   policyTypes:
     - Ingress
+    - Egress
   ingress:
     - from:
         - podSelector:
@@ -27,3 +29,11 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloakdb
+      ports:
+        - protocol: TCP
+          port: 5432

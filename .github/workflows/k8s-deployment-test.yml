@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
     paths:
       - 'deploy/k8s/**'
+      - 'scripts/smoke/**'
       - 'src/**'
       - '**/Dockerfile'
       - '.github/workflows/k8s-deployment-test.yml'
@@ -93,7 +94,7 @@ jobs:
               -l "app.kubernetes.io/instance=eshopping-$1" --timeout="${2:-300s}"
           }
 
-          for name in catalogdb basketdb discountdb orderdb rabbitmq localstack elasticsearch; do
+          for name in catalogdb basketdb discountdb orderdb rabbitmq localstack elasticsearch keycloakdb keycloak; do
             wait_ready "$name"
           done
           for name in catalog basket discount ordering ocelotapigw; do
@@ -177,6 +178,21 @@ jobs:
           rm -f "$header"
 
           echo "✅ API endpoint tests completed"
+
+      - name: Accounts survive new Keycloak pods
+        run: |
+          # A port-forward ends with its pod.
+          forward() { while true; do kubectl port-forward -n "$NAMESPACE" "$@" > /dev/null 2>&1 || true; sleep 1; done; }
+          trap 'kill $(jobs -p) 2>/dev/null || true; pkill -f "kubectl port-forward" || true' EXIT
+          forward svc/eshopping-ocelotapigw 8010:80 &
+          forward svc/eshopping-keycloak 8180:8080 &
+          replace_pods() {
+            kubectl delete pod -n "$NAMESPACE" -l 'app.kubernetes.io/name in (keycloak, keycloakdb)'
+            kubectl rollout status -n "$NAMESPACE" statefulset/eshopping-keycloakdb --timeout=180s
+            kubectl rollout status -n "$NAMESPACE" deployment/eshopping-keycloak --timeout=300s
+          }
+          export -f replace_pods
+          ./scripts/smoke/accounts-survive.sh bash -c replace_pods
 
       - name: Check resource usage
         run: |

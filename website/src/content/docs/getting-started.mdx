@@ -74,6 +74,7 @@ Catalog seeds brands, types and products from JSON files on first use, Discount 
 | Elasticsearch 8.19.27 | `elasticsearch` | 9200 | Log sink. No login and no TLS, for local use only. An old 7.x volume needs [one step first](/infrastructure/docker-compose/#upgrade-an-old-elasticsearch-volume) |
 | Kibana 8.19.27 | `kibana` | 5601 | Log exploration |
 | Keycloak | `keycloak` | 8180 | [Sign-in](/building-blocks/authentication/), only reachable from this machine |
+| PostgreSQL | `keycloakdb` | none | [Accounts of Keycloak](/building-blocks/authentication/#where-the-accounts-are) |
 | LocalStack | `localstack` | 4566 | S3 emulation for product images |
 | pgAdmin | `pgadmin` | 5050 | PostgreSQL admin UI |
 | Portainer | `portainer` | 9000 | Container admin UI |
