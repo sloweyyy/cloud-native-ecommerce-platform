@@ -80,4 +80,20 @@ public class DiscountGrpcServiceTests
         coupon.ProductName.ShouldBe("Laptop");
         coupon.Amount.ShouldBe(0);
     }
+
+    [Theory]
+    [InlineData(StatusCode.Unavailable, false)]
+    [InlineData(StatusCode.DeadlineExceeded, false)]
+    [InlineData(StatusCode.Unauthenticated, false)]
+    [InlineData(StatusCode.Internal, false)]
+    // This is an answer: there is no coupon.
+    [InlineData(StatusCode.NotFound, true)]
+    public async Task FindDiscount_tells_no_answer_from_no_coupon(StatusCode statusCode, bool isAnswer)
+    {
+        Returns(Task.FromException<CouponModel>(new RpcException(new Status(statusCode, "boom"))));
+
+        var coupon = await CreateService().FindDiscount("Laptop");
+
+        (coupon?.Amount).ShouldBe(isAnswer ? 0 : null);
+    }
 }

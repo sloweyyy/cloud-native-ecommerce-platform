@@ -11,6 +11,7 @@ public partial class BasketMapper
 {
     public static readonly BasketMapper Instance = new();
 
+    [MapperIgnoreSource(nameof(ShoppingCart.CheckoutId))]
     public partial ShoppingCartResponse ToShoppingCartResponse(ShoppingCart cart);
     public partial ShoppingCartItemResponse ToShoppingCartItemResponse(ShoppingCartItem item);
     public partial BasketCheckoutEvent ToBasketCheckoutEvent(BasketCheckout basket);

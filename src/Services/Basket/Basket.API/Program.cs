@@ -38,6 +38,8 @@ builder.Services.AddOpenTelemetry()
             .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("Basket.API"))
             .AddAspNetCoreInstrumentation(options => options.Filter = HealthEndpoints.ShouldTrace)
             .AddGrpcClientInstrumentation()
+            // The calls to Catalog. .NET writes these spans itself.
+            .AddSource("System.Net.Http")
             .AddOtlpExporter(opts =>
             {
                 opts.Endpoint = new Uri(builder.Configuration["Otlp:Endpoint"] ?? "http://jaeger-collector.istio-system:4317");
@@ -116,15 +118,10 @@ builder.Services.AddMediator(assemblies);
 builder.Services.AddValidatorsFromAssembly(typeof(CreateShoppingCartCommandHandler).Assembly);
 
 // Redis
-builder.Services.AddStackExchangeRedisCache(options =>
-{
-    options.Configuration = builder.Configuration.GetValue<string>("CacheSettings:ConnectionString");
-});
+builder.Services.AddBasketStorage(builder.Configuration.GetValue<string>("CacheSettings:ConnectionString"));
 
 // Application Services
-builder.Services.AddScoped<IBasketRepository, BasketRepository>();
-builder.Services.Configure<DiscountGrpcOptions>(builder.Configuration.GetSection(DiscountGrpcOptions.SectionName));
-builder.Services.AddScoped<IDiscountService, DiscountGrpcService>();
+builder.Services.AddBasketPricing(builder.Configuration);
 builder.Services.AddGrpcClient<DiscountProtoService.DiscountProtoServiceClient>
     (cfg =>
     {

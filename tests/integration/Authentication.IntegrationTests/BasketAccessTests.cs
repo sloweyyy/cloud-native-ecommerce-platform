@@ -1,5 +1,8 @@
+extern alias BasketApplication;
 using System.Net;
+using System.Collections.Concurrent;
 using Basket.API.Controllers;
+using BasketApplication::Basket.Application.Pricing;
 using Basket.Core.Entities;
 using Basket.Core.Repositories;
 using EventBus.Messages.Common;
@@ -14,6 +17,9 @@ namespace Authentication.IntegrationTests;
 
 public class BasketAccessTests(TestProvider provider) : IClassFixture<TestProvider>, IAsyncLifetime
 {
+    private const string SavedId = "000000000000000000000001";
+    private const string NewId = "000000000000000000000002";
+
     private readonly ServiceHost<BasketController> _basket = NewHost(provider);
 
     /// <summary>Every endpoint of Basket. A new endpoint needs a row here.</summary>
@@ -38,6 +44,8 @@ public class BasketAccessTests(TestProvider provider) : IClassFixture<TestProvid
         }, services =>
         {
             services.AddSingleton<IDistributedCache, MemoryDistributedCache>();
+            services.AddSingleton<IBasketRepository, MemoryBasketRepository>();
+            services.AddSingleton<IProductCatalog, TwoProducts>();
             configure?.Invoke(services);
         }, environment);
 
@@ -152,7 +160,7 @@ public class BasketAccessTests(TestProvider provider) : IClassFixture<TestProvid
         await using var scope = _basket.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IBasketRepository>().UpdateBasket(new ShoppingCart(owner)
         {
-            Items = [new ShoppingCartItem { ProductId = "1", ProductName = "saved", Quantity = 1, Price = 10 }]
+            Items = [new ShoppingCartItem { ProductId = SavedId, ProductName = "saved", Quantity = 1, Price = 10, OriginalPrice = 10 }]
         });
     }
 
@@ -164,7 +172,7 @@ public class BasketAccessTests(TestProvider provider) : IClassFixture<TestProvid
     }
 
     private static string BasketJson(string owner) => $$"""
-        {"userName": "{{owner}}", "items": [{"productId": "2", "productName": "new", "imageFile": "p.png", "quantity": 1, "price": 20}]}
+        {"userName": "{{owner}}", "items": [{"productId": "{{NewId}}", "productName": "new", "imageFile": "p.png", "quantity": 1, "price": 20}]}
         """;
 
     private static string CheckoutJson(string? owner, string email = "person@example.com") => $$"""
@@ -173,6 +181,39 @@ public class BasketAccessTests(TestProvider provider) : IClassFixture<TestProvid
           "addressLine": "1 Test Street", "country": "VN", "state": "HCM", "zipCode": "700000", "paymentMethod": 1
         }
         """;
+}
+
+/// <summary>These tests are about access. The tests with a real Redis are in Basket.IntegrationTests.</summary>
+public sealed class MemoryBasketRepository : IBasketRepository
+{
+    private readonly ConcurrentDictionary<string, ShoppingCart> _baskets = new();
+
+    public Task<ShoppingCart?> GetBasket(string userName) => Task.FromResult(_baskets.GetValueOrDefault(userName));
+
+    public Task<ShoppingCart> UpdateBasket(ShoppingCart shoppingCart)
+    {
+        shoppingCart.CheckoutId = Guid.NewGuid();
+        return Task.FromResult(_baskets[shoppingCart.UserName] = shoppingCart);
+    }
+
+    public Task<bool> ReplaceBasket(ShoppingCart shoppingCart, Guid expectedCheckoutId)
+    {
+        _baskets[shoppingCart.UserName] = shoppingCart;
+        return Task.FromResult(true);
+    }
+
+    public Task DeleteBasket(string userName) => Task.FromResult(_baskets.TryRemove(userName, out _));
+
+    public Task<bool> DeleteBasket(string userName, Guid expectedCheckoutId) =>
+        Task.FromResult(_baskets.TryRemove(userName, out _));
+}
+
+public sealed class TwoProducts : IProductCatalog
+{
+    public Task<IReadOnlyDictionary<string, CatalogProduct?>> GetProducts(IReadOnlyCollection<string> ids,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, CatalogProduct?>>(ids.ToDictionary(id => id,
+            id => (CatalogProduct?)(id[^1] == '1' ? new(id, "saved", null, 10) : new(id, "new", "p.png", 20))));
 }
 
 /// <summary>An endpoint that someone added without a rule.</summary>

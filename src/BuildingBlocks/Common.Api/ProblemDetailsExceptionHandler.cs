@@ -4,6 +4,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -16,6 +17,7 @@ namespace Common.Api;
 ///   <item><see cref="BadRequestException"/> / <see cref="BadHttpRequestException"/> → 400</item>
 ///   <item><see cref="NotFoundException"/> → 404</item>
 ///   <item><see cref="ConflictException"/> → 409</item>
+///   <item><see cref="ProblemException"/> → its own status, with a <c>code</c></item>
 ///   <item>anything else → 500; exception details are only included in Development</item>
 /// </list>
 /// </summary>
@@ -31,7 +33,7 @@ public sealed class ProblemDetailsExceptionHandler(
         var status = problem.Status!.Value;
 
         // .NET 10 suppresses the middleware's own diagnostics once a handler returns true.
-        if (status >= StatusCodes.Status500InternalServerError)
+        if (status >= StatusCodes.Status500InternalServerError && exception is not ProblemException)
             logger.LogError(exception, "Unhandled exception for {Method} {Path}",
                 httpContext.Request.Method, LogSanitizer.Sanitize(httpContext.Request.Path.Value));
         else
@@ -89,6 +91,7 @@ public sealed class ProblemDetailsExceptionHandler(
             Title = "Conflict",
             Detail = exception.Message,
         },
+        ProblemException coded => WithCode(coded),
         _ => new ProblemDetails
         {
             Status = StatusCodes.Status500InternalServerError,
@@ -97,4 +100,17 @@ public sealed class ProblemDetailsExceptionHandler(
             Detail = environment.IsDevelopment() ? exception.ToString() : null,
         },
     };
+
+    private static ProblemDetails WithCode(ProblemException exception)
+    {
+        var problem = new ProblemDetails
+        {
+            Status = exception.Status,
+            Title = ReasonPhrases.GetReasonPhrase(exception.Status),
+            Detail = exception.Message,
+            Extensions = { ["code"] = exception.Code },
+        };
+        if (exception.ProductIds is { } ids) problem.Extensions["productIds"] = ids;
+        return problem;
+    }
 }
