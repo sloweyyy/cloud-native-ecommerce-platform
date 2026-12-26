@@ -26,6 +26,10 @@ metadata:
     app.kubernetes.io/name: basketdb
     app.kubernetes.io/instance: eshopping-basketdb
     app.kubernetes.io/component: database
+  annotations:
+    # User and group: the image and the files on the volume use its "redis" user.
+    # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename
 spec:
   serviceName: eshopping-basketdb
   replicas: 1
@@ -43,31 +47,46 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       securityContext:
+        # The "redis" user of the image. The files on the volume belong to it.
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: redis
-          image: redis:7.2-alpine
-          imagePullPolicy: IfNotPresent
+          image: redis:7.2.17-alpine
+          imagePullPolicy: Always
           args: ["redis-server", "--appendonly", "yes"]
           ports:
             - name: redis
               containerPort: 6379
               protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 50m
               memory: 64Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "1"
               memory: 256Mi
+              ephemeral-storage: 1Gi
+          # Ready: Redis answers PONG. While it loads its data, it answers with an error.
           readinessProbe:
             exec:
-              command: ["redis-cli", "ping"]
+              command: ["sh", "-c", "redis-cli ping | grep -q PONG"]
             periodSeconds: 10
             timeoutSeconds: 3
           livenessProbe:
-            exec:
-              command: ["redis-cli", "ping"]
+            tcpSocket:
+              port: redis
             initialDelaySeconds: 10
             periodSeconds: 20
             timeoutSeconds: 3

@@ -26,6 +26,10 @@ metadata:
     app.kubernetes.io/name: discountdb
     app.kubernetes.io/instance: eshopping-discountdb
     app.kubernetes.io/component: database
+  annotations:
+    # User and group: the image and the files on the volume use its "postgres" user.
+    # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename
 spec:
   serviceName: eshopping-discountdb
   replicas: 1
@@ -43,12 +47,18 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       securityContext:
+        # The "postgres" user of the image. The files on the volume belong to it.
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: postgres
-          image: postgres:16-alpine
-          imagePullPolicy: IfNotPresent
+          image: postgres:16.16-alpine
+          imagePullPolicy: Always
           ports:
             - name: postgres
               containerPort: 5432
@@ -62,15 +72,24 @@ spec:
           envFrom:
             - secretRef:
                 name: discountdb-credentials
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 100m
               memory: 128Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "1"
               memory: 512Mi
+              ephemeral-storage: 1Gi
+          # Ready: a query works over TCP. The temporary server of the first start has no TCP.
           readinessProbe:
             exec:
-              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+              command: ["sh", "-c", "psql -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -c 'SELECT 1'"]
             periodSeconds: 10
             timeoutSeconds: 5
           livenessProbe:
@@ -82,6 +101,15 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: data

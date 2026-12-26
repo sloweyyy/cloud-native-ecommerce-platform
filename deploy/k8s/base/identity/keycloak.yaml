@@ -52,13 +52,38 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
+        # Keycloak has no volume with data, so any user works.
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # start-dev builds the server again and writes the result to lib/quarkus.
+        - name: copy-build
+          image: quay.io/keycloak/keycloak:26.8.4
+          imagePullPolicy: Always
+          command: ["cp", "-r", "/opt/keycloak/lib/quarkus/.", "/build/"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+              ephemeral-storage: 20Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+              ephemeral-storage: 100Mi
+          volumeMounts:
+            - name: build
+              mountPath: /build
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.8.4
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           args: ["start-dev", "--import-realm"]
           ports:
             - name: http
@@ -92,14 +117,18 @@ spec:
               value: -Xms128m -Xmx512m
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           resources:
             requests:
               cpu: 100m
               memory: 512Mi
+              ephemeral-storage: 200Mi
             limits:
+              cpu: "2"
               memory: 1Gi
+              ephemeral-storage: 1Gi
           startupProbe:
             httpGet:
               path: /health/started
@@ -122,10 +151,22 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 3
           volumeMounts:
+            - name: build
+              mountPath: /opt/keycloak/lib/quarkus
+            - name: data
+              mountPath: /opt/keycloak/data
+            - name: tmp
+              mountPath: /tmp
             - name: realm
               mountPath: /opt/keycloak/data/import
               readOnly: true
       volumes:
+        - name: build
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: realm
           configMap:
             name: keycloak-realm

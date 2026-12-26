@@ -26,6 +26,10 @@ metadata:
     app.kubernetes.io/name: catalogdb
     app.kubernetes.io/instance: eshopping-catalogdb
     app.kubernetes.io/component: database
+  annotations:
+    # User and group: the image and the files on the volume use its "mongodb" user.
+    # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename
 spec:
   serviceName: eshopping-catalogdb
   replicas: 1
@@ -43,12 +47,18 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       securityContext:
+        # The "mongodb" user of the image. The files on the volume belong to it.
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: mongo
-          image: mongo:7.0
-          imagePullPolicy: IfNotPresent
+          image: mongo:7.0.50
+          imagePullPolicy: Always
           ports:
             - name: mongo
               containerPort: 27017
@@ -56,24 +66,36 @@ spec:
           env:
             - name: MONGO_INITDB_DATABASE
               value: CatalogDb
+            # mongosh, which the probes use, writes to its home folder.
+            - name: HOME
+              value: /tmp
           envFrom:
             - secretRef:
                 name: catalogdb-credentials
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 100m
               memory: 256Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "2"
               memory: 1Gi
+              ephemeral-storage: 1Gi
           startupProbe:
             exec:
               command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
             periodSeconds: 5
             timeoutSeconds: 5
             failureThreshold: 30
+          # Ready: MongoDB accepts writes.
           readinessProbe:
             exec:
-              command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+              command: ["mongosh", "--quiet", "--eval", "quit(db.hello().isWritablePrimary ? 0 : 1)"]
             periodSeconds: 10
             timeoutSeconds: 5
           livenessProbe:
@@ -85,6 +107,11 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data/db
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: data
