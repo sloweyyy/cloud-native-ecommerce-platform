@@ -21,4 +21,5 @@ data:
   AWS__S3__Region: {{ .Values.configmap.AWS__S3__Region | default "us-east-1" }}
   AWS__S3__ImagePrefix: {{ .Values.configmap.AWS__S3__ImagePrefix | default "products/" }}
   AWS__S3__ServiceUrl: {{ .Values.configmap.AWS__S3__ServiceUrl | default "" | quote }}
+  AWS__S3__PublicBaseUrl: {{ .Values.configmap.AWS__S3__PublicBaseUrl | default "" | quote }}
   USE_LOCALSTACK: {{ .Values.configmap.USE_LOCALSTACK | default "false" | quote }}

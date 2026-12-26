@@ -143,8 +143,9 @@ services:
       - AWS__S3__BucketName=ecommerce-product-images
       - AWS__S3__Region=us-east-1
       - AWS__S3__ImagePrefix=products/
+      # The address for the browser. It cannot find the host "localstack".
+      - AWS__S3__PublicBaseUrl=http://localhost:4566/ecommerce-product-images
     volumes:
-      - ~/.aws:/root/.aws:ro
       - ./assets/product-images:/app/images/products:ro
     depends_on:
       catalogdb:

@@ -2,6 +2,7 @@ using Catalog.Application.Handlers;
 using Catalog.Application.Queries;
 using Catalog.Core.Entities;
 using Catalog.Core.Repositories;
+using Catalog.Core.Services;
 using Catalog.Core.Specs;
 
 namespace Catalog.Application.Tests;
@@ -49,7 +50,7 @@ public class CatalogSpecParamsTests
                 var spec = call.Arg<CatalogSpecParams>();
                 return new Pagination<Product>(spec.PageIndex, spec.PageSize, 0, Array.Empty<Product>());
             });
-        var handler = new GetAllProductsHandler(repository);
+        var handler = new GetAllProductsHandler(repository, Substitute.For<IImageAddresses>());
 
         var result = await handler.Handle(
             new GetAllProductsQuery(new CatalogSpecParams { PageIndex = 0, PageSize = 0 }), CancellationToken.None);
