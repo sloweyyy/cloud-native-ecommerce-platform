@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { watchOutsideScripts } from './outsideScripts';
 
-import { mockNetwork, mockSignedInUser, watchOutsideScripts } from './mocks';
+import { mockNetwork, mockSignedInUser } from './mocks';
 
 const pages = [
   { name: 'host', path: '/', text: 'Shop by Category' },

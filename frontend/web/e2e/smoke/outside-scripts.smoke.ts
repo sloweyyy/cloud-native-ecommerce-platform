@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-import { mockNetwork, mockSignedInUser, watchOutsideScripts } from './mocks';
+import { mockNetwork, mockSignedInUser } from './mocks';
+import { watchOutsideScripts } from './outsideScripts';
 
 // The host page loads only the code of the other apps, not their index.html.
 const apps = [
