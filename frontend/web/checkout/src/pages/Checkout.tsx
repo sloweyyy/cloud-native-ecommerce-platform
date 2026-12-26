@@ -284,7 +284,11 @@ export default function Checkout(props: CheckoutProps) {
     setIsPlacingOrder(true);
     setProblem(null);
     try {
-      await checkout({ ...trimDetails(details), paymentMethod });
+      await checkout({
+        ...trimDetails(details),
+        paymentMethod,
+        seenItems: basket?.items ?? [],
+      });
       message.success('Order placed successfully!');
       navigate({ to: '/' });
       // The lock stays: a click from a moment ago must not order again.

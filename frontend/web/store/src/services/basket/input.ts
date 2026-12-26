@@ -8,18 +8,14 @@ export const getBasketInput = createApiInputFactory(
   })
 );
 
+/** The API takes names and prices from the catalog, and not from here. */
 export const addToCartInput = createApiInputFactory(
   z.object({
     UserName: z.string().min(1, 'Username is required'),
     Items: z.array(
       z.object({
         Quantity: z.number().int().min(1),
-        Price: z.number(),
-        OriginalPrice: z.number(),
-        DiscountAmount: z.number().default(0),
         ProductId: z.string(),
-        ImageFile: z.string().optional(),
-        ProductName: z.string(),
       })
     ),
   })

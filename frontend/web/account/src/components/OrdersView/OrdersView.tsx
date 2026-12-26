@@ -102,6 +102,12 @@ function OrdersView(props: OrdersViewProps) {
     []
   );
 
+  // The API sends the oldest order first.
+  const newestFirst = useMemo(
+    () => [...orders].sort((a, b) => b.id - a.id),
+    [orders]
+  );
+
   // Early return for loading state
   if (isLoading) {
     return (
@@ -137,7 +143,7 @@ function OrdersView(props: OrdersViewProps) {
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Title level={3}>Order History</Title>
         <Table
-          dataSource={orders}
+          dataSource={newestFirst}
           columns={columns}
           rowKey="id"
           scroll={{ x: true }}
