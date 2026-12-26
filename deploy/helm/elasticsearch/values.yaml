@@ -8,7 +8,7 @@ image:
   repository: docker.elastic.co/elasticsearch/elasticsearch
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: "7.9.2"
+  tag: "8.19.27"
 
 imagePullSecrets: []
 nameOverride: ""
@@ -77,8 +77,9 @@ affinity: {}
 
 env:
   values:
-      - name: xpack.monitoring.enabled
-        value: true
+      # For local use only: no login and no TLS. Version 8 turns security on by default.
+      - name: xpack.security.enabled
+        value: false
       - name: xpack.watcher.enabled
         value: false
       - name: ES_JAVA_OPTS

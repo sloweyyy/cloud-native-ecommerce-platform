@@ -44,7 +44,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 | No app-level metrics | Business dashboards query `revenue_total` and similar series that nothing emits |
 | Traces break at RabbitMQ | MassTransit activity source not registered |
 | No NetworkPolicies with Helm or Istio | Only the `local` and `ci` overlays use <Src path="deploy/k8s/components/network-policies" tree />. Without them, every pod can read coupons from Discount |
-| Elasticsearch version drift | Sink templates for ES 8; containers run ES 7.9.2; AWS uses OpenSearch 2.11 |
+| Logs go to two different products | Compose, Helm and Kubernetes run Elasticsearch 8.19.27; Terraform on AWS uses OpenSearch 2.11 |
 
 ## Delivery
 
