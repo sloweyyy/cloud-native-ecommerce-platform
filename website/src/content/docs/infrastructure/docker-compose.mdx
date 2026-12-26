@@ -133,6 +133,14 @@ The build context is the repository root, and the stages mirror the repository l
 
 The final image runs as the non-root `app` user, but it listens on port 80. Binding to a port below 1024 as non-root depends on the runtime; moving to 8080 would remove that dependency.
 
+### A failed start
+
+A service that cannot start writes `The service stops with exit code 1`, the cause and the stack, and ends. The message of an exception is shown only when it cannot hold a secret. The code is in <Src path="src/ExitOnFailure.cs" />. The build adds it to every web host, and it runs before `Program.cs`.
+
+It is needed because the service is process 1 in its container. After an unhandled exception .NET calls `abort()`, but Linux ignores that signal for process 1. .NET then handles the trap that follows again and again, so the process never ends and uses a full CPU core. An init process such as `docker run --init` also ends it, but with exit code 134 and with the full exception message, which can hold a connection string.
+
+Catalog, Discount and Ordering wait up to 150 seconds for their database before they give up.
+
 ## LocalStack for S3
 
 Catalog stores product images in S3. Locally, LocalStack emulates it on port 4566 (`SERVICES=s3`). Catalog's Compose environment sets `USE_LOCALSTACK=true`, `AWS_ENDPOINT_URL=http://localstack:4566`, dummy credentials (`test`/`test`) and the bucket name `ecommerce-product-images`. The init script fills the bucket.
