@@ -1,6 +1,6 @@
 # API gateway: the public entry point. Accepts traffic from any source (ingress
 # controller, LoadBalancer, Istio gateway, other namespaces) and may only call
-# the four backend APIs plus logging.
+# Catalog, Basket and Ordering, plus logging.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -38,13 +38,6 @@ spec:
       ports:
         - protocol: TCP
           port: 80
-    - to:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: discount
-      ports:
-        - protocol: TCP
-          port: 8080
     # Serilog -> Elasticsearch (logging component)
     - to:
         - podSelector:

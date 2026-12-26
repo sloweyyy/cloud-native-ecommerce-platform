@@ -27,7 +27,7 @@ The Catalog service owns everything a shopper browses: products, their brand and
 
 ## Endpoints
 
-All routes are under `api/v1/Catalog` (<Src path="src/Services/Catalog/Catalog.API/Controllers/CatalogController.cs" />) unless noted.
+All routes are under `api/v1/Catalog` (<Src path="src/Services/Catalog/Catalog.API/Controllers/CatalogController.cs" />) unless noted. Reads are public. All other requests need an [admin](/building-blocks/authentication/#rules-in-catalog-and-discount).
 
 | Method | Route | Mediator request | Notes |
 |---|---|---|---|
@@ -104,7 +104,8 @@ It runs `CountDocumentsAsync` and a `Find().Sort().Skip().Limit()` for the page,
 `CatalogSeeder` runs **once at startup** from `Program.cs`. It creates case-insensitive unique indexes on brand and type names, then seeds empty collections from the JSON files in <Src path="src/Services/Catalog/Catalog.Infrastructure/Data/SeedData" tree /> with awaited bulk inserts (duplicate-key errors from a concurrent replica are ignored). With LocalStack enabled, it uses `products-local.json`, whose image URLs point at LocalStack. `IMongoClient` and `ICatalogContext` are singletons, and a seeding failure stops the process.
 
 <Aside type="caution" title="Known issues">
-- `ProductActivityEvent.Actor` is hard-coded to `"system"` (with a `TODO: Get from auth context`), because there is no authentication yet.
+- `ProductActivityEvent.Actor` is hard-coded to `"system"` (with a `TODO: Get from auth context`). The services know the caller now, but the event does not use it yet.
+- `UploadProductImage` trusts the `Content-Type` of the client and does not check that the file is an image. The 5 MB limit is checked only after the whole request was received (Kestrel stops at about 30 MB).
 - No pipeline behaviours are registered, so commands are not validated beyond the checks written in the handlers.
 </Aside>
 

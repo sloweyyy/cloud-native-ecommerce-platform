@@ -54,6 +54,22 @@ All queries are parameterized through Dapper (<Src path="src/Services/Discount/D
 
 `Amount` is an `int32`, so discounts are whole currency units. Basket subtracts it from the unit price.
 
+## Manage coupons
+
+`GetDiscount` needs no token. The other three calls need an [admin](/building-blocks/authentication/#rules-in-catalog-and-discount). There is no screen for coupons, so use [grpcurl](https://github.com/fullstorydev/grpcurl) with an admin token. In Docker Compose the service is on port 8002. In Kubernetes, run <Src path="deploy/k8s/port-forward.sh" /> first.
+
+```bash
+scripts/smoke/sign-in.sh admin.header admin
+export AUTH="$(cat admin.header)"
+grpcurl -plaintext -expand-headers -H '${AUTH}' \
+  -import-path src/Services/Discount/Discount.Application/Protos -proto discount.proto \
+  -d '{"coupon": {"productName": "My product", "description": "Sale", "amount": 20}}' \
+  localhost:8002 DiscountProtoService/CreateDiscount
+rm admin.header; unset AUTH
+```
+
+A call without a token gets `Unauthenticated`. A customer gets `PermissionDenied`.
+
 ## Data model
 
 ```mermaid
@@ -84,5 +100,5 @@ Startup used to run `DROP TABLE IF EXISTS Coupon` and reseed, so coupons created
 - **Missing coupons are not errors.** `GetDiscountQueryHandler` throws `RpcException(StatusCode.NotFound)` when the repository returns `null`. The repository never does: it returns a placeholder `Coupon { ProductName = "No Discount", Amount = 0 }`. The effective behaviour is "no coupon means a zero discount", which suits Basket, but the NotFound branch is dead code.
 - **Mapping.** `DiscountMapper` is a Mapperly source-generated mapper registered as a singleton. `Create` ignores `Id`, because the database generates it.
 - **Handlers return protobuf types.** Handlers return `CouponModel` (a generated gRPC type), so `Discount.Application` depends on the transport contract.
-- **Nothing reaches it over HTTP.** The Ocelot route files still contain `/Discount` REST routes, and <Src path="deploy/istio/virtualservices.yaml" /> has a discount VirtualService matching `/api/v1/Discount`. Discount has no REST controllers, so these routes cannot be served. Coupon administration would need a REST facade, gRPC-JSON transcoding, or a gRPC-capable gateway route.
+- **Nothing reaches it over HTTP.** The gateway has no route to it. Coupons in the admin app would need a REST endpoint.
 - **No tracing of Npgsql.** Only ASP.NET Core instrumentation is registered, so incoming gRPC calls are traced, but database calls are not.

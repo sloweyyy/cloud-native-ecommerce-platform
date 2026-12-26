@@ -15,19 +15,6 @@ data:
     {
     	"Routes": [
     		{
-    			"DownstreamPathTemplate": "/api/v1/Catalog",
-    			"DownstreamScheme": "http",
-    			"DownstreamHostAndPorts": [
-    				{
-    					"Host": "eshopping-catalog",
-    					"Port": 80
-    				}
-    			],
-    			"UpstreamPathTemplate": "/Catalog",
-    			"UpstreamHttpMethod": ["GET", "POST", "PUT"],
-    			"FileCacheOptions": { "TtlSeconds": 30 }
-    		},
-    		{
     			"DownstreamPathTemplate": "/api/v1/Catalog/GetProductById/{id}",
     			"DownstreamScheme": "http",
     			"DownstreamHostAndPorts": [
@@ -37,7 +24,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Catalog/GetProductById/{id}",
-    			"UpstreamHttpMethod": ["GET", "DELETE"]
+    			"UpstreamHttpMethod": ["GET"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v1/Catalog/CreateProduct",
@@ -61,7 +48,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Catalog/GetAllProducts",
-    			"UpstreamHttpMethod": ["GET", "DELETE"]
+    			"UpstreamHttpMethod": ["GET"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v1/Catalog/GetAllBrands",
@@ -73,7 +60,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Catalog/GetAllBrands",
-    			"UpstreamHttpMethod": ["GET", "DELETE"]
+    			"UpstreamHttpMethod": ["GET"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v1/Catalog/CreateBrand",
@@ -97,7 +84,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Catalog/GetAllTypes",
-    			"UpstreamHttpMethod": ["GET", "DELETE"]
+    			"UpstreamHttpMethod": ["GET"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v1/Catalog/CreateType",
@@ -256,30 +243,6 @@ data:
     				"PeriodTimespan": 1,
     				"Limit": 1
     			}
-    		},
-    		{
-    			"DownstreamPathTemplate": "/api/v1/Discount/{productName}",
-    			"DownstreamScheme": "http",
-    			"DownstreamHostAndPorts": [
-    				{
-    					"Host": "eshopping-discount-discount-grpc",
-    					"Port": 8080
-    				}
-    			],
-    			"UpstreamPathTemplate": "/Discount/{productName}",
-    			"UpstreamHttpMethod": ["GET", "DELETE"]
-    		},
-    		{
-    			"DownstreamPathTemplate": "/api/v1/Discount",
-    			"DownstreamScheme": "http",
-    			"DownstreamHostAndPorts": [
-    				{
-    					"Host": "eshopping-discount-discount-grpc",
-    					"Port": 8080
-    				}
-    			],
-    			"UpstreamPathTemplate": "/Discount",
-    			"UpstreamHttpMethod": ["PUT", "POST"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v1/Order/{userName}",

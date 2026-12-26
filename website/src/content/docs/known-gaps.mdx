@@ -30,7 +30,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| Catalog and Discount do not require sign-in | They [check tokens](/building-blocks/authentication/), but no endpoint has a rule yet. |
+| Image upload trusts the client | `UploadProductImage` checks the file extension and 5 MB, but not the content or the `Content-Type` |
 | CORS allows any origin | `AllowAnyOrigin()` in every `Program.cs` and the gateway |
 | Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
 | Basket trusts client prices | `ShoppingCartItem.Price` comes from the request body |
@@ -43,7 +43,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 |---|---|
 | No app-level metrics | Business dashboards query `revenue_total` and similar series that nothing emits |
 | Traces break at RabbitMQ | MassTransit activity source not registered |
-| NetworkPolicies and PDBs are not applied, and would break things if they were | `default-deny` with no allow rules; `minAvailable: 1` with 1 replica |
+| No NetworkPolicies with Helm or Istio | Only the `local` and `ci` overlays use <Src path="deploy/k8s/components/network-policies" tree />. Without them, every pod can read coupons from Discount |
 | Elasticsearch version drift | Sink templates for ES 8; containers run ES 7.9.2; AWS uses OpenSearch 2.11 |
 
 ## Delivery
@@ -56,4 +56,3 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 | Security scans and CD smoke test never block | `exit-code: 0`, `fail-build: false`, smoke test exits 0 when the LB is not ready |
 | Two IaC paths that disagree | Terraform provisions managed data stores; CD deploys in-cluster databases with Helm; resource names differ |
 | Terraform state is local | Backend block commented out in <Src path="deploy/terraform/backend.tf" /> |
-| Dead gateway routes | `/Discount` REST routes and the Istio discount VirtualService target a gRPC-only service |
