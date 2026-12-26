@@ -28,7 +28,7 @@ public class ProcessExitTests
     ];
     private static readonly string[] BasketSettings =
     [
-        .. SignIn, "GrpcSettings__DiscountUrl=http://discount.example", "CatalogSettings__Url=http://catalog.example",
+        .. SignIn, "GrpcSettings__DiscountUrl=http://discount.example", "CatalogSettings__CatalogUrl=http://catalog.example",
         // This address never answers.
         "CacheSettings__ConnectionString=192.0.2.1:6379,abortConnect=false"
     ];
