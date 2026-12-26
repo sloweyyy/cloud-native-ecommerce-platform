@@ -7,12 +7,14 @@ import type { BasketItem } from '../../services/basket/schemas';
 
 type OrderSummaryCardProps = {
   items: BasketItem[];
-  onUpdateQuantity: (item: BasketItem, quantity: number) => void;
+  onUpdateQuantity: (item: BasketItem, quantity: number) => Promise<void>;
   onRemove: (productId: string) => void;
+  onUnsentChange: (productId: string, isUnsent: boolean) => void;
+  disabled?: boolean;
 };
 
 function OrderSummaryCard(props: OrderSummaryCardProps) {
-  const { items, onUpdateQuantity, onRemove } = props;
+  const { items, onUpdateQuantity, onRemove, onUnsentChange, disabled } = props;
 
   return (
     <Card title="Order Summary" style={{ marginBottom: 24 }}>
@@ -23,6 +25,8 @@ function OrderSummaryCard(props: OrderSummaryCardProps) {
             item={item}
             onUpdateQuantity={onUpdateQuantity}
             onRemove={onRemove}
+            onUnsentChange={onUnsentChange}
+            disabled={disabled}
           />
         ))}
       </Space>

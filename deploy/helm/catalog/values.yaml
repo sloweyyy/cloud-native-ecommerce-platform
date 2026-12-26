@@ -159,6 +159,8 @@ env:
       key: AWS__S3__ImagePrefix
     - name: AWS__S3__ServiceUrl
       key: AWS__S3__ServiceUrl
+    - name: AWS__S3__PublicBaseUrl
+      key: AWS__S3__PublicBaseUrl
     - name: USE_LOCALSTACK
       key: USE_LOCALSTACK
 
@@ -176,4 +178,7 @@ configmap:
   AWS__S3__Region: "us-east-1"
   AWS__S3__ImagePrefix: "products/"
   AWS__S3__ServiceUrl: ""  # Empty for AWS S3; set to "http://localstack:4566" for local dev
+  # The address of the bucket for the browser. Empty means the AWS address of the bucket. LocalStack
+  # needs a value, for example "http://localhost:4566/ecommerce-product-images".
+  AWS__S3__PublicBaseUrl: ""
   USE_LOCALSTACK: "false"  # false for AWS; set to "true" for local dev with LocalStack

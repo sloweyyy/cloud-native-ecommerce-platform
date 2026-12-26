@@ -81,6 +81,28 @@ describe('OrdersPage', () => {
     expect(within(row).queryByText('PENDING')).toBeNull();
   });
 
+  it('shows the name and address when the API sends them', async () => {
+    const address = {
+      addressLine: '1 Main Street',
+      state: 'Ho Chi Minh',
+      zipCode: '700000',
+      country: 'Vietnam',
+    };
+    const nobody = { firstName: null, lastName: null };
+    api
+      .onGet(/Order\/s1$/)
+      .reply(200, [createOrder(7, address), createOrder(8, nobody)]);
+    renderPage();
+
+    const row = (await screen.findByText('#7')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('John Doe')).toBeTruthy();
+    expect(
+      within(row).getByText('1 Main Street, Ho Chi Minh 700000, Vietnam')
+    ).toBeTruthy();
+    const other = screen.getByText('#8').closest('tr') as HTMLElement;
+    expect(within(other).getAllByText('N/A')).toHaveLength(4);
+  });
+
   it('shows an order without a total', async () => {
     api
       .onGet(/Order\/s1$/)

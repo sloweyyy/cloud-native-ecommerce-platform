@@ -3,6 +3,8 @@
 
 configmap:
   AWS__S3__ServiceUrl: "http://localstack:4566"
+  # The address for the browser. It needs a port-forward of LocalStack.
+  AWS__S3__PublicBaseUrl: "http://localhost:4566/ecommerce-product-images"
   USE_LOCALSTACK: "true"
 
 env:

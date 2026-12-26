@@ -81,7 +81,7 @@ The `deploy-to-eks` job in <Src path=".github/workflows/cd.yml" /> runs, in orde
 1. `helm upgrade --install eshopping-{catalogdb,basketdb,discountdb,orderdb,rabbitmq}` with `--wait`.
 2. `helm upgrade --install eshopping-{catalog,basket,discount,ordering}`. Catalog additionally gets `env.USE_LOCALSTACK='false'` and an empty `AWS__S3__ServiceUrl`, so it talks to real S3.
 3. `helm upgrade --install eshopping-ocelotapigw`.
-4. `kubectl wait` for all Deployments, then <Src path="scripts/migrate-products-to-aws-s3.sh" /> rewrites seeded product image URLs to the AWS bucket.
+4. `kubectl wait` for all Deployments, then <Src path="scripts/migrate-products-to-aws-s3.sh" /> rewrites product image URLs of older databases to the AWS bucket. New databases hold only keys, so it finds nothing to do.
 
 In this path the databases run **inside the cluster** as Helm releases, not on the managed AWS services that Terraform can provision. See [AWS](/infrastructure/aws/).
 

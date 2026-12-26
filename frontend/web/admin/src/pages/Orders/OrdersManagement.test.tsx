@@ -142,6 +142,18 @@ describe('orders of all customers', () => {
     expect(screen.queryByText('Guest')).toBeNull();
   });
 
+  it('shows the delivery address when the API sends it', async () => {
+    orders = [
+      { ...order(1), addressLine: '1 Main Street', country: 'Vietnam' },
+      order(2),
+    ] as unknown as typeof orders;
+    renderPage(OrdersManagement as ComponentType);
+
+    expect(await screen.findByText('1 Main Street, Vietnam')).toBeTruthy();
+    expect(screen.getAllByText('Ann Lee')).toHaveLength(2);
+    expect(screen.getByText('Not given')).toBeTruthy();
+  });
+
   it('loads the list again after a delete', async () => {
     renderPage(OrdersManagement as ComponentType);
     await deleteOrder(121);

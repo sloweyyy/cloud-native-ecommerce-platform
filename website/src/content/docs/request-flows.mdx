@@ -41,7 +41,7 @@ sequenceDiagram
 
 Code path: route in <Src path="src/ApiGateways/Ocelot.ApiGateway/ocelot.Development.json" />, then <Src path="src/Services/Catalog/Catalog.API/Controllers/CatalogController.cs" />, <Src path="src/Services/Catalog/Catalog.Application/Handlers/GetAllProductsHandler.cs" /> and <Src path="src/Services/Catalog/Catalog.Infrastructure/Repositories/ProductRepository.cs" />.
 
-Brands and types for the filter sidebar come from `GET /Catalog/GetAllBrands` and `GET /Catalog/GetAllTypes`, which follow the same shape with a plain `Find(_ => true)`. Product images are loaded by the browser **directly from S3** (or LocalStack), using the URL stored in `ImageFile`. They never pass through the API.
+Brands and types for the filter sidebar come from `GET /Catalog/GetAllBrands` and `GET /Catalog/GetAllTypes`, which follow the same shape with a plain `Find(_ => true)`. Product images are loaded by the browser **directly from S3** (or LocalStack), using the address in `imageFile`. Catalog builds it from the stored key and `AWS:S3:PublicBaseUrl`. They never pass through the API.
 
 ## 2. Add to cart, with prices from Catalog and Discount
 

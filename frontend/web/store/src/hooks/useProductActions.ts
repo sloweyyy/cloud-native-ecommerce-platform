@@ -3,6 +3,8 @@ import { message } from 'antd';
 import { Product } from '../services/products/schemas';
 import { isProductInStock, getProductQuantity } from '../helpers/productUtils';
 import { useAddToCart } from '../services/basket';
+import { getAddToCartError } from '../services/basket/errors';
+import { MAX_QUANTITY } from '../services/basket/limits';
 import { useRequireSignIn } from './useRequireSignIn';
 
 type UseProductActionsProps = {
@@ -69,7 +71,7 @@ export function useProductActions({
       message.success(`${product.name} (x${quantity}) added to cart!`);
       return true;
     } catch (error) {
-      message.error('Failed to add item to cart');
+      message.error(getAddToCartError(error, product.id));
       return false;
     }
   }, [product, quantity, canAddToCart, addToCartMutation, requireSignIn]);
@@ -97,11 +99,7 @@ export function useProductActions({
         setQuantity(1);
         return;
       }
-      if (maxQuantity !== undefined && newQuantity > maxQuantity) {
-        setQuantity(maxQuantity);
-        return;
-      }
-      setQuantity(newQuantity);
+      setQuantity(Math.min(newQuantity, maxQuantity ?? MAX_QUANTITY, MAX_QUANTITY));
     },
     [maxQuantity]
   );

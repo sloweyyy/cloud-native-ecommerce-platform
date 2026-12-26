@@ -25,7 +25,11 @@ type OrderTotalCardProps = {
   total: number;
   totalSavings: number;
   isCheckingOut: boolean;
-  onPlaceOrder: () => void;
+  /** The button submits this form. */
+  formId: string;
+  disabled: boolean;
+  /** Shown next to the button, for example after a price change. */
+  notice?: React.ReactNode;
 };
 
 function OrderTotalCard(props: OrderTotalCardProps) {
@@ -37,7 +41,9 @@ function OrderTotalCard(props: OrderTotalCardProps) {
     total,
     totalSavings,
     isCheckingOut,
-    onPlaceOrder,
+    formId,
+    disabled,
+    notice,
   } = props;
 
   return (
@@ -97,13 +103,16 @@ function OrderTotalCard(props: OrderTotalCardProps) {
             </Flex>
           </Card>
         )}
+        {notice}
         <Button
           type="primary"
           size="large"
           block
           icon={<CheckOutlined />}
           loading={isCheckingOut}
-          onClick={onPlaceOrder}
+          htmlType="submit"
+          form={formId}
+          disabled={disabled}
         >
           Place Order
         </Button>

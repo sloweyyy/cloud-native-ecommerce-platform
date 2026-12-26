@@ -19,6 +19,7 @@ import {
 } from '@ant-design/icons';
 import { useGetAllOrders, useDeleteOrder } from '../../services';
 import type { Order } from '../../services/orders';
+import { formatAddress } from '../../helpers/formatAddress';
 import {
   DataTable,
   EmptyState,
@@ -137,6 +138,13 @@ function OrdersManagement() {
           }
           return '—';
         },
+      },
+      {
+        title: 'Delivery Address',
+        key: 'address',
+        width: '25%',
+        render: (_: unknown, record: Order) =>
+          formatAddress(record) || <Text type="secondary">Not given</Text>,
       },
       {
         title: 'Total Amount',

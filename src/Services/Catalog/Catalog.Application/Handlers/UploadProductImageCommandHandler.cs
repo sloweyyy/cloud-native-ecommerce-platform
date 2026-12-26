@@ -11,13 +11,16 @@ namespace Catalog.Application.Handlers;
 public class UploadProductImageCommandHandler : IRequestHandler<UploadProductImageCommand, ImageUploadResponse>
 {
     private readonly IImageStorageService _imageStorageService;
+    private readonly IImageAddresses _images;
     private readonly ILogger<UploadProductImageCommandHandler> _logger;
 
     public UploadProductImageCommandHandler(
         IImageStorageService imageStorageService,
+        IImageAddresses images,
         ILogger<UploadProductImageCommandHandler> logger)
     {
         _imageStorageService = imageStorageService ?? throw new ArgumentNullException(nameof(imageStorageService));
+        _images = images ?? throw new ArgumentNullException(nameof(images));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -39,19 +42,10 @@ public class UploadProductImageCommandHandler : IRequestHandler<UploadProductIma
             _logger.LogInformation("Starting image upload: FileName={FileName}, Size={Size} bytes",
                 request.ImageFile.FileName, request.ImageFile.Length);
 
-            // Get content type
-            var contentType = request.ImageFile.ContentType;
-            if (string.IsNullOrWhiteSpace(contentType))
-            {
-                contentType = "application/octet-stream";
-            }
-
             // Upload to S3
             using var stream = request.ImageFile.OpenReadStream();
-            var imageUrl = await _imageStorageService.UploadImageAsync(
-                stream,
-                request.ImageFile.FileName,
-                contentType);
+            var key = await _imageStorageService.UploadImageAsync(stream, request.ImageFile.FileName);
+            var imageUrl = _images.PublicUrl(key);
 
             _logger.LogInformation("Successfully uploaded image: URL={Url}", imageUrl);
 

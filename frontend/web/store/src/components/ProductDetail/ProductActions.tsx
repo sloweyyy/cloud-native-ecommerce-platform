@@ -6,6 +6,7 @@ import {
   ShareAltOutlined,
 } from '@ant-design/icons';
 import QuantitySelector from './QuantitySelector';
+import { MAX_QUANTITY } from '../../services/basket/limits';
 
 const { Text } = Typography;
 
@@ -61,7 +62,7 @@ function ProductActions(props: ProductActionsProps) {
               value={quantity}
               onChange={onQuantityChange}
               min={1}
-              max={maxQuantity}
+              max={Math.min(maxQuantity ?? MAX_QUANTITY, MAX_QUANTITY)}
               disabled={!isInStock}
             />
             <Button

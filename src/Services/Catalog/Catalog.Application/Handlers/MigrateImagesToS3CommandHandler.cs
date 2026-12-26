@@ -13,6 +13,7 @@ public class MigrateImagesToS3CommandHandler : IRequestHandler<MigrateImagesToS3
 {
     private readonly IProductRepository _productRepository;
     private readonly IImageStorageService _imageStorageService;
+    private readonly IImageAddresses _images;
     private readonly ILogger<MigrateImagesToS3CommandHandler> _logger;
 
     // Path to local images (relative to the project root)
@@ -21,10 +22,12 @@ public class MigrateImagesToS3CommandHandler : IRequestHandler<MigrateImagesToS3
     public MigrateImagesToS3CommandHandler(
         IProductRepository productRepository,
         IImageStorageService imageStorageService,
+        IImageAddresses images,
         ILogger<MigrateImagesToS3CommandHandler> logger)
     {
         _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
         _imageStorageService = imageStorageService ?? throw new ArgumentNullException(nameof(imageStorageService));
+        _images = images ?? throw new ArgumentNullException(nameof(images));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -64,15 +67,15 @@ public class MigrateImagesToS3CommandHandler : IRequestHandler<MigrateImagesToS3
                         continue;
                     }
 
-                    // Check if already migrated (S3 URL)
-                    if (product.ImageFile.Contains("s3.amazonaws.com") ||
-                        product.ImageFile.StartsWith("https://"))
+                    // Check if the bucket already has the image
+                    if (_images.KeyOf(product.ImageFile) is { } existingKey &&
+                        await _imageStorageService.ImageExistsAsync(existingKey))
                     {
                         detail.Status = "Skipped";
-                        detail.ErrorMessage = "Already using S3 or external URL";
+                        detail.ErrorMessage = "The bucket already has this image";
                         report.SkippedProducts++;
                         report.Details.Add(detail);
-                        _logger.LogInformation("Product {ProductId} already has S3/external URL, skipping", product.Id);
+                        _logger.LogInformation("The image of product {ProductId} is already in the bucket, skipping", product.Id);
                         continue;
                     }
 
@@ -97,20 +100,18 @@ public class MigrateImagesToS3CommandHandler : IRequestHandler<MigrateImagesToS3
 
                     // Upload to S3
                     using var fileStream = File.OpenRead(localFilePath);
-                    var contentType = GetContentType(fileName);
-                    var s3Url = await _imageStorageService.UploadImageAsync(fileStream, fileName, contentType);
+                    var key = await _imageStorageService.UploadImageAsync(fileStream, fileName);
 
-                    // Update product with S3 URL
-                    product.ImageFile = s3Url;
+                    product.ImageFile = key;
                     await _productRepository.UpdateProduct(product);
 
                     detail.Status = "Success";
-                    detail.NewImageUrl = s3Url;
+                    detail.NewImageUrl = _images.PublicUrl(key);
                     report.SuccessfulMigrations++;
                     report.Details.Add(detail);
 
-                    _logger.LogInformation("Successfully migrated image for product {ProductId}: {OldPath} -> {NewUrl}",
-                        product.Id, detail.OldImagePath, s3Url);
+                    _logger.LogInformation("Successfully migrated image for product {ProductId}: {OldPath} -> {Key}",
+                        product.Id, detail.OldImagePath, key);
                 }
                 catch (Exception ex)
                 {
@@ -133,22 +134,5 @@ public class MigrateImagesToS3CommandHandler : IRequestHandler<MigrateImagesToS3
         }
 
         return report;
-    }
-
-    /// <summary>
-    /// Get content type based on file extension
-    /// </summary>
-    private string GetContentType(string fileName)
-    {
-        var extension = Path.GetExtension(fileName).ToLowerInvariant();
-        return extension switch
-        {
-            ".png" => "image/png",
-            ".jpg" => "image/jpeg",
-            ".jpeg" => "image/jpeg",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            _ => "application/octet-stream"
-        };
     }
 }

@@ -1,4 +1,9 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useAuth } from '@ecommerce-platform/auth-provider';
 import { checkoutClient } from '../index';
 import {
@@ -9,9 +14,11 @@ import {
 } from './input';
 import { FilterOptions } from '../types';
 import { basketKeys } from './keys';
+import { isSameProduct } from './apis';
 import type { Basket } from './schemas';
 
 export const CART_UPDATED_EVENT = 'ecommerce:cart:updated';
+const BASKET_CHANGE_KEY = ['basket-change'];
 
 function updateBasketCache(
   queryClient: ReturnType<typeof useQueryClient>,
@@ -106,11 +113,19 @@ export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
   });
 }
 
+/** True while a new quantity or a removal is on its way to the API. */
+export function useIsBasketChanging() {
+  return useIsMutating({ mutationKey: BASKET_CHANGE_KEY }) > 0;
+}
+
 export function useUpdateBasketItem() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
+    mutationKey: BASKET_CHANGE_KEY,
+    // Each change saves the whole basket, so they must run one after another.
+    scope: { id: BASKET_CHANGE_KEY[0] },
     mutationFn: async (input: UpdateBasketItemInput) => {
       const userName = user?.sub;
       if (!userName) {
@@ -219,6 +234,9 @@ export function useRemoveBasketItem() {
   const { user } = useAuth();
 
   return useMutation({
+    mutationKey: BASKET_CHANGE_KEY,
+    // Each change saves the whole basket, so they must run one after another.
+    scope: { id: BASKET_CHANGE_KEY[0] },
     mutationFn: async (input: RemoveBasketItemInput) => {
       const userName = user?.sub;
       if (!userName) {
@@ -246,7 +264,7 @@ export function useRemoveBasketItem() {
         }
       }
 
-      return checkoutClient.basket.removeBasketItem({
+      return checkoutClient.basket.removeBasketItems({
         payload: { ...input, userName },
         currentBasket: cachedBasket?.data ?? null,
       });
@@ -265,7 +283,8 @@ export function useRemoveBasketItem() {
 
       if (previousBasket?.data) {
         const updatedItems = previousBasket.data.items.filter(
-          (item) => item.productId !== input.productId
+          (item) =>
+            !input.productIds.some((id) => isSameProduct(id, item.productId))
         );
 
         const updatedBasket: Basket = {
@@ -332,9 +351,7 @@ export function useCheckout() {
       if (!userName) {
         throw new Error('User must be authenticated to checkout');
       }
-      return checkoutClient.basket.checkout({
-        payload: { ...input, userName },
-      });
+      return checkoutClient.basket.checkout(input);
     },
     onSuccess: () => {
       const userName = user?.sub;

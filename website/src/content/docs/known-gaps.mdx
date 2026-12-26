@@ -30,7 +30,6 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| Image upload trusts the client | `UploadProductImage` checks the file extension and 5 MB, but not the content or the `Content-Type` |
 | CORS allows any origin | `AllowAnyOrigin()` in every `Program.cs` and the gateway |
 | Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
 | Coupons can make an order free | A coupon that is larger than the price of a product gives a price of 0, and Ordering accepts a total of 0 |
