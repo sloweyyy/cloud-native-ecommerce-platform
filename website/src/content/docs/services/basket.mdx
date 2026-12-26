@@ -111,7 +111,19 @@ The errors are [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a 
 | 400 | `product-unavailable` | Saving: the product does not exist, or its price is zero or less | Do not add it |
 | 400 | `quantity-not-allowed` | The quantity of a product is not from 1 to 100 | Correct the quantity |
 | 400 | `too-many-products` | More than 50 different products | Remove some |
+| 429 | `too-many-requests` | Checkout: too many in a short time | Wait for the seconds in the `Retry-After` header |
 | 503 | `prices-not-available` | Catalog does not answer, or Discount does not answer at checkout | Try again later |
+
+### Checkout limit
+
+Each customer can check out 3 times at once, and then once every 3 seconds. The burst is there because a customer confirms again at once after a price changed. A checkout over the limit gets 429 and changes nothing.
+
+- **The key is the `sub` of the checked token.** No header changes it, and customers do not block each other. A request without a valid token gets 401 before the limit, so it does not use the count of a customer.
+- **v1 and v2 share one count.** Every checkout request counts, also one that ends with an error.
+- **Each pod counts alone.** With 3 pods, a customer can get up to 3 times the limit. A restart starts the count again. This is enough against a stuck button or a simple script. It does not prevent double orders: the `CheckoutId` does that.
+- **It is not a protection against a flood of requests.** Other endpoints have no limit, and a person can create several accounts.
+
+The code is in <Src path="src/Services/Basket/Basket.API/Extensions/CheckoutLimit.cs" />. It uses the rate limiting middleware of ASP.NET Core with an own token bucket, because the bucket of .NET cannot use the clock of a test.
 
 ### Two requests at the same time
 
@@ -122,7 +134,6 @@ The errors are [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a 
 <Aside type="caution" title="Known issues">
 - Publish and delete are two steps with no outbox. If the process stops after the publish, the cart stays. A second checkout sends the same `CheckoutId`, so it does not create a second order. The request is validated **before** anything is published, so an invalid checkout returns 400 and keeps the cart.
 - The web app shows only a general message for these codes.
-- The gateway rate-limits checkout to one request per 3-second window (see [API Gateway](/api-gateway/)).
 </Aside>
 
 ## Configuration
@@ -133,6 +144,8 @@ The errors are [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a 
 | `GrpcSettings:DiscountUrl` | `http://discount.api:8080` | Discount gRPC endpoint |
 | `CatalogSettings:CatalogUrl` | `http://catalog.api:80` | Catalog inside the network. Basket does not start without an http or https address |
 | `CatalogSettings:TimeoutSeconds` | `3` (default) | Time for all product calls of one request together |
+| `CheckoutLimit:Burst` | `3` (default) | Checkouts of one customer without a pause, from 1 to 100. Basket does not start with another value |
+| `CheckoutLimit:SecondsPerCheckout` | `3` (default) | After the burst, one more checkout each time this many seconds have passed, from 0.1 to 3600 |
 | `EventBusSettings:HostAddress` | `amqp://guest:guest@rabbitmq:5672` | RabbitMQ; the full URI (host, port, vhost, credentials) is passed to MassTransit |
 | `BypassDiscount:Enabled` | `false` (default) | Skip gRPC discount lookup, useful for load tests |
 | `ElasticConfiguration:Uri`, `Otlp:Endpoint` | | Logging and tracing |

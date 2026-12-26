@@ -1,3 +1,4 @@
+using System.Globalization;
 using Common.Logging;
 using Common.Exceptions;
 using FluentValidation;
@@ -42,6 +43,10 @@ public sealed class ProblemDetailsExceptionHandler(
                 LogSanitizer.Sanitize(exception.Message));
 
         httpContext.Response.StatusCode = status;
+        // Whole seconds, rounded up: a client that waits this long is not too early.
+        if (exception is ProblemException { RetryAfter: { } wait })
+            httpContext.Response.Headers.RetryAfter =
+                Math.Max(1, Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
         var written = await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,

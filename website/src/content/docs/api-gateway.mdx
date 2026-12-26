@@ -1,6 +1,6 @@
 ---
 title: API Gateway (Ocelot)
-description: How the Ocelot gateway selects a route file per environment, the full routing table, caching and rate limiting, and the gaps in the current configuration.
+description: How the Ocelot gateway selects a route file per environment, the full routing table, caching, limits, and the gaps in the current configuration.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -54,8 +54,8 @@ Upstream paths are what clients call. Downstream paths are what the services exp
 | `/Basket/GetBasket/{userName}` | GET | `/api/v1/Basket/GetBasket/{userName}` | Basket | |
 | `/Basket/CreateBasket` | POST | `/api/v1/Basket/CreateBasket` | Basket | |
 | `/Basket/DeleteBasket/{userName}` | DELETE | `/api/v1/Basket/DeleteBasket/{userName}` | Basket | |
-| `/Basket/Checkout` | POST | `/api/v1/Basket/Checkout` | Basket | rate limit: 1 per 3 s |
-| `/Basket/CheckoutV2` | POST | `/api/v2/Basket/Checkout` | Basket | rate limit: 1 per 3 s |
+| `/Basket/Checkout` | POST | `/api/v1/Basket/Checkout` | Basket | |
+| `/Basket/CheckoutV2` | POST | `/api/v2/Basket/Checkout` | Basket | |
 | `/Order/{userName}` | GET | `/api/v1/Order/{userName}` | Ordering | |
 | `/Order` | GET, POST, PUT | `/api/v1/Order` | Ordering | |
 | `/Order/{id}` | DELETE | `/api/v1/Order/{id}` | Ordering | |
@@ -67,7 +67,7 @@ Upstream paths are what clients call. Downstream paths are what the services exp
 flowchart LR
   c(["Client"]) --> gw["Ocelot :8010"]
   gw -->|"/Catalog/*, /Admin/*"| cat["Catalog :8000"]
-  gw -->|"/Basket/* (rate-limited checkout)"| bas["Basket :8001"]
+  gw -->|"/Basket/*"| bas["Basket :8001"]
   gw -->|"/Order/*, /Activity"| ord["Ordering :8003"]
 ```
 
@@ -76,7 +76,7 @@ flowchart LR
 - **Path templating** with placeholders (`{id}`, `{userName}`, `{brand}`).
 - **No response caching.** Do not add `FileCacheOptions` to a route to Basket or Ordering: the cache key has no user, so one user could get the answer of another.
 - **No route to Discount.** It has only gRPC, and only Basket calls it.
-- **Rate limiting** on both checkout routes: `EnableRateLimiting: true`, `Period: 3s`, `Limit: 1`, `PeriodTimespan: 1`. This throttles double-submits of the checkout button. Ocelot identifies clients by its `ClientId` header, and the frontend does not send one, so every client shares the same bucket. The limit is effectively global.
+- **No rate limits.** Basket [limits the checkouts of each customer](/services/basket/#checkout-limit). Do not add `RateLimitOptions` for that: Ocelot knows a client only by the `ClientId` header, which every client can choose.
 - **CORS**: an `AllowAnyOrigin/AnyHeader/AnyMethod` policy.
 
 ## Gaps and suggested fixes

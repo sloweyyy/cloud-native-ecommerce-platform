@@ -216,14 +216,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Basket/Checkout",
-    			"UpstreamHttpMethod": ["POST"],
-    			"RateLimitOptions": {
-    				"ClientWhitelist": [],
-    				"EnableRateLimiting": true,
-    				"Period": "3s",
-    				"PeriodTimespan": 1,
-    				"Limit": 1
-    			}
+    			"UpstreamHttpMethod": ["POST"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v2/Basket/Checkout",
@@ -235,14 +228,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Basket/CheckoutV2",
-    			"UpstreamHttpMethod": ["POST"],
-    			"RateLimitOptions": {
-    				"ClientWhitelist": [],
-    				"EnableRateLimiting": true,
-    				"Period": "3s",
-    				"PeriodTimespan": 1,
-    				"Limit": 1
-    			}
+    			"UpstreamHttpMethod": ["POST"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v1/Order/{userName}",

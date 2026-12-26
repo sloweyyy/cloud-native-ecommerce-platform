@@ -33,7 +33,7 @@ flowchart LR
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| <Src path=".github/workflows/ci.yml" /> | push and PR to `main`/`develop` | Path filter decides which jobs run. Backend: `dotnet restore/build/test` with coverage summary (a warning when it is below 60%). Security: Trivy filesystem scan (SARIF uploaded) and **CodeQL** for C# and JavaScript. Frontend: `npm ci` then `nx affected` lint, test and build in `frontend/web`. Docker build matrix for the 5 images. Helm lint, kube-score (critical findings are a warning) and a manifest validation script for `deploy/**`. One PR status comment, updated on each push. `ci-gate` sums up the result. |
+| <Src path=".github/workflows/ci.yml" /> | push and PR to `main`/`develop` | Path filter decides which jobs run. Backend: `dotnet restore/build/test` with coverage summary (a warning when it is below 60%). Security: Trivy filesystem scan (SARIF uploaded) and **CodeQL** for C# and JavaScript. Frontend: `npm ci` then `nx affected` lint, test and build in `frontend/web`. Docker build matrix for the 5 images. Helm lint, kube-score (critical findings in the `local` and `ci` overlays block) and a manifest validation script for `deploy/**`. One PR status comment, updated on each push. `ci-gate` sums up the result. |
 | <Src path=".github/workflows/docker.yml" /> | push to `main`/`develop`, tags `v*`, PR to `main`, started by `release.yml` | Buildx matrix for 5 images (`linux/amd64`; arm64 was dropped because `protoc` segfaults under QEMU). Pushes to **GHCR**, including on PRs, (`ghcr.io/<repo>/<service>`) with branch, PR, semver, `main-<sha>` and `latest` tags. Then Trivy scans each pushed image and uploads SARIF to the Security tab. |
 | <Src path=".github/workflows/cd.yml" /> | push to `main`, tags `v*`, manual (choose env and region) | Assumes an AWS role over **OIDC**, builds `linux/amd64` images, pushes to **ECR** (creating repos with scan-on-push), Trivy-scans them, then deploys DB, service and gateway charts to EKS with Helm, runs the S3 URL migration and a smoke check. |
 | <Src path=".github/workflows/terraform.yml" /> | PR or push touching `deploy/terraform/**` | `terraform fmt -check`, `init -backend=false` + `validate`, TFLint, Trivy IaC scan (non-blocking), and on PRs `plan` posted as a comment. |
@@ -68,19 +68,22 @@ Path filtering keeps PRs fast. A frontend-only change skips the .NET build, and 
 
 ## Dependabot policy
 
-<Src path=".github/dependabot.yml" /> covers four ecosystems every Monday at 06:00. The rationale is written up in <Src path="docs/dependency-management.md" />.
+<Src path=".github/dependabot.yml" /> covers five ecosystems every Monday at 06:00. The rationale is written up in <Src path="docs/dependency-management.md" />.
 
 | Ecosystem | Directory | Grouping | Ignored |
 |---|---|---|---|
 | NuGet | `/` (central `Directory.Packages.props`) | `dotnet-minor-and-patch` | `Ocelot` >= 24.1.0, semver-major |
 | npm | `/frontend/web` | `minor-and-patch` | `nx`, `@nx/*`, `@nrwl/*`, semver-major |
 | Docker | `/src/Services/*/*.API`, `/src/ApiGateways/*` | `docker-images` | semver-major |
+| Docker | `/deploy/k8s/base/*`, `/deploy/k8s/components/*`, `/deploy/k8s/addons/*` | `platform-images` | semver-major, minor of `mongo` and `redis` |
+| Docker Compose | `/` (exact versions only) | `compose-images` | semver-major |
 | GitHub Actions | `/` | `github-actions` | |
 
-Two decisions stand out:
+Three decisions stand out:
 
 - **Nx is excluded.** Nx core and every `@nx/*` plugin must move together through `nx migrate`. Piecemeal Dependabot bumps previously left the toolchain split across versions and produced a lockfile that `npm ci` rejected, which broke `frontend-quality` repeatedly. Nx upgrades are now a deliberate, manual migration (the most recent aligned everything on 23.2.1).
 - **Grouping plus auto-merge.** Non-major updates arrive as one PR per ecosystem and merge automatically once `ci-gate` and `website-build` are green, provided both are required checks. Majors wait for a human. This keeps weekly dependency hygiene to a few minutes of review.
+- **Database and tool images wait for a person.** The required checks do not start these images, so a PR that changes `deploy/` or a Compose file does not merge by itself. Look at `k8s-deployment-test` and the logging stack first. A new major needs a data migration, so Dependabot does not propose it. It cannot follow the SQL Server tag either: update that one by hand.
 
 ## Security scanning
 

@@ -42,6 +42,10 @@ metadata:
     app.kubernetes.io/name: localstack
     app.kubernetes.io/instance: eshopping-localstack
     app.kubernetes.io/component: storage
+  annotations:
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-image-pull-policy
 spec:
   replicas: 1
   selector:
@@ -58,11 +62,15 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       securityContext:
+        # LocalStack has no volume with data, so any user works.
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: localstack
-          image: localstack/localstack:3.8
+          image: localstack/localstack:3.8.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: edge
@@ -73,19 +81,32 @@ spec:
               value: s3
             - name: AWS_DEFAULT_REGION
               value: us-east-1
+            - name: HOME
+              value: /tmp
           envFrom:
             - secretRef:
                 name: localstack-credentials
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 100m
               memory: 256Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "2"
               memory: 1Gi
+              ephemeral-storage: 2Gi
+          # Ready: the script that creates the bucket has ended.
           readinessProbe:
-            httpGet:
-              path: /_localstack/health
-              port: edge
+            exec:
+              command:
+                - sh
+                - -c
+                - "curl -sf http://localhost:4566/_localstack/init/ready | grep -q '\"completed\": true'"
             periodSeconds: 10
             timeoutSeconds: 5
           livenessProbe:
@@ -98,7 +119,15 @@ spec:
           volumeMounts:
             - name: init
               mountPath: /etc/localstack/init/ready.d
+            - name: state
+              mountPath: /var/lib/localstack
+            - name: tmp
+              mountPath: /tmp
       volumes:
+        - name: state
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
         - name: init
           configMap:
             name: localstack-init

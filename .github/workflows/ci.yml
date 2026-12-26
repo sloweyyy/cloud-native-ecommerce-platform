@@ -338,25 +338,33 @@ jobs:
           chmod +x .github/scripts/validate-k8s-manifests.sh
           .github/scripts/validate-k8s-manifests.sh
 
-      # Critical findings do not block yet, because the manifests have many.
-      # A failure of the tool or of the build of the manifests does block.
+      # A critical finding blocks. When a check does not fit one object, use the annotation
+      # kube-score/ignore on that object and write the reason next to it.
+      # Without pipefail a failure of jq would look like "no findings".
       - name: Score the manifests
+        shell: bash
         run: |
-          kubectl kustomize deploy/k8s/overlays/ci > manifests.yaml
-          # kube-score also exits with 1 when it has findings.
-          kube-score score --output-format json manifests.yaml > score.json || [ $? -eq 1 ]
-          findings=$(jq -r '.[].checks[] | select(.grade == 1 and (.skipped | not)) | .check.name' score.json)
-          jq -e 'length > 0' score.json > /dev/null
-          if [ -n "$findings" ]; then
-            count=$(wc -l <<< "$findings")
-            {
-              echo "### kube-score: $count critical findings"
-              echo '```'
-              sort <<< "$findings" | uniq -c | sort -rn
-              echo '```'
-            } | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=kube-score::$count critical findings in the manifests. This does not block yet. See the job summary."
-          fi
+          failed=0
+          for overlay in ci local; do
+            kubectl kustomize "deploy/k8s/overlays/$overlay" > manifests.yaml
+            # kube-score also exits with 1 when it has findings.
+            kube-score score --output-format json manifests.yaml > score.json || [ $? -eq 1 ]
+            jq -e 'length > 0' score.json > /dev/null
+            findings=$(jq -r '.[] | .object_name as $object | .checks[]
+              | select(.grade == 1 and (.skipped | not))
+              | "\($object): \(.check.name) (\([.comments[]?.summary] | join("; ")))"' score.json)
+            if [ -n "$findings" ]; then
+              failed=1
+              {
+                echo "### kube-score: critical findings in overlays/$overlay"
+                echo '```'
+                echo "$findings"
+                echo '```'
+              } | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "::error title=kube-score::overlays/$overlay has $(wc -l <<< "$findings") critical findings. See the job summary."
+            fi
+          done
+          exit "$failed"
 
   notify-status:
     runs-on: ubuntu-latest

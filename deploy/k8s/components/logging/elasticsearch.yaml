@@ -25,6 +25,12 @@ metadata:
     app.kubernetes.io/name: elasticsearch
     app.kubernetes.io/instance: eshopping-elasticsearch
     app.kubernetes.io/component: logging
+  annotations:
+    # User and group: the image and the files on the volume use its "elasticsearch" user.
+    # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-elasticsearch
   replicas: 1
@@ -43,11 +49,35 @@ spec:
     spec:
       securityContext:
         # elasticsearch user in the official image
+        runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # Elasticsearch writes its keystore to the config folder.
+        - name: copy-config
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
+          imagePullPolicy: IfNotPresent
+          command: ["cp", "-r", "/usr/share/elasticsearch/config/.", "/config/"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+              ephemeral-storage: 10Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 100Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: elasticsearch
           image: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
@@ -67,12 +97,20 @@ spec:
             # Single-node dev cluster: don't flip indices read-only on small disks.
             - name: cluster.routing.allocation.disk.threshold_enabled
               value: "false"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 250m
               memory: 1Gi
+              ephemeral-storage: 200Mi
             limits:
+              cpu: "2"
               memory: 1536Mi
+              ephemeral-storage: 2Gi
           readinessProbe:
             httpGet:
               path: /_cluster/health?local=true
@@ -89,6 +127,19 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /usr/share/elasticsearch/data
+            - name: config
+              mountPath: /usr/share/elasticsearch/config
+            - name: logs
+              mountPath: /usr/share/elasticsearch/logs
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: data
