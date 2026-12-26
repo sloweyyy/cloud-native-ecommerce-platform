@@ -290,21 +290,6 @@ expect_status 200
 [[ "$(json "len(d['items'])")" == "0" ]] || fail "basket should be empty after checkout"
 ok "basket emptied"
 
-step "Wait for order in Ordering (up to ${ORDER_TIMEOUT}s)"
-deadline=$((SECONDS + ORDER_TIMEOUT))
-while :; do
-  request GET "/Order/$USER_NAME"
-  if [[ "$HTTP_CODE" == "200" && "$(json "sum(o['id'] > $LAST_ORDER for o in d)")" -ge 1 ]]; then break; fi
-  (( SECONDS < deadline )) || fail "order for $USER_NAME not found after ${ORDER_TIMEOUT}s (check ordering.api logs: consumer/DB)"
-  sleep 3
-done
-NEWEST="max(d, key=lambda o: o['id'])"
-ORDER_TOTAL="$(json "$NEWEST['totalPrice']")"
-[[ "$(json "$NEWEST['emailAddress']")" == "smoke@example.com" ]] || fail "order has unexpected email"
-python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) < 0.01 else 1)" "$ORDER_TOTAL" "$TOTAL" \
-  || fail "order total $ORDER_TOTAL does not match basket total $TOTAL"
-ok "order created for $USER_NAME, total $ORDER_TOTAL"
-
 step "Too many checkouts of one customer get 429, also with another ClientId header"
 # The basket is empty, so an allowed checkout gets 400.
 LIMITED=""
@@ -322,6 +307,21 @@ done
 [[ "$(json "d['code']")" == "too-many-requests" ]] || fail "expected the code too-many-requests"
 [[ "$RETRY_AFTER" =~ ^[1-9][0-9]*$ ]] || fail "expected a Retry-After header in seconds, got '$RETRY_AFTER'"
 ok "429 with a code and Retry-After: $RETRY_AFTER"
+
+step "Wait for order in Ordering (up to ${ORDER_TIMEOUT}s)"
+deadline=$((SECONDS + ORDER_TIMEOUT))
+while :; do
+  request GET "/Order/$USER_NAME"
+  if [[ "$HTTP_CODE" == "200" && "$(json "sum(o['id'] > $LAST_ORDER for o in d)")" -ge 1 ]]; then break; fi
+  (( SECONDS < deadline )) || fail "order for $USER_NAME not found after ${ORDER_TIMEOUT}s (check ordering.api logs: consumer/DB)"
+  sleep 3
+done
+NEWEST="max(d, key=lambda o: o['id'])"
+ORDER_TOTAL="$(json "$NEWEST['totalPrice']")"
+[[ "$(json "$NEWEST['emailAddress']")" == "smoke@example.com" ]] || fail "order has unexpected email"
+python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) < 0.01 else 1)" "$ORDER_TOTAL" "$TOTAL" \
+  || fail "order total $ORDER_TOTAL does not match basket total $TOTAL"
+ok "order created for $USER_NAME, total $ORDER_TOTAL"
 
 echo ""
 echo "SMOKE TEST PASSED ($USER_NAME)"
