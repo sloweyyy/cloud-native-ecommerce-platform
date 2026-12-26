@@ -27,12 +27,14 @@ Basket holds each shopper's cart in Redis. When a cart is saved, it applies coup
 
 ## Endpoints
 
+Every endpoint requires [sign-in](/building-blocks/authentication/#rules-in-basket-and-ordering). `userName` is the `sub` of the user.
+
 | Method | Route | Handler | Notes |
 |---|---|---|---|
-| GET | `api/v1/Basket/GetBasket/{userName}` | `GetBasketByUserNameQuery` | |
-| POST | `api/v1/Basket/CreateBasket` | `CreateShoppingCartCommand` | Upserts the whole cart; applies discounts |
-| DELETE | `api/v1/Basket/DeleteBasket/{userName}` | `DeleteBasketByUserNameCommand` | |
-| POST | `api/v1/Basket/Checkout` | inline in controller | Publishes `BasketCheckoutEvent`, deletes the cart, returns `202 Accepted` |
+| GET | `api/v1/Basket/GetBasket/{userName}` | `GetBasketByUserNameQuery` | Owner or admin |
+| POST | `api/v1/Basket/CreateBasket` | `CreateShoppingCartCommand` | Owner or admin. Upserts the whole cart; applies discounts |
+| DELETE | `api/v1/Basket/DeleteBasket/{userName}` | `DeleteBasketByUserNameCommand` | Owner or admin |
+| POST | `api/v1/Basket/Checkout` | inline in controller | The owner is the signed-in user. Publishes `BasketCheckoutEvent`, deletes the cart, returns `202 Accepted` |
 | POST | `api/v2/Basket/Checkout` | inline in controller | Same flow with the slimmer `BasketCheckoutEventV2` (user name and total only) |
 
 Controllers: <Src path="src/Services/Basket/Basket.API/Controllers/BasketController.cs" /> and <Src path="src/Services/Basket/Basket.API/Controllers/V2/BasketController.cs" />. Swagger publishes separate `v1` and `v2` documents, and a `DocInclusionPredicate` assigns each action by the `[ApiVersion]` on its controller.

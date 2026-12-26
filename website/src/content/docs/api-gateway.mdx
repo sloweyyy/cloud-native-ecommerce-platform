@@ -60,9 +60,9 @@ Upstream paths are what clients call. Downstream paths are what the services exp
 | `/Discount/{productName}` | GET, DELETE | `/api/v1/Discount/{productName}` | Discount | **unreachable**, see below |
 | `/Discount` | PUT, POST | `/api/v1/Discount` | Discount | **unreachable** |
 | `/Order/{userName}` | GET | `/api/v1/Order/{userName}` | Ordering | |
-| `/Order` | POST, PUT | `/api/v1/Order` | Ordering | |
+| `/Order` | GET, POST, PUT | `/api/v1/Order` | Ordering | |
 | `/Order/{id}` | DELETE | `/api/v1/Order/{id}` | Ordering | |
-| `/Activity` (and `/Activity/` in Development) | GET | `/api/v1/Activity` | Ordering | cache 10 s |
+| `/Activity` (and `/Activity/` in Development) | GET | `/api/v1/Activity` | Ordering | |
 
 `GlobalConfiguration.BaseUrl` is `http://localhost:8010` in Development and `http://ocelotapigw` in `k8s`.
 
@@ -78,7 +78,7 @@ flowchart LR
 ## Features in use
 
 - **Path templating** with placeholders (`{id}`, `{userName}`, `{brand}`).
-- **Response caching** (`FileCacheOptions.TtlSeconds`) on `/Catalog` (30 s) and `/Activity` (10 s).
+- **Response caching** (`FileCacheOptions.TtlSeconds`) on `/Catalog` (30 s). Routes to Basket and Ordering must not have a cache: the cache key has no user, so one user could get the answer of another.
 - **Rate limiting** on both checkout routes: `EnableRateLimiting: true`, `Period: 3s`, `Limit: 1`, `PeriodTimespan: 1`. This throttles double-submits of the checkout button. Ocelot identifies clients by its `ClientId` header, and the frontend does not send one, so every client shares the same bucket. The limit is effectively global.
 - **CORS**: an `AllowAnyOrigin/AnyHeader/AnyMethod` policy.
 

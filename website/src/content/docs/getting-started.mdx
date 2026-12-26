@@ -41,7 +41,14 @@ The quickest way to see the platform working is the Docker Compose stack at the 
    ```bash
    curl "http://localhost:8010/Catalog/GetAllProducts?pageIndex=1&pageSize=5"
    curl http://localhost:8010/Catalog/GetAllBrands
-   curl http://localhost:8010/Order/slowey          # seeded demo order
+   ```
+
+   Baskets and orders need [sign-in](/building-blocks/authentication/):
+
+   ```bash
+   CUSTOMER=$(scripts/smoke/sign-in.sh customer.header)
+   curl -H @customer.header http://localhost:8010/Order/$CUSTOMER   # sample order
+   rm customer.header
    ```
 
 </Steps>

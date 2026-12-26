@@ -113,7 +113,8 @@ sequenceDiagram
 
   U->>GW: POST /Basket/Checkout { userName, address, payment... }
   Note over GW: RateLimitOptions: Limit 1 per 3s period
-  GW->>BC: POST /api/v1/Basket/Checkout
+  GW->>BC: POST /api/v1/Basket/Checkout with the access token
+  BC->>BC: Owner = sub of the token, 403 for another userName
   BC->>R: GetBasket(userName)
   alt no cart
     BC-->>U: 400 Bad Request
@@ -172,4 +173,4 @@ sequenceDiagram
   A->>SQL: later: GET /Activity?entityType=Product (gateway, ActivityController)
 ```
 
-The activity feed lives in Ordering's database even though it records Catalog events. It works as a read model built from events, and the admin dashboard reads it through `GET /Activity`, which the gateway caches for 10 seconds.
+The activity feed lives in Ordering's database even though it records Catalog events. It works as a read model built from events, and the admin dashboard reads it through `GET /Activity`. Only an admin may read it.

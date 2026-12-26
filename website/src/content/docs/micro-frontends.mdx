@@ -67,7 +67,7 @@ The packages are built with `tsup` (`npm run build:packages`) and copied into `n
 React 18.3, TanStack Router and Query, Zustand, Axios, Ant Design 5, MSAL (`@azure/msal-browser`, `@azure/msal-react`), Nx 23.2.1 with `@nx/react` and `@nx/module-federation`, and webpack 5.104.1. The configuration only passes `NX_*` environment variables to the bundle, through `DefinePlugin`. `NX_API_BASE_URL` points at the Ocelot gateway and defaults to `http://localhost:8010` (<Src path="frontend/web/host/src/config/env.config.ts" />).
 
 <Aside type="note" title="Auth reality check">
-The host signs users in with Azure AD B2C, and the store and checkout HTTP clients attach a `Bearer` token to API calls. The services can [check tokens](/building-blocks/authentication/), but no endpoint requires one yet.
+The host signs users in with Azure AD B2C, and the store and checkout HTTP clients attach a `Bearer` token to API calls. Basket and Ordering [require a token](/building-blocks/authentication/).
 </Aside>
 
 ## Build and deploy
