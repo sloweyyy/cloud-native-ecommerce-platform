@@ -1,0 +1,6 @@
+<Project>
+  <!-- Every web host gets the exit after a failed start. See ExitOnFailure.cs. -->
+  <ItemGroup Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)ExitOnFailure.cs" Link="ExitOnFailure.cs" />
+  </ItemGroup>
+</Project>
