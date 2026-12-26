@@ -10,7 +10,7 @@ namespace Authentication.IntegrationTests;
 [Collection(LocalKeycloakCollection.Name)]
 public class SignUpTests(LocalKeycloak keycloak)
 {
-    private const string Password = "a-long-new-password";
+    private static readonly string Password = $"{Guid.NewGuid():N}";
     private const string CustomerId = "11111111-1111-4111-8111-111111111111";
     private const string AccountConsole = $"{KeycloakServer.Issuer}/account/";
     private const string AccountApi = AccountConsole;
