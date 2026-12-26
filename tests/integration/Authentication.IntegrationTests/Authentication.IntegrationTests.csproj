@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\deploy\k8s\base\identity\ecommerce-realm.json" Link="realm\base.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\deploy\k8s\components\local-sign-in\ecommerce-realm.json" Link="realm\local.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ApiGateways\Ocelot.ApiGateway\Ocelot.ApiGateway.csproj" Aliases="Gateway" />
+    <ProjectReference Include="..\..\..\src\Services\Basket\Basket.API\Basket.API.csproj" />
+    <ProjectReference Include="..\..\..\src\Services\Catalog\Catalog.API\Catalog.API.csproj" />
+    <ProjectReference Include="..\..\..\src\Services\Discount\Discount.API\Discount.API.csproj" />
+    <ProjectReference Include="..\..\..\src\Services\Ordering\Ordering.API\Ordering.API.csproj" />
+  </ItemGroup>
+
+</Project>

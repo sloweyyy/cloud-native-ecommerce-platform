@@ -22,7 +22,7 @@ In rough priority order. Each item links to where the gap is described.
 | # | Item | Why | Status |
 |---|---|---|---|
 | 1 | **Health checks and probes** | `/health/live` and `/health/ready` exist; the Kustomize manifests and the API Helm charts use them | <span class="pill ok">done</span> |
-| 2 | **JWT authentication** | Validate the Azure AD B2C tokens the frontend already sends: Ocelot `AuthenticationOptions` plus `AddAuthentication().AddJwtBearer()` in services; replace the hard-coded `"system"` and `"slowey"` actors | <span class="pill gap">not started</span> |
+| 2 | **JWT authentication** | The services check tokens of any OpenID Connect provider, see [Sign-in](/building-blocks/authentication/). Next: enforce the rules in Basket and Ordering, then in Catalog and Discount, and replace the hard-coded `"system"` and `"slowey"` actors | <span class="pill gap">in progress</span> |
 | 3 | **Transactional outbox** | Reliable publish for Basket checkout and Catalog activity (the checkout consumer is already idempotent) ([Event bus](/building-blocks/event-bus/#delivery-semantics)) | <span class="pill partial">in progress</span> |
 | 4 | **Observability depth** | Shared telemetry extension; MassTransit, EF Core, Mongo and Redis spans; OTel metrics that feed the business dashboards | <span class="pill gap">not started</span> |
 | 5 | **.NET Aspire for local orchestration** | Replace the Compose-based inner loop with an Aspire AppHost (service discovery, dashboard with logs, traces and metrics) while keeping Compose and Helm for deployment | <span class="pill gap">exploring</span> |

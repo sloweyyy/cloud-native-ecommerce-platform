@@ -13,6 +13,9 @@ export AWS_PAGER=""
 # ==================== Configuration ====================
 ENV_NAME="${1:-dev}"
 REGION="${2:-${AWS_DEFAULT_REGION:-us-east-1}}"
+
+# Public address of the sign-in provider. The four services do not start without it.
+: "${OIDC_AUTHORITY:?Set OIDC_AUTHORITY, for example https://login.example.com/realms/ecommerce}"
 AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com"
 
@@ -768,6 +771,7 @@ deploy_api_services() {
                     --set service.type=ClusterIP \
                     --set serviceAccount.create=false \
                     --set serviceAccount.name=catalog \
+                    --set-string authentication.authority="${OIDC_AUTHORITY}" \
                     --set configmap.AWS__S3__BucketName="$S3_BUCKET" \
                     --set configmap.AWS__S3__Region="$REGION" \
                     --set configmap.AWS__S3__ImagePrefix="products/" \
@@ -789,6 +793,7 @@ deploy_api_services() {
                 # Deploy other services normally with ClusterIP
                 helm upgrade --install "eshopping-${chart}" "./${chart}" \
                     --namespace "$NAMESPACE" \
+                    --set-string authentication.authority="${OIDC_AUTHORITY}" \
                     --set image.registry="$ECR_REGISTRY" \
                     --set image.repository="$IMAGE_NAME" \
                     --set image.tag="latest" \

@@ -85,7 +85,7 @@ flowchart LR
 ## Gaps and suggested fixes
 
 <Aside type="caution">
-- **No authentication.** Ocelot supports `AuthenticationOptions` per route with a JWT bearer scheme. That is the natural first step for the [planned JWT work](/roadmap/).
+- **No authentication here.** The gateway forwards the `Authorization` header, and each service [checks the token](/building-blocks/authentication/). The services are reachable without the gateway, so rules only in the gateway would not protect them.
 - **Dead Discount routes.** Discount serves gRPC only, so `/Discount` routes (and the Istio discount VirtualService) point at nothing. Either remove them or add gRPC-JSON transcoding to Discount.
 - **Odd verbs.** Several read routes also allow `DELETE` (for example, `GetAllProducts`), which the downstream controllers do not implement, so they just return 404 or 405.
 - **Inconsistent route shapes.** Products are fetched by `/Catalog/GetProductById/{id}` but deleted by `/Catalog/{id}`. The k6 config also defines a `getProduct` helper as `/Catalog/{id}`, which is mapped only for DELETE; no script uses it yet.

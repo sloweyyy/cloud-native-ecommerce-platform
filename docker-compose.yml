@@ -18,6 +18,9 @@ services:
   pgadmin:
     image: dpage/pgadmin4
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+
   catalog.api:
     image: ${DOCKER_REGISTRY-}catalogapi
     build:

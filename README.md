@@ -17,7 +17,7 @@
 - **☁️ Enterprise Cloud Infrastructure** - AWS EKS with auto-scaling, multi-AZ, CloudFormation IaC, and IRSA for secure AWS access
 - **🎯 Microservices Backend** - Clean Architecture with CQRS pattern, event-driven design, and gRPC communication
 - **📊 Full Observability** - Elastic Stack, Prometheus, Grafana, Jaeger distributed tracing, and Istio service mesh
-- **🔒 Security & Compliance** - IRSA, Istio mTLS, Trivy/CodeQL scanning, secrets management (app-layer JWT auth planned)
+- **🔒 Security & Compliance** - IRSA, Istio mTLS, Trivy/CodeQL scanning, secrets management (token checks ready, not enforced yet)
 - **🎨 Advanced Admin Dashboard** - Real-time analytics, activity tracking, product management, and audit logs
 - **⚡ Developer Experience** - Nx monorepo with caching, hot reload, type-safe APIs, and E2E testing (Playwright)
 
@@ -474,7 +474,7 @@ Controllers/Endpoints → Mediator Pipeline → Commands/Queries
 
 ### Security Architecture
 
-- **Authentication**: JWT planned (no auth middleware currently wired up)
+- **Authentication**: OpenID Connect access tokens, Keycloak by default (checked by the services, not enforced yet)
 - **Authorization**: Role-based access control (RBAC)
 - **Service-to-Service**: Istio mTLS for encrypted communication
 - **Data Security**: Encryption at rest (S3, databases) and in transit (HTTPS/TLS)
@@ -558,7 +558,7 @@ for p in tests/integration/*/; do dotnet test "$p"; done  # Integration tests on
 
 ### Application Security
 
-- **JWT Authentication** (planned — not yet wired up)
+- **JWT Authentication** (token checks ready, enforcement next)
 - **Role-Based Access Control** (RBAC)
 - **Input Validation** with FluentValidation
 - **SQL Injection Prevention** via parameterized queries & ORM

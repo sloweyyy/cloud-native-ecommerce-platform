@@ -66,6 +66,9 @@ Raw Kubernetes manifests provide:
 ```bash
 cd deploy/helm
 
+# Address of the sign-in provider. The services do not start without it.
+export OIDC_AUTHORITY=https://login.example.com/realms/ecommerce
+
 # Install all components
 ./install-helm.sh
 
@@ -88,10 +91,10 @@ helm install eshopping-elasticsearch elasticsearch
 helm install eshopping-kibana kibana
 
 # Install microservices
-helm install eshopping-catalog catalog
-helm install eshopping-basket basket
-helm install eshopping-discount discount
-helm install eshopping-ordering ordering
+helm install eshopping-catalog catalog --set authentication.authority=$OIDC_AUTHORITY
+helm install eshopping-basket basket --set authentication.authority=$OIDC_AUTHORITY
+helm install eshopping-discount discount --set authentication.authority=$OIDC_AUTHORITY
+helm install eshopping-ordering ordering --set authentication.authority=$OIDC_AUTHORITY
 
 # Install API gateway
 helm install eshopping-gateway ocelotapigw
@@ -140,21 +143,24 @@ deploy/k8s/
 │   ├── databases/            # MongoDB, Redis, PostgreSQL, SQL Server (StatefulSets + PVCs)
 │   ├── messaging/            # RabbitMQ (StatefulSet + PVC)
 │   ├── storage/              # LocalStack S3 (stands in for the product-images bucket)
+│   ├── identity/             # Keycloak + realm file (no users, no passwords)
 │   ├── services/             # catalog, basket, discount (gRPC), ordering
 │   ├── gateway/              # Ocelot + ocelot.k8s.json (kept in sync with src/ by CI)
 │   └── policies/             # PodDisruptionBudgets (maxUnavailable: 1)
 ├── components/               # opt-in features
+│   ├── local-sign-in/        # test users and Keycloak admin account, only for local and CI
 │   ├── logging/              # Elasticsearch + Kibana (Serilog sink target)
 │   ├── network-policies/     # default-deny + explicit allow-list (DNS, data stores, bus, OTLP, S3)
 │   ├── ingress/              # ingress-nginx host routes: api/rabbitmq/kibana.localhost
 │   └── istio/                # sidecar injection for the namespace
 ├── overlays/
-│   ├── local/                # base + logging + network-policies + ingress   (default)
+│   ├── local/                # base + local-sign-in + logging + network-policies + ingress   (default)
 │   ├── local-istio/          # local + istio
-│   └── ci/                   # base + network-policies (smaller, without logging)
+│   └── ci/                   # base + local-sign-in + network-policies (smaller, without logging)
 ├── addons/
 │   ├── monitoring/           # Prometheus + Grafana in namespace `monitoring`
 │   └── management/           # pgAdmin + Portainer (dev only; Portainer is cluster-admin)
+├── check-sign-in-defaults.sh # fails when the base has local accounts
 ├── deploy-all.sh             # apply an overlay (+ addons/Istio) and wait for rollouts
 ├── cleanup-all.sh            # delete everything deploy-all.sh created
 ├── validate-deployment.sh    # rollouts + endpoints + end-to-end gateway smoke test
@@ -179,12 +185,25 @@ rolls the affected pods.
 > The credentials in `base/kustomization.yaml` are **development/CI-only**.
 > Production uses the Helm charts with managed AWS data stores (`deploy/terraform`).
 
+### Sign-in
+
+The base runs Keycloak without users. The pod does not start until the Secret
+`keycloak-admin` exists, with the keys `KC_BOOTSTRAP_ADMIN_USERNAME` and
+`KC_BOOTSTRAP_ADMIN_PASSWORD`. The `local` and `ci` overlays get this Secret and two
+test users from `components/local-sign-in`. Never use that component in a shared cluster.
+
+The base is set up for `http://localhost:8180`. An overlay for a shared cluster must
+change `KC_HOSTNAME`, the redirect addresses in the realm file and the
+`authentication-config` ConfigMap, and Keycloak needs its production mode and a real
+database.
+
 ### Ports and health probes
 
 | Workload | Service | Port | Probes |
 |----------|---------|------|--------|
 | Catalog / Basket / Ordering | `eshopping-<name>` | 80 → `http` (80) | startup + liveness `/health/live`, readiness `/health/ready` |
 | API gateway (Ocelot) | `eshopping-ocelotapigw` | 80 → `http` (80) | same; `ASPNETCORE_ENVIRONMENT=k8s` loads the mounted `ocelot.k8s.json` |
+| Keycloak | `eshopping-keycloak` | 8080 → `http` (8080) | `/health/started`, `/health/live` and `/health/ready` on port 9000 |
 | Discount (gRPC, h2c only) | `eshopping-discount-discount-grpc` | 8080 → `grpc` (8080), `appProtocol: grpc` | TCP (kubelet HTTP probes cannot speak h2c) |
 
 The HTTP probes rely on the `/health/live` and `/health/ready` endpoints of the
@@ -226,7 +245,7 @@ kubectl apply -k deploy/k8s/addons/monitoring   # optional
 and ships, in the same component, the allow rules each workload needs: DNS to
 kube-dns, service → own data store, publishers/consumers → RabbitMQ, Basket →
 Discount gRPC, Catalog → LocalStack/AWS S3 (443), all .NET workloads →
-Elasticsearch and the OTLP collector in `istio-system`, and gateway → the four
+Elasticsearch, Keycloak and the OTLP collector in `istio-system`, and gateway → the four
 APIs. The gateway and Kibana accept ingress from anywhere; the APIs only from the
 gateway, `istio-system` and `monitoring`. Enforcement needs a policy-capable CNI
 (Calico, Cilium, kindnet ≥ v0.24, AWS VPC CNI with network policies enabled).

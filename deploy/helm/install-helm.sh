@@ -8,6 +8,9 @@ set -e
 # Default app name
 APP_NAME="${1:-eshopping}"
 
+# Public address of the sign-in provider. The four services do not start without it.
+: "${OIDC_AUTHORITY:?Set OIDC_AUTHORITY, for example https://login.example.com/realms/ecommerce}"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -84,7 +87,7 @@ main() {
     # Install APIs
     log_info "Installing API services..."
     for api in "${apis[@]}"; do
-        install_chart "$api" "" || log_warning "$api installation failed, continuing..."
+        install_chart "$api" "--set-string authentication.authority=$OIDC_AUTHORITY" || log_warning "$api installation failed, continuing..."
     done
     echo ""
 

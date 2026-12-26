@@ -15,6 +15,7 @@ resources:
   - ../../base
 
 components:
+  - ../../components/local-sign-in
   - ../../components/logging
   - ../../components/network-policies
   - ../../components/ingress

@@ -20,4 +20,5 @@ resources:
   - gateway.yaml
   - services.yaml
   - data-stores.yaml
+  - identity.yaml
   - logging.yaml

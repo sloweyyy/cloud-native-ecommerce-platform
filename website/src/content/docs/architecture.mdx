@@ -30,7 +30,7 @@ flowchart TB
   platform -. "logs, traces" .-> obs
 ```
 
-The browser application signs users in against Azure AD B2C through MSAL (<Src path="frontend/web/host/src/auth/msal/config.ts" />). **The backend does not validate those tokens.** No service calls `AddAuthentication`, and no controller carries `[Authorize]`. Every API and the gateway also use an allow-any-origin CORS policy. JWT validation at the gateway and in the services is on the [roadmap](/roadmap/).
+The browser application signs users in against Azure AD B2C through MSAL (<Src path="frontend/web/host/src/auth/msal/config.ts" />). **The backend does not require sign-in yet.** The services can [check tokens](/building-blocks/authentication/), but no endpoint has a rule. Every API and the gateway also use an allow-any-origin CORS policy. The rules are on the [roadmap](/roadmap/).
 
 ## Solution layout
 
@@ -156,6 +156,6 @@ Events are published straight from controllers with `IPublishEndpoint.Publish`, 
 | Metrics | Istio sidecar metrics scraped by Prometheus; no app-level metrics | <span class="pill partial">mesh only</span> |
 | Validation | FluentValidation through a mediator pipeline behaviour, Ordering only | <span class="pill partial">Ordering only</span> |
 | Resilience | Polly retry for Ordering's startup migration, EF Core `EnableRetryOnFailure`, Discount migration retry loop, gRPC fallback in Basket | <span class="pill partial">partial</span> |
-| Authentication and authorization | None on the backend; MSAL in the frontend | <span class="pill gap">planned</span> |
+| Authentication and authorization | Token checks in the services, not enforced yet; MSAL in the frontend | <span class="pill gap">in progress</span> |
 | Health checks | `/health/live` and `/health/ready` in the gateway, Catalog, Basket and Ordering (<Src path="src/BuildingBlocks/Common.Api" tree />); Discount has a TCP probe | <span class="pill ok">implemented</span> |
 | Error handling | Developer exception page in Development; no ProblemDetails mapping | <span class="pill gap">gap</span> |

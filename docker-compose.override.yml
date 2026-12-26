@@ -90,6 +90,33 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - portainer_data:/data
 
+  # Sign-in server for local use. The realm file holds test users with known passwords, so the
+  # port is open only on this machine.
+  keycloak:
+    container_name: keycloak
+    restart: always
+    command: ["start-dev", "--import-realm"]
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=${KEYCLOAK_ADMIN:-admin}
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin1234}
+      # Tokens always carry the public address as issuer. The services read the keys from
+      # http://keycloak:8080, and the key address in the metadata follows the caller.
+      - KC_HOSTNAME=http://localhost:8180
+      - KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true
+      - KC_HEALTH_ENABLED=true
+      - JAVA_OPTS_KC_HEAP=-Xms128m -Xmx512m
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./deploy/k8s/components/local-sign-in/ecommerce-realm.json:/opt/keycloak/data/import/ecommerce-realm.json:ro
+    healthcheck:
+      # The image has no curl.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
   catalog.api:
     container_name: catalog.api
     environment:
@@ -102,6 +129,12 @@ services:
       - DatabaseSettings__TypesCollection=Types
       - ElasticConfiguration__Uri=${ELASTICSEARCH_URL}
       - EventBusSettings__HostAddress=${RABBITMQ_URL}
+      - Authentication__Schemes__Bearer__Authority=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__ValidIssuer=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__MetadataAddress=http://keycloak:8080/realms/ecommerce/.well-known/openid-configuration
+      - Authentication__Schemes__Bearer__RequireHttpsMetadata=false
+      - Authentication__Schemes__Bearer__ValidAudiences__0=ecommerce-api
+      - Authentication__RoleClaim=roles
       # LocalStack S3 Configuration
       - AWS_ACCESS_KEY_ID=test
       - AWS_SECRET_ACCESS_KEY=test
@@ -132,6 +165,12 @@ services:
       - GrpcSettings__DiscountUrl=http://discount.api:8080
       - EventBusSettings__HostAddress=${RABBITMQ_URL}
       - ElasticConfiguration__Uri=${ELASTICSEARCH_URL}
+      - Authentication__Schemes__Bearer__Authority=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__ValidIssuer=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__MetadataAddress=http://keycloak:8080/realms/ecommerce/.well-known/openid-configuration
+      - Authentication__Schemes__Bearer__RequireHttpsMetadata=false
+      - Authentication__Schemes__Bearer__ValidAudiences__0=ecommerce-api
+      - Authentication__RoleClaim=roles
     depends_on:
       basketdb:
         condition: service_started
@@ -148,6 +187,12 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - DatabaseSettings__ConnectionString=${POSTGRES_URL}
       - ElasticConfiguration__Uri=${ELASTICSEARCH_URL}
+      - Authentication__Schemes__Bearer__Authority=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__ValidIssuer=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__MetadataAddress=http://keycloak:8080/realms/ecommerce/.well-known/openid-configuration
+      - Authentication__Schemes__Bearer__RequireHttpsMetadata=false
+      - Authentication__Schemes__Bearer__ValidAudiences__0=ecommerce-api
+      - Authentication__RoleClaim=roles
     depends_on:
       discountdb:
         condition: service_healthy
@@ -164,6 +209,12 @@ services:
       - ConnectionStrings__OrderingConnectionString=${SQLSERVER_URL}
       - EventBusSettings__HostAddress=${RABBITMQ_URL}
       - ElasticConfiguration__Uri=${ELASTICSEARCH_URL}
+      - Authentication__Schemes__Bearer__Authority=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__ValidIssuer=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__MetadataAddress=http://keycloak:8080/realms/ecommerce/.well-known/openid-configuration
+      - Authentication__Schemes__Bearer__RequireHttpsMetadata=false
+      - Authentication__Schemes__Bearer__ValidAudiences__0=ecommerce-api
+      - Authentication__RoleClaim=roles
     depends_on:
       orderdb:
         condition: service_healthy

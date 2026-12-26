@@ -13,6 +13,7 @@ resources:
   - ../../base
 
 components:
+  - ../../components/local-sign-in
   - ../../components/network-policies
 
 # The logging component is not deployed in CI; an empty URI disables the
