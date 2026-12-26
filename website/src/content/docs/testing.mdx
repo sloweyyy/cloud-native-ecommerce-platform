@@ -61,7 +61,7 @@ The Playwright suite is not wired into CI yet.
 
 ## Backend tests
 
-`dotnet test Ecommerce.sln` runs **444 tests** (101 unit, 343 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
+`dotnet test Ecommerce.sln` runs **513 tests** (101 unit, 412 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
 
 | Project | Tests | What it covers |
 |---|---|---|
@@ -71,14 +71,14 @@ The Playwright suite is not wired into CI yet.
 | `tests/unit/Catalog.Application.Tests` | 14 | Not-found handling, paging clamps |
 | `tests/unit/Ordering.Application.Tests` | 27 | Validators, not-found handling in handlers |
 | `tests/integration/Ordering.IntegrationTests` | 16 | Migrations on a fresh and a legacy SQL Server (Testcontainers), dropped card columns, card fields from old clients and messages are ignored, fail-fast startup, readiness, consumer retries and error queue, no personal data in the logs, consumer idempotency via the MassTransit test harness |
-| `tests/integration/Catalog.IntegrationTests` | 4 | Seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
+| `tests/integration/Catalog.IntegrationTests` | 57 | Image upload and image addresses, seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
 | `tests/integration/Basket.IntegrationTests` | 44 | Prices with a fake Catalog over HTTP: false values, changes, missing answers, two requests at once. Checkout with and without card fields, readiness with Redis (Testcontainers) |
-| `tests/integration/Authentication.IntegrationTests` | 274 | A table of every endpoint and gRPC method for five callers (it finds new ones itself), public reads with bad tokens, gateway forwards the token, has no cache and no route to Discount, Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with the local realm file (Testcontainers) |
+| `tests/integration/Authentication.IntegrationTests` | 290 | A table of every endpoint and gRPC method for five callers (it finds new ones itself), public reads with bad tokens, gateway forwards the token, has no cache and no route to Discount, Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with both realm files (Testcontainers): sign-up gives only the role `customer`, also with extra fields and through the account API, password rules, locked accounts, and the check of the email address |
 | `tests/integration/Discount.IntegrationTests` | 5 | Coupons survive restart, idempotent seeding, concurrent startups, startup waits for a late database (Testcontainers PostgreSQL) |
 
 ### End-to-end smoke test
 
-<Src path="scripts/smoke/e2e.sh" /> signs in as the local customer and drives the whole system through the gateway: list and fetch products, create a basket (the discount is applied over gRPC), reject an invalid checkout with 400 while keeping the basket, check out (202), then poll Ordering until the order produced by the RabbitMQ consumer appears. It also asserts the error contracts (404 problem details, clamped paging) and the access rules (401 without a token, 403 for another user, catalog changes only for the admin).
+<Src path="scripts/smoke/e2e.sh" /> signs in as the local customer and drives the whole system through the gateway: list and fetch products, create a basket (the discount is applied over gRPC), reject an invalid checkout with 400 while keeping the basket, check out (202), then poll Ordering until the order produced by the RabbitMQ consumer appears. It also asserts the error contracts (404 problem details, clamped paging) and the access rules (401 without a token, 403 for another user, catalog changes only for the admin). At the end, a new customer signs up in Keycloak (<Src path="scripts/smoke/sign-up.sh" />), orders, sees only that order and gets 403 for everything else.
 
 ```bash
 cp .env.example .env

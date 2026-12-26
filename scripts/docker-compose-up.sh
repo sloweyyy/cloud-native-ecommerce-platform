@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Enhanced Docker Compose Startup Script
-# Starts the platform with LocalStack S3 and automatic image migration
+# Starts the platform. LocalStack creates the image bucket itself.
 
 set -e
 
@@ -22,15 +22,6 @@ echo ""
 echo -e "${BLUE}⏳ Waiting for services to initialize...${NC}"
 sleep 10
 
-# Initialize LocalStack S3
-echo ""
-echo -e "${BLUE}☁️  Initializing LocalStack S3...${NC}"
-if [ -f "scripts/init-localstack-s3.sh" ]; then
-    bash scripts/init-localstack-s3.sh ecommerce-product-images http://localhost:4566 assets/product-images
-else
-    echo -e "${YELLOW}⚠️  init-localstack-s3.sh not found, skipping S3 initialization${NC}"
-fi
-
 # Wait for Catalog API
 echo ""
 echo -e "${BLUE}⏳ Waiting for Catalog API to be ready...${NC}"
@@ -44,15 +35,6 @@ for i in {1..30}; do
     fi
     sleep 2
 done
-
-# Run migration
-echo ""
-echo -e "${BLUE}🔄 Migrating product images to LocalStack S3...${NC}"
-if [ -f "scripts/migrate-images-to-localstack.sh" ]; then
-    bash scripts/migrate-images-to-localstack.sh http://localhost:8000 http://localhost:4566
-else
-    echo -e "${YELLOW}⚠️  migrate-images-to-localstack.sh not found, skipping migration${NC}"
-fi
 
 # Display service information
 echo ""

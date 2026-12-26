@@ -50,20 +50,17 @@ describe('basket inputs', () => {
     });
   });
 
-  it('fills the discount and keeps the custom message', () => {
+  it('drops names and prices and keeps the custom message', () => {
     const line = {
       Quantity: 1,
-      Price: 5,
-      OriginalPrice: 5,
       ProductId: 'p1',
-      ProductName: 'Lamp',
     };
     expect(
-      addToCartInput.parse({ UserName: 'john', Items: [line] }).Items[0]
-    ).toEqual({
-      ...line,
-      DiscountAmount: 0,
-    });
+      addToCartInput.parse({
+        UserName: 'john',
+        Items: [{ ...line, Price: 5, ProductName: 'Lamp' }],
+      }).Items[0]
+    ).toEqual(line);
     const result = addToCartInput.safeParse({
       UserName: '',
       Items: [{ ...line, Quantity: 1.5 }],

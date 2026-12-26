@@ -2,12 +2,51 @@
   "realm": "ecommerce",
   "enabled": true,
   "displayName": "E-commerce",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "verifyEmail": "${REALM_VERIFY_EMAIL:true}",
   "editUsernameAllowed": false,
   "resetPasswordAllowed": false,
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
+  "passwordPolicy": "length(12) and maxLength(128) and notUsername(undefined) and notEmail(undefined)",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 10,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "smtpServer": {
+    "host": "${REALM_SMTP_HOST:}",
+    "port": "${REALM_SMTP_PORT:587}",
+    "from": "${REALM_SMTP_FROM:no-reply@example.com}",
+    "starttls": "${REALM_SMTP_STARTTLS:true}",
+    "auth": "${REALM_SMTP_AUTH:true}",
+    "user": "${REALM_SMTP_USER:}",
+    "password": "${REALM_SMTP_PASSWORD:}"
+  },
+  "defaultRole": {
+    "name": "default-roles-ecommerce",
+    "composite": true
+  },
   "roles": {
+    "realm": [
+      {
+        "name": "default-roles-ecommerce",
+        "description": "Every new account gets these roles. Never add admin or a realm-management role here.",
+        "composite": true,
+        "composites": {
+          "client": {
+            "account": [
+              "manage-account",
+              "view-profile"
+            ],
+            "ecommerce-api": [
+              "customer"
+            ]
+          }
+        }
+      }
+    ],
     "client": {
       "ecommerce-api": [
         {

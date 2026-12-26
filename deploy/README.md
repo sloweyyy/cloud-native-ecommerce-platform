@@ -319,6 +319,12 @@ The base runs Keycloak without users. The pod does not start until the Secret
 `KC_BOOTSTRAP_ADMIN_PASSWORD`. The `local` and `ci` overlays get this Secret and two
 test users from `components/local-sign-in`. Never use that component in a shared cluster.
 
+Visitors can create a customer account. In the base they must confirm their email address
+(`REALM_VERIFY_EMAIL=true` in the `keycloak-config` ConfigMap), so Keycloak needs a mail
+server: create the Secret `keycloak-smtp` with the `REALM_SMTP_*` keys. The `local` and `ci`
+overlays turn the check off. The keys, and the steps for a Keycloak that already has the
+realm, are on the page "Sign-in" of the documentation.
+
 The base is set up for `http://localhost:8180`. An overlay for a shared cluster must
 change `KC_HOSTNAME`, the redirect addresses in the realm file and the
 `authentication-config` ConfigMap, and Keycloak needs its production mode and a real

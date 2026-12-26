@@ -34,6 +34,8 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 | Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
 | Coupons can make an order free | A coupon that is larger than the price of a product gives a price of 0, and Ordering accepts a total of 0 |
 | mTLS permissive only; Ordering outside the mesh | No `PeerAuthentication` in <Src path="deploy/istio" tree />; `sidecar.istio.io/inject: "false"` for Ordering |
+| Customer accounts are not permanent | Keycloak in Compose and Kubernetes uses its embedded database. [New accounts](/building-blocks/authentication/#where-the-accounts-are) are lost with the container |
+| Email addresses are not checked locally | `REALM_VERIFY_EMAIL` is `false` without a mail server, see [what is not protected](/building-blocks/authentication/#check-of-the-email-address). There is no CAPTCHA and no "forgot password" link in any environment |
 | Development credentials in the repo | <Src path=".env.example" />, <Src path="deploy/k8s/secrets.yaml" /> |
 
 ## Operability

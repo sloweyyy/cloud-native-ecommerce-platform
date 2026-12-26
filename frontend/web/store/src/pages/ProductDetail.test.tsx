@@ -137,17 +137,47 @@ describe('ProductDetail', () => {
       expect(quantity).toHaveValue('100');
     });
 
+    it('says that the cart has too many products', async () => {
+      mockAuth.user = { sub: 's1' };
+      mockAuth.isAuthenticated = true;
+      await addToCart([], [400, { code: 'too-many-products' }]);
+      expect(
+        await screen.findByText(
+          'Your cart can have 50 different products. Remove one first.'
+        )
+      ).toBeInTheDocument();
+    });
+
     it.each([
       ['p1', 'This product is no longer available.'],
       ['p2', /A product in your cart is no longer available/],
     ])('says that product %s is gone', async (id, text) => {
       mockAuth.user = { sub: 's1' };
       mockAuth.isAuthenticated = true;
-      await addToCart([], [
-        400,
-        { code: 'product-unavailable', productIds: [id] },
-      ]);
+      await addToCart(
+        [],
+        [400, { code: 'product-unavailable', productIds: [id] }]
+      );
       expect(await screen.findByText(text)).toBeInTheDocument();
+    });
+
+    it('saves nothing when the cart cannot be loaded', async () => {
+      mockAuth.user = { sub: 's1' };
+      mockAuth.isAuthenticated = true;
+      api.onGet(/GetProductById/).reply(200, product);
+      api.onGet(/GetBasket/).reply(500);
+      api.onPost(/CreateBasket/).reply(200, { userName: 's1', items: [] });
+      renderPage();
+      const buttons = await screen.findAllByRole('button', {
+        name: /add to cart/i,
+      });
+      fireEvent.click(buttons[0]);
+
+      const text = await screen.findByText(
+        /added to cart!|couldn't load your cart/
+      );
+      expect(basketCalls().map(({ method }) => method)).toEqual(['get']);
+      expect(text).toHaveTextContent("We couldn't load your cart");
     });
 
     it('saves the basket under the sub claim', async () => {
@@ -156,7 +186,11 @@ describe('ProductDetail', () => {
       await addToCart();
       await waitFor(() => expect(basketCalls()).toHaveLength(2));
       expect(basketCalls()[0].url).toMatch(/GetBasket\/s1$/);
-      expect(JSON.parse(basketCalls()[1].data).UserName).toBe('s1');
+      // The API takes the name and the price from the catalog.
+      expect(JSON.parse(basketCalls()[1].data)).toEqual({
+        UserName: 's1',
+        Items: [{ ProductId: 'p1', Quantity: 1 }],
+      });
       expect(mockAuth.login).not.toHaveBeenCalled();
     });
   });
