@@ -55,6 +55,10 @@ configMapGenerator:
   - name: keycloak-realm
     files:
       - identity/ecommerce-realm.json
+  # A new account must confirm its email address. components/local-sign-in turns this off.
+  - name: keycloak-config
+    literals:
+      - REALM_VERIFY_EMAIL=true
   - name: catalog-config
     literals:
       - ASPNETCORE_ENVIRONMENT=Development

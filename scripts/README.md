@@ -11,7 +11,7 @@ Utility scripts organized by purpose. All scripts should be run from the **proje
 | `access/` | Service access portals | `access-services.sh`, `access-services-aws-smart.sh` |
 | `debug/` | Debugging utilities | `check-logs.sh`, `database-access.sh` |
 | `monitoring/` | Observability setup | Grafana, Prometheus health checks and setup |
-| `smoke/` | End-to-end smoke tests | `e2e.sh` (catalog → basket → checkout → order through the gateway) |
+| `smoke/` | End-to-end smoke tests | `e2e.sh` (catalog → basket → checkout → order through the gateway), `sign-in.sh` and `sign-up.sh` (local Keycloak) |
 
 ## Quick Reference
 

@@ -67,6 +67,15 @@ spec:
             - name: management
               containerPort: 9000
               protocol: TCP
+          # REALM_* settings fill the placeholders in the realm file, only when the realm is created.
+          # The Secret has the REALM_SMTP_* values of the mail server. It is optional, but nobody
+          # can finish the sign-up without it while REALM_VERIFY_EMAIL is true.
+          envFrom:
+            - configMapRef:
+                name: keycloak-config
+            - secretRef:
+                name: keycloak-smtp
+                optional: true
           env:
             - name: KC_BOOTSTRAP_ADMIN_USERNAME
               valueFrom:

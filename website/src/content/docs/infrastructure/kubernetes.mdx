@@ -54,7 +54,7 @@ Each service, datastore and tool has its own chart. Every chart has the standard
 | `localstack`, `pgadmin`, `portainer` | Dev tooling | |
 | <Src path="deploy/helm/prometheus/prometheus-values.yaml" /> | Values only | For the community Prometheus chart |
 
-The four API charts need `authentication.authority`, the address of the [sign-in provider](/building-blocks/authentication/). There is no chart for Keycloak.
+The four API charts need `authentication.authority`, the address of the [sign-in provider](/building-blocks/authentication/). There is no chart for Keycloak. A Keycloak of your own needs [the settings for new accounts](/building-blocks/authentication/#a-keycloak-that-already-has-the-realm).
 
 Configuration reaches the pods through a per-chart ConfigMap. `values.yaml` lists which keys become environment variables, for example `DatabaseSettings__ConnectionString` and `EventBusSettings__HostAddress`. Images default to `repository: catalogapi, tag: latest`. The CD workflow overrides `image.registry` with the ECR registry.
 

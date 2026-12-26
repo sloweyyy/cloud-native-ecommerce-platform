@@ -104,6 +104,8 @@ services:
       - KC_HOSTNAME=http://localhost:8180
       - KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true
       - KC_HEALTH_ENABLED=true
+      # There is no mail server here. The realm file asks for a check of the address when this is not set.
+      - REALM_VERIFY_EMAIL=false
       - JAVA_OPTS_KC_HEAP=-Xms128m -Xmx512m
     ports:
       - "127.0.0.1:8180:8080"
