@@ -18,7 +18,7 @@ namespace Common.Api.Tests;
 /// <summary>The real logger of the services, with an HTTP server in place of Elasticsearch.</summary>
 public class ElasticsearchLogTests
 {
-    private const string Password = "S3cret-of-elastic";
+    private static readonly string Password = Guid.NewGuid().ToString("N");
 
     [Fact]
     public async Task Log_line_has_the_documented_fields_and_no_password()
