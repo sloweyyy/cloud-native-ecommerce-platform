@@ -1,7 +1,6 @@
 #!/bin/bash
 
 # Push existing k6 JSON results to Prometheus PushGateway (no test execution)
-# NOTE: Always use AWS Gateway for all test runs. Do NOT use local port-forwards.
 # Usage: ./push-only.sh <json-file> <test-name>
 # Example: ./push-only.sh /tmp/k6-spike.json spike
 

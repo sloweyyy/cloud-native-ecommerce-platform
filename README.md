@@ -17,7 +17,7 @@
 - **☁️ Enterprise Cloud Infrastructure** - AWS EKS with auto-scaling, multi-AZ, CloudFormation IaC, and IRSA for secure AWS access
 - **🎯 Microservices Backend** - Clean Architecture with CQRS pattern, event-driven design, and gRPC communication
 - **📊 Full Observability** - Elastic Stack, Prometheus, Grafana, Jaeger distributed tracing, and Istio service mesh
-- **🔒 Security & Compliance** - IRSA, Istio mTLS, Trivy/CodeQL scanning, secrets management (sign-in required by Basket and Ordering)
+- **🔒 Security & Compliance** - IRSA, Istio mTLS, Trivy/CodeQL scanning, secrets management (sign-in required, except for reading the catalog)
 - **🎨 Advanced Admin Dashboard** - Real-time analytics, activity tracking, product management, and audit logs
 - **⚡ Developer Experience** - Nx monorepo with caching, hot reload, type-safe APIs, and E2E testing (Playwright)
 
@@ -95,7 +95,6 @@ graph TB
 
     Gateway --> Catalog
     Gateway --> Basket
-    Gateway --> Discount
     Gateway --> Ordering
 
     Catalog --> CatalogDB
@@ -474,7 +473,7 @@ Controllers/Endpoints → Mediator Pipeline → Commands/Queries
 
 ### Security Architecture
 
-- **Authentication**: OpenID Connect access tokens, Keycloak by default (required by Basket and Ordering, not yet by Catalog and Discount)
+- **Authentication**: OpenID Connect access tokens, Keycloak by default (required by all services, except for reading the catalog)
 - **Authorization**: Role-based access control (RBAC)
 - **Service-to-Service**: Istio mTLS for encrypted communication
 - **Data Security**: Encryption at rest (S3, databases) and in transit (HTTPS/TLS)
@@ -553,6 +552,7 @@ for p in tests/integration/*/; do dotnet test "$p"; done  # Integration tests on
 
 - Pre-built Postman collections for all services
 - Located in: [tools/postman/](tools/postman/)
+- Run **Sign in as customer** first. It saves a token for five minutes in the collection variables. The addresses are variables too
 
 ## 🔒 Security
 

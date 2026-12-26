@@ -30,7 +30,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| Catalog and Discount do not require sign-in | They [check tokens](/building-blocks/authentication/), but no endpoint has a rule yet. The k6 scripts and the Postman requests send no token, so their Basket and Ordering calls get 401 |
+| Image upload trusts the client | `UploadProductImage` checks the file extension and 5 MB, but not the content or the `Content-Type` |
 | CORS allows any origin | `AllowAnyOrigin()` in every `Program.cs` and the gateway |
 | Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
 | Basket trusts client prices | `ShoppingCartItem.Price` comes from the request body |
@@ -43,15 +43,16 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 |---|---|
 | No app-level metrics | Business dashboards query `revenue_total` and similar series that nothing emits |
 | Traces break at RabbitMQ | MassTransit activity source not registered |
-| NetworkPolicies and PDBs are not applied, and would break things if they were | `default-deny` with no allow rules; `minAvailable: 1` with 1 replica |
+| No NetworkPolicies with Helm or Istio | Only the `local` and `ci` overlays use <Src path="deploy/k8s/components/network-policies" tree />. Without them, every pod can read coupons from Discount |
 | Logs go to two different products | Compose, Helm and Kubernetes run Elasticsearch 8.19.27; Terraform on AWS uses OpenSearch 2.11 |
 
 ## Delivery
 
 | Gap | Evidence |
 |---|---|
-| Test gates are soft in CI | 273 backend tests exist, but the CI integration job is still `continue-on-error` |
+| Backend coverage is below its minimum | About 39% of lines, minimum 60%. CI shows a warning and does not block on it |
+| kube-score findings do not block | The manifests have critical findings, for example no read-only root file system. CI shows a warning with the list |
+| The Terraform plan cannot run on PRs | The repository has no AWS credentials for the `plan` job, so the job fails |
 | Security scans and CD smoke test never block | `exit-code: 0`, `fail-build: false`, smoke test exits 0 when the LB is not ready |
 | Two IaC paths that disagree | Terraform provisions managed data stores; CD deploys in-cluster databases with Helm; resource names differ |
 | Terraform state is local | Backend block commented out in <Src path="deploy/terraform/backend.tf" /> |
-| Dead gateway routes | `/Discount` REST routes and the Istio discount VirtualService target a gRPC-only service |

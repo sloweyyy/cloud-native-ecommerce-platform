@@ -5,8 +5,6 @@
 export const API_CONFIG = {
   ORDER: {
     BASE: '/Order',
-    GET_ORDERS: (userName: string) => `/Order/GetOrdersByUserName/${userName}`,
-    UPDATE_ORDER: '/Order/UpdateOrder',
     DELETE_ORDER: (id: number) => `/Order/${id}`,
   },
   USER: {

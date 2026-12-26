@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Authentication.IntegrationTests;
 
-/// <summary>The gateway in front of Basket and Ordering: it forwards the token and caches nothing.</summary>
+/// <summary>The gateway in front of the services: it forwards the token and caches nothing of one user.</summary>
 public class GatewayAccessTests
 {
     // The gateway loads the first file. The others are for Kubernetes and Helm.
@@ -29,6 +29,16 @@ public class GatewayAccessTests
         // The admin app reads the orders of all customers here.
         routes.ShouldContain(route => (string)route["UpstreamPathTemplate"]! == "/Order" &&
                                       route["UpstreamHttpMethod"]!.AsArray().Any(method => (string)method! == "GET"));
+    }
+
+    [Theory]
+    [MemberData(nameof(RouteFiles))]
+    public void No_route_leads_to_Discount(string file)
+    {
+        File.ReadAllText($"routes/{file}").ShouldNotContain("discount", Case.Insensitive);
+        // GET is public in Catalog. The other methods have their own routes.
+        Routes(file, "/Catalog/Get").ShouldAllBe(route => route["UpstreamHttpMethod"]!.AsArray().Count == 1 &&
+                                                          (string)route["UpstreamHttpMethod"]![0]! == "GET");
     }
 
     [Fact]
@@ -62,11 +72,12 @@ public class GatewayAccessTests
         });
         using var client = gateway.CreateClient();
 
-        var calls = Routes("Development.json").SelectMany(route => route["UpstreamHttpMethod"]!.AsArray()
+        var calls = Routes("Development.json", "/").SelectMany(route => route["UpstreamHttpMethod"]!.AsArray()
             .Select(method => (Method: (string)method!, Path: ((string)route["UpstreamPathTemplate"]!)
-                .Replace("{userName}", "alice").Replace("{id}", "1")))).ToList();
+                .Replace("{userName}", "alice").Replace("{id}", "1").Replace("{brand}", "b").Replace("{productName}", "p")))).ToList();
         calls.ShouldContain(("GET", "/Activity"));
         calls.ShouldContain(("GET", "/Basket/GetBasket/alice"));
+        calls.ShouldContain(("POST", "/Catalog/CreateProduct"));
         foreach (var (method, path) in calls)
             foreach (var user in new[] { "first", "second", null })
             {
@@ -77,13 +88,14 @@ public class GatewayAccessTests
             }
     }
 
-    private static List<JsonNode> Routes(string file)
+    private static List<JsonNode> Routes(string file, params string[] prefixes)
     {
+        if (prefixes.Length == 0) prefixes = ["/Basket", "/Order", "/Activity"];
         var text = File.ReadAllText($"routes/{file}");
         if (file.EndsWith(".yaml")) text = text[text.IndexOf('{', text.IndexOf("ocelot.k8s.json: |", StringComparison.Ordinal))..];
         return JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!
             ["Routes"]!.AsArray()
-            .Where(route => new[] { "/Basket", "/Order", "/Activity" }
+            .Where(route => prefixes
                 .Any(name => ((string)route!["UpstreamPathTemplate"]!).StartsWith(name, StringComparison.OrdinalIgnoreCase)))
             .Select(route => route!).ToList();
     }

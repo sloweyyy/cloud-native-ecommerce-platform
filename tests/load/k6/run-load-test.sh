@@ -16,9 +16,9 @@ log_info() { echo -e "${GREEN}[INFO]${NC} $1"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_warning() { echo -e "${YELLOW}[WARNING]${NC} $1"; }
 
-# Always use AWS Gateway for all test runs
+# Always use the API gateway
 USE_GATEWAY=true
-GATEWAY_URL="${AWS_GATEWAY_URL:-"http://localhost:8010"}"
+GATEWAY_URL="${GATEWAY_URL:-${AWS_GATEWAY_URL:-"http://localhost:8010"}}"
 PROMETHEUS_URL="${PROMETHEUS_URL:-http://localhost:9090}"
 TEST_TYPE="${1:-stress}"
 
@@ -59,8 +59,8 @@ echo ""
 # Get script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Always use AWS Gateway, skip port-forwards
-log_info "Using AWS API Gateway (no port-forward needed)"
+# No port-forwards to the services
+log_info "Using the API gateway (no port-forward to the services needed)"
 log_info "Gateway: $GATEWAY_URL"
 export GATEWAY_URL
 echo ""

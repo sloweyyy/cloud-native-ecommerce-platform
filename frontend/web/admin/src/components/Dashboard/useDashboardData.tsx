@@ -2,8 +2,6 @@ import { useMemo } from 'react';
 import { useGetAllProducts } from '../../services/products';
 import { useGetAllOrders } from '../../services/orders';
 import { useGetRecentActivities } from '../../services/activities';
-import { useAuth } from '@ecommerce-platform/auth-provider';
-import type { Order } from '../../services/orders';
 import type { IconType } from '../shared/utils/iconUtils';
 
 type StatisticItem = {
@@ -11,7 +9,6 @@ type StatisticItem = {
   value: number | string;
   iconType: IconType;
   loading: boolean;
-  precision?: number;
 };
 
 type RecentActivityItem = {
@@ -32,18 +29,15 @@ export function useDashboardData(): {
   isLoadingActivities: boolean;
   activitiesFailed: boolean;
   hasError: boolean;
+  error: unknown;
   isRetrying: boolean;
   retryFailed: () => void;
 } {
-  const { user } = useAuth();
-
   const productsQuery = useGetAllProducts({ pageIndex: 1, pageSize: 1 });
   const { data: productsData, isLoading: isLoadingProducts } = productsQuery;
 
-  const ordersQuery = useGetAllOrders(user?.sub ?? '', {
-    enabled: !!user,
-  });
-  const { data: orders = [], isLoading: isLoadingOrders } = ordersQuery;
+  const ordersQuery = useGetAllOrders({ pageIndex: 0, pageSize: 10 });
+  const { data: ordersData, isLoading: isLoadingOrders } = ordersQuery;
 
   const activitiesQuery = useGetRecentActivities({
     pageSize: 10,
@@ -53,7 +47,7 @@ export function useDashboardData(): {
     activitiesQuery;
 
   const productsFailed = productsQuery.isError && !productsData;
-  const ordersFailed = ordersQuery.isError && !ordersQuery.data;
+  const ordersFailed = ordersQuery.isError && !ordersData;
   const activitiesFailed = activitiesQuery.isError && !activitiesData;
 
   function retryFailed() {
@@ -62,15 +56,16 @@ export function useDashboardData(): {
     if (activitiesFailed) activitiesQuery.refetch();
   }
 
+  // An error other than a 403 comes first, because trying again can help there.
+  const errors = [
+    productsFailed && productsQuery.error,
+    ordersFailed && ordersQuery.error,
+    activitiesFailed && activitiesQuery.error,
+  ].filter(Boolean) as { statusCode?: number }[];
+  const error = errors.find((e) => e.statusCode !== 403) ?? errors[0];
+
   const totalProducts = productsData?.count || 0;
-  const totalOrders = orders.length;
-  const totalRevenue = orders.reduce(
-    (sum: number, order: Order) => sum + (order.totalPrice || 0),
-    0
-  );
-  const uniqueUsers = new Set(
-    orders.map((order: Order) => order.userName).filter(Boolean)
-  ).size;
+  const totalOrders = ordersData?.totalCount || 0;
 
   const statistics = useMemo(
     () => [
@@ -86,25 +81,10 @@ export function useDashboardData(): {
         iconType: 'orders' as const,
         loading: isLoadingOrders,
       },
-      {
-        title: 'Total Revenue',
-        value: ordersFailed ? UNKNOWN : totalRevenue,
-        iconType: 'revenue' as const,
-        precision: 2,
-        loading: isLoadingOrders,
-      },
-      {
-        title: 'Active Users',
-        value: ordersFailed ? UNKNOWN : uniqueUsers,
-        iconType: 'users' as const,
-        loading: isLoadingOrders,
-      },
     ],
     [
       totalProducts,
       totalOrders,
-      totalRevenue,
-      uniqueUsers,
       isLoadingProducts,
       isLoadingOrders,
       productsFailed,
@@ -132,7 +112,8 @@ export function useDashboardData(): {
     recentActivities,
     isLoadingActivities,
     activitiesFailed,
-    hasError: productsFailed || ordersFailed || activitiesFailed,
+    hasError: errors.length > 0,
+    error,
     isRetrying:
       (productsFailed && productsQuery.isFetching) ||
       (ordersFailed && ordersQuery.isFetching) ||

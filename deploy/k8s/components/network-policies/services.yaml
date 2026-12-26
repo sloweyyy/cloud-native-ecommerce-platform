@@ -151,7 +151,7 @@ spec:
         - protocol: TCP
           port: 4317
 ---
-# Discount gRPC: called by Basket (gRPC) and routed by the gateway; uses PostgreSQL
+# Discount gRPC: called only by Basket; uses PostgreSQL. The gateway must not reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -168,9 +168,6 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: basket
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: ocelotapigw
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: istio-system

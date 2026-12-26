@@ -1,6 +1,6 @@
-import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { getEndpoint, createTags, getTestableServices } from './config.js';
+import { createTags, getTestableServices } from './config.js';
+import { AUTH_THRESHOLDS, readService, signInUsers } from './auth.js';
 
 /**
  * Verify Failures Test - Quick test to generate some failures for dashboard verification
@@ -14,6 +14,7 @@ export let options = {
     { duration: '30s', target: 0 },
   ],
   thresholds: {
+    ...AUTH_THRESHOLDS,
     'http_req_duration': ['p(95)<5000'],
     'http_req_failed': ['rate<0.50'], // Allow up to 50% failures for testing
   },
@@ -22,25 +23,18 @@ export let options = {
   batchPerHost: 10,
 };
 
-export default function () {
+export function setup() {
+  return signInUsers('customer');
+}
+
+export default function (data) {
   const services = getTestableServices();
   const serviceName = services[Math.floor(Math.random() * services.length)];
 
-  let url;
-  if (serviceName === 'catalog') {
-    url = getEndpoint('catalog', 'getAllProducts');
-  } else if (serviceName === 'basket') {
-    url = getEndpoint('basket', 'getBasket', 'failtest');
-  } else if (serviceName === 'ordering') {
-    url = getEndpoint('ordering', 'getOrders', 'failtest');
-  }
-
-  const response = http.get(url, {
-    tags: createTags(serviceName, 'verify'),
-  });
+  const response = readService(serviceName, data, createTags(serviceName, 'verify'));
 
   check(response, {
-    'status is 2xx or 404': (r) => (r.status >= 200 && r.status < 300) || r.status === 404,
+    'status is 200': (r) => r.status === 200,
     'response time < 5s': (r) => r.timings.duration < 5000,
   });
 
