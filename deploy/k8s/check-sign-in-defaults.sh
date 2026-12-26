@@ -18,6 +18,9 @@ for word in '"users"' '"credentials"' local-only ecommerce-scripts '"directAcces
 done
 grep -qF '"ecommerce-web"' <<< "${base}" || { echo "FAIL: the base has no realm file" >&2; exit 1; }
 
+grep -qF 'REALM_VERIFY_EMAIL: "true"' <<< "${base}" ||
+  { echo "FAIL: the base does not check the email address of a new account" >&2; exit 1; }
+
 if grep -nE -- "${FORBIDDEN}" <<< "${base}"; then
   echo "FAIL: the rendered base has local sign-in data (see the lines above)" >&2
   exit 1
