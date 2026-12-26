@@ -223,14 +223,14 @@ setup_port_forwards() {
         log_warning "  ✗ Catalog may not be ready"
     fi
 
-    if curl -s -o /dev/null -w "%{http_code}" http://localhost:8082/api/v1/Basket/GetBasket/testuser | grep -qE "(200|204)"; then
+    if curl -s -o /dev/null -w "%{http_code}" http://localhost:8082/health/ready | grep -q "200"; then
         log_info "  ✓ Basket is accessible"
     else
         log_warning "  ✗ Basket may not be ready"
     fi
 
-    ORDERING_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:8083/api/v1/Order/testuser 2>&1 || echo "000")
-    if [[ "$ORDERING_STATUS" =~ ^(200|404)$ ]]; then
+    ORDERING_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:8083/health/ready 2>&1 || echo "000")
+    if [[ "$ORDERING_STATUS" == "200" ]]; then
         log_info "  ✓ Ordering is accessible (HTTP $ORDERING_STATUS)"
     else
         log_error "  ✗ Ordering is NOT accessible (HTTP $ORDERING_STATUS)"
@@ -288,8 +288,8 @@ display_info() {
     echo ""
     log_info "Service Endpoints:"
     echo "  • Catalog:    http://localhost:8081/api/v1/Catalog/GetAllProducts"
-    echo "  • Basket:     http://localhost:8082/api/v1/Basket/GetBasket/testuser"
-    echo "  • Ordering:   http://localhost:8083/api/v1/Activity"
+    echo "  • Basket:     http://localhost:8082/health/ready (the API needs sign-in)"
+    echo "  • Ordering:   http://localhost:8083/health/ready (the API needs sign-in)"
     echo "  • Discount:   http://localhost:8084/api/v1/Discount"
     echo ""
     log_info "Monitoring Dashboards:"
@@ -302,7 +302,7 @@ display_info() {
     echo "       ./tests/load/k6/push-metrics.sh"
     echo ""
     echo "  2. Run individual test:"
-    echo "       ./k6 run tests/load/k6/catalog-test.js"
+    echo "       k6 run tests/load/k6/catalog-test.js"
     echo ""
     echo "  3. View metrics in Prometheus:"
     echo "       Query: k6_http_req_duration_avg"

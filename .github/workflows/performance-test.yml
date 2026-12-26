@@ -1,5 +1,6 @@
 name: Performance Testing (K6)
 
+# Run on demand only. There is no schedule.
 on:
   workflow_dispatch:
     inputs:
@@ -14,15 +15,9 @@ on:
           - stress
           - spike
           - soak
-      target_url:
-        description: 'Target gateway URL (leave empty for default)'
-        required: false
-        type: string
-  # Run on demand only. The full-stack smoke test needs a real environment
-  # (MONGODB_URL / REDIS_URL / SQLSERVER_URL connection strings, a SQL Server
-  # container for ordering, and the discount service) that this workflow does
-  # not yet provision, so the weekly `schedule` only produced recurring red on
-  # main. Re-add the cron once the service/DB wiring below is complete.
+
+permissions:
+  contents: read
 
 concurrency:
   group: perf-test
@@ -30,29 +25,12 @@ concurrency:
 
 jobs:
   k6-test:
-    name: K6 ${{ github.event.inputs.test_type || 'smoke' }} test
+    name: K6 ${{ inputs.test_type }} test
     runs-on: ubuntu-latest
-    services:
-      redis:
-        image: redis:alpine
-        ports:
-          - 6379:6379
-      postgres:
-        image: postgres:13
-        env:
-          POSTGRES_DB: discountdb
-          POSTGRES_USER: admin
-          POSTGRES_PASSWORD: ${{ secrets.TEST_DB_PASSWORD || 'ci-test-password-only' }}
-        ports:
-          - 5432:5432
-      mongodb:
-        image: mongo:latest
-        ports:
-          - 27017:27017
-      rabbitmq:
-        image: rabbitmq:3-management-alpine
-        ports:
-          - 5672:5672
+    timeout-minutes: 45
+    env:
+      COMPOSE_ENV_FILES: .env.example
+      LOG_DIR: ${{ github.workspace }}/service-logs
 
     steps:
       - uses: actions/checkout@v7
@@ -68,43 +46,65 @@ jobs:
         # with "keyserver receive failed: No data", breaking every scheduled run.
         uses: grafana/setup-k6-action@v1
 
-      - name: Build and start services
+      # The same databases, passwords and Keycloak realm as in local development.
+      - name: Start databases and Keycloak
+        run: docker compose up -d --wait --wait-timeout 300 catalogdb basketdb orderdb rabbitmq keycloak
+
+      - name: Build services
+        run: dotnet build Ecommerce.sln --configuration Release
+
+      - name: Start services
+        env:
+          # The gateway has its routes in ocelot.Development.json.
+          ASPNETCORE_ENVIRONMENT: Development
+          Authentication__Schemes__Bearer__Authority: http://localhost:8180/realms/ecommerce
+          Authentication__Schemes__Bearer__RequireHttpsMetadata: 'false'
+          Authentication__Schemes__Bearer__ValidAudiences__0: ecommerce-api
+          Authentication__RoleClaim: roles
+          # Empty: no Elasticsearch here, so the services log only to the console.
+          ElasticConfiguration__Uri: ''
+          DatabaseSettings__DatabaseName: CatalogDb
+          USE_LOCALSTACK: 'true'
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
         run: |
-          dotnet build Ecommerce.sln --configuration Release
+          mkdir -p "$LOG_DIR"
+          # The connection strings and the gateway routes use these names.
+          echo "127.0.0.1 host.docker.internal catalogdb basketdb orderdb rabbitmq" | sudo tee -a /etc/hosts
 
-          # Start the microservices and gateway in background subshells. Each cd
-          # is scoped to its own subshell so it never moves the parent shell out
-          # of the repo root. The previous `cd X && dotnet run & cd ../../..`
-          # pattern ran the foreground `cd ../../..` in the parent shell, walking
-          # it above the repo, so every service after the first (and the gateway)
-          # failed with "No such file or directory" and never started.
-          ( cd src/Services/Catalog/Catalog.API && dotnet run --configuration Release --no-build --urls "http://0.0.0.0:8001" ) &
-          ( cd src/Services/Basket/Basket.API && dotnet run --configuration Release --no-build --urls "http://0.0.0.0:8002" ) &
-          ( cd src/Services/Ordering/Ordering.API && dotnet run --configuration Release --no-build --urls "http://0.0.0.0:8004" ) &
+          setting() { docker compose config --environment | sed -n "s/^$1=//p"; }
+          DatabaseSettings__ConnectionString="$(setting MONGODB_URL)"
+          CacheSettings__ConnectionString="$(setting REDIS_URL)"
+          ConnectionStrings__OrderingConnectionString="$(setting SQLSERVER_URL)"
+          EventBusSettings__HostAddress="$(setting RABBITMQ_URL)"
+          export DatabaseSettings__ConnectionString CacheSettings__ConnectionString
+          export ConnectionStrings__OrderingConnectionString EventBusSettings__HostAddress
 
-          # Start API Gateway
-          ( cd src/ApiGateways/Ocelot.ApiGateway && dotnet run --configuration Release --no-build --urls "http://0.0.0.0:8010" ) &
+          # Each cd stays in its own subshell. The ports are those of the gateway routes.
+          start() {
+            ( cd "$1" && exec dotnet run --configuration Release --no-build --no-launch-profile \
+                --urls "http://0.0.0.0:$2" ) > "$LOG_DIR/$(basename "$1").log" 2>&1 &
+          }
+          start src/Services/Catalog/Catalog.API 8000
+          start src/Services/Basket/Basket.API 8001
+          start src/Services/Ordering/Ordering.API 8003
+          start src/ApiGateways/Ocelot.ApiGateway 8010
 
-          # Wait until the gateway is ready.
-          echo "Waiting for API gateway to accept connections..."
-          gateway_up=false
-          for i in $(seq 1 45); do
-            if curl -sf -o /dev/null "http://localhost:8010/health/ready"; then
-              gateway_up=true
-              echo "Gateway responding after attempt ${i}."
-              break
-            fi
-            sleep 2
-          done
-          if [ "$gateway_up" != "true" ]; then
-            echo "::error::API gateway did not start within the timeout window"
+          for port in 8000 8001 8003 8010; do
+            for attempt in $(seq 1 90); do
+              if curl -sf -o /dev/null --max-time 5 "http://localhost:$port/health/ready"; then
+                echo "Port $port is ready after attempt $attempt."
+                continue 2
+              fi
+              sleep 2
+            done
+            echo "::error::The service on port $port did not start"
             exit 1
-          fi
+          done
 
       - name: Run K6 test
         env:
-          TEST_TYPE: ${{ github.event.inputs.test_type || 'smoke' }}
-          AWS_GATEWAY_URL: ${{ github.event.inputs.target_url || 'http://localhost:8010' }}
+          TEST_TYPE: ${{ inputs.test_type }}
         run: |
           cd tests/load/k6
           # Map the requested test type to the script that actually exists in
@@ -119,27 +119,47 @@ jobs:
           echo "Running k6 script '$SCRIPT' (test type: $TEST_TYPE)"
           k6 run \
             --out json=results.json \
-            --tag testType=$TEST_TYPE \
+            --tag testType="$TEST_TYPE" \
             "$SCRIPT"
+
+      - name: Show service logs on failure
+        if: failure()
+        run: |
+          docker compose ps --all
+          tail -n 80 "$LOG_DIR"/*.log || true
+
+      # The artifact is public. A JSON Web Token always starts with "eyJ".
+      - name: Check that the results contain no token
+        if: always()
+        run: |
+          if grep -qs 'eyJ' tests/load/k6/results.json; then
+            rm tests/load/k6/results.json
+            echo "::error::The results contained an access token. The file was deleted."
+            exit 1
+          fi
 
       - name: Generate test summary
         if: always()
+        env:
+          TEST_TYPE: ${{ inputs.test_type }}
         run: |
-          echo "## K6 Performance Test Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Test Type:** ${{ github.event.inputs.test_type || 'smoke' }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Date:** $(date -u)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f tests/load/k6/results.json ]; then
-            echo "Results file generated successfully." >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No results file generated." >> $GITHUB_STEP_SUMMARY
-          fi
+          {
+            echo "## K6 Performance Test Results"
+            echo ""
+            echo "**Test Type:** $TEST_TYPE"
+            echo "**Date:** $(date -u)"
+            echo ""
+            if [ -f tests/load/k6/results.json ]; then
+              echo "Results file generated successfully."
+            else
+              echo "No results file generated."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: k6-results-${{ github.event.inputs.test_type || 'smoke' }}-${{ github.run_number }}
+          name: k6-results-${{ inputs.test_type }}-${{ github.run_number }}
           path: tests/load/k6/results.json
           retention-days: 30

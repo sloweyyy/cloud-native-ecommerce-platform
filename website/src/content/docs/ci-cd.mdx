@@ -42,7 +42,7 @@ flowchart LR
 | <Src path=".github/workflows/release.yml" /> | push to `main`, manual | Runs **semantic-release** (Angular commit convention, <Src path=".releaserc.json" />). When a version is due: creates the `vX.Y.Z` tag and the GitHub release, starts `docker.yml` on that tag to publish the `X.Y.Z` images, and notifies Slack if the webhook secret is set. One release runs at a time. |
 | <Src path=".github/workflows/dependabot-auto-merge.yml" /> | `pull_request` from bots | Approves and enables squash auto-merge for Dependabot **patch/minor** bumps, and comments once on majors. Auto-merge stays off unless `ci-gate` and `website-build` are both required checks on the base branch. |
 | <Src path=".github/workflows/dependencies.yml" /> | Mondays 06:00 UTC, manual | `dotnet list package --vulnerable --include-transitive` and `npm audit` in `frontend/web`. Informational. |
-| <Src path=".github/workflows/performance-test.yml" /> | manual only | Builds and starts Catalog, Basket, Ordering and the gateway on the runner, then runs a k6 script chosen by `test_type` (`smoke`, `stress`, `spike`, `soak`) and uploads results. |
+| <Src path=".github/workflows/performance-test.yml" /> | manual only | Starts the databases and Keycloak with Docker Compose and Catalog, Basket, Ordering and the gateway on the runner, then runs a k6 script chosen by `test_type` (`smoke`, `stress`, `spike`, `soak`) and uploads results. |
 
 ## CI in detail
 

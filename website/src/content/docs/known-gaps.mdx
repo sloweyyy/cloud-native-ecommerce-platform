@@ -30,7 +30,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| Catalog and Discount do not require sign-in | They [check tokens](/building-blocks/authentication/), but no endpoint has a rule yet. The k6 scripts and the Postman requests send no token, so their Basket and Ordering calls get 401 |
+| Catalog and Discount do not require sign-in | They [check tokens](/building-blocks/authentication/), but no endpoint has a rule yet. |
 | CORS allows any origin | `AllowAnyOrigin()` in every `Program.cs` and the gateway |
 | Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
 | Basket trusts client prices | `ShoppingCartItem.Price` comes from the request body |

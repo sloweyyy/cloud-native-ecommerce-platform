@@ -1,9 +1,11 @@
 #!/bin/bash
 
 # Enhanced Website Workflow Test Runner
-# Tests realistic user behavior through the AWS API Gateway (simulating website traffic)
+# Tests realistic user behavior through the API gateway (simulating website traffic)
 
 set -e
+
+export GATEWAY_URL="${GATEWAY_URL:-${AWS_GATEWAY_URL:-http://localhost:8010}}"
 
 # Colors
 RED='\033[0;31m'
@@ -28,10 +30,10 @@ log_success() {
     echo -e "${GREEN}[✓]${NC} $1"
 }
 
-# Check if AWS gateway is accessible
+# Check if the gateway is accessible
 check_gateway() {
-    if ! curl -s --insecure ${AWS_GATEWAY_URL:-"http://localhost:8010"}/Catalog/GetAllProducts >/dev/null 2>&1; then
-        log_error "AWS Gateway not accessible"
+    if ! curl -s --insecure "${GATEWAY_URL}/Catalog/GetAllProducts" >/dev/null 2>&1; then
+        log_error "Gateway not accessible at ${GATEWAY_URL}"
         log_info "Please check your network connection and gateway status"
         exit 1
     fi
@@ -40,26 +42,25 @@ check_gateway() {
 # Main execution
 main() {
     echo ""
-    log_info "=== Enhanced Website Workflow Test (AWS Gateway) ==="
+    log_info "=== Enhanced Website Workflow Test ==="
     echo ""
     
     # Check prerequisites
     check_gateway
     
-    log_info "Testing realistic user behavior through AWS API Gateway"
+    log_info "Testing realistic user behavior through the API gateway"
     log_info "Simulating real website traffic patterns"
     log_info "Duration: ~7 minutes"
     log_info "Load: 5 → 15 → 25 → 15 concurrent users"
-    log_info "Focus: End-to-end website performance through production gateway"
+    log_info "Focus: End-to-end website performance through the gateway"
     echo ""
     
-    # Run the enhanced workflow test with AWS gateway
-    k6 run workflow-website.js
-    
-    if [ $? -eq 0 ]; then
+    # Run the enhanced workflow test
+    if k6 run workflow-website.js; then
         log_success "=== Website Workflow Test Completed Successfully ==="
     else
         log_error "=== Website Workflow Test Failed ==="
+        exit 1
     fi
 }
 

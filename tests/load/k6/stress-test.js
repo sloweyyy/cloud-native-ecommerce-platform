@@ -1,6 +1,6 @@
-import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { TEST_TYPES, getEndpoint, createTags, getTestableServices } from './config.js';
+import { TEST_TYPES, createTags, getTestableServices } from './config.js';
+import { AUTH_THRESHOLDS, readService, signInUsers } from './auth.js';
 
 /**
  * Stress Test - Gradually increase load to find breaking point
@@ -20,35 +20,27 @@ import { TEST_TYPES, getEndpoint, createTags, getTestableServices } from './conf
 
 export let options = {
   stages: TEST_TYPES.stress.stages,
-  thresholds: TEST_TYPES.stress.thresholds,
+  thresholds: { ...TEST_TYPES.stress.thresholds, ...AUTH_THRESHOLDS },
   insecureSkipTLSVerify: true,
   // Batch requests to reduce overhead
   batch: 10,
   batchPerHost: 10,
 };
 
-export default function () {
+export function setup() {
+  return signInUsers('customer');
+}
+
+export default function (data) {
   // Test multiple services to stress different parts of the system
   const services = getTestableServices();
   const serviceName = services[Math.floor(Math.random() * services.length)];
 
-  let url;
-  // Build appropriate URL based on service
-  if (serviceName === 'catalog') {
-    url = getEndpoint('catalog', 'getAllProducts');
-  } else if (serviceName === 'basket') {
-    url = getEndpoint('basket', 'getBasket', 'stresstest');
-  } else if (serviceName === 'ordering') {
-    url = getEndpoint('ordering', 'getOrders', 'testuser');
-  }
-
   // Tag each request with the ACTUAL service name being tested
-  const response = http.get(url, {
-    tags: createTags(serviceName, 'stress'),
-  });
+  const response = readService(serviceName, data, createTags(serviceName, 'stress'));
 
   check(response, {
-    'status is 200 or 204 or 404': (r) => r.status === 200 || r.status === 204 || r.status === 404,
+    'status is 200': (r) => r.status === 200,
     'response time < 1s': (r) => r.timings.duration < 1000,
     'response time < 2s': (r) => r.timings.duration < 2000,
   });

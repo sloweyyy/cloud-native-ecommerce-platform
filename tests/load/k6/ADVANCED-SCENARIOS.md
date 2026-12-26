@@ -118,7 +118,7 @@ VUs
 **User Journey:**
 1. **Browse Catalog** → View all products
 2. **View Product Details** → Click on specific product
-3. **Add to Basket** → Add item to shopping cart
+3. **Open Basket** → Read the shopping cart
 4. **View Basket** → Review cart contents
 5. **Check Order History** → View past orders
 
@@ -160,7 +160,7 @@ VUs
 |------|-------------------|-----------|
 | Browse Catalog | < 200ms | Yes |
 | View Product | < 150ms | Yes |
-| Add to Basket | < 300ms | Yes |
+| Open Basket | < 300ms | Yes |
 | View Basket | < 200ms | Medium |
 | Order History | < 250ms | Low |
 | **Total Workflow** | **< 5s** | **Yes** |

@@ -76,7 +76,6 @@ export function getServiceUrl(serviceName) {
     throw new Error(`Unknown service: ${serviceName}`);
   }
 
-  // Use AWS Gateway if configured (bypasses port-forward, handles any load)
   if (ENV.useGateway) {
     return ENV.gatewayUrl;
   }
@@ -122,12 +121,12 @@ export function getEndpoint(serviceName, endpointName, ...args) {
  */
 export const ENV = {
   isAWS: __ENV.DEPLOYMENT_ENV === 'aws',
-  // Default to AWS Gateway for better load test reliability
-  // Set USE_GATEWAY=false to use localhost port-forwards (limited to ~300 concurrent users)
-  useGateway: __ENV.USE_GATEWAY !== 'false',  // Changed: defaults to true unless explicitly disabled
+  // Set USE_GATEWAY=false to call the services through port-forwards (about 300 users at most)
+  useGateway: __ENV.USE_GATEWAY !== 'false',
   namespace: __ENV.NAMESPACE || 'dev',
   prometheusUrl: __ENV.PROMETHEUS_URL || 'http://localhost:9090',
   pushgatewayUrl: __ENV.PUSHGATEWAY_URL || 'http://localhost:9091',
+  keycloakUrl: __ENV.KEYCLOAK_URL || 'http://localhost:8180',
   gatewayUrl: __ENV.GATEWAY_URL || __ENV.AWS_GATEWAY_URL || 'http://localhost:8010',
 };
 

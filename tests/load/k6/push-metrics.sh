@@ -1,8 +1,7 @@
 #!/bin/bash
 
 # K6 Test Runner with Prometheus PushGateway Integration
-# NOTE: Always use AWS Gateway for all test runs. Do NOT use local port-forwards.
-# Metrics should be collected from the AWS Gateway endpoint.
+# The tests call the API gateway at GATEWAY_URL (default http://localhost:8010).
 
 set -e
 
@@ -135,9 +134,18 @@ run_k6_test() {
     # Run k6 with JSON summary output
     local json_output="/tmp/k6-${service_name}-$(date +%s).json"
 
-    ./k6 run --summary-export="${json_output}" "${test_file}"
+    local status=0
+    k6 run --summary-export="${json_output}" "${test_file}" || status=$?
 
-    if [ $? -eq 0 ]; then
+    # k6 writes the data of setup() to this file, and that data holds the access token.
+    if [ -f "$json_output" ] &&
+        ! { jq 'del(.setup_data)' "$json_output" > "$json_output.tmp" && mv "$json_output.tmp" "$json_output"; }; then
+        rm -f "$json_output" "$json_output.tmp"
+        log_error "Deleted ${json_output}: the token could not be removed (is jq installed?)"
+        return 1
+    fi
+
+    if [ "$status" -eq 0 ]; then
         log_info "✓ Test completed for ${service_name}"
         push_metrics_to_gateway "${service_name}" "${json_output}"
     else

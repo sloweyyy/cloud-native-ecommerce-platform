@@ -1,9 +1,10 @@
 #!/bin/bash
 
-# Run All K6 Tests - Uses AWS Gateway by Default
+# Run All K6 Tests - through the API gateway by default
 # This script runs all k6 tests and pushes metrics to Prometheus/Grafana
 
-set -e
+# pipefail: without it, "k6 | tee" hides a failed test.
+set -eo pipefail
 
 # Colors
 RED='\033[0;31m'
@@ -22,7 +23,6 @@ TIMESTAMP=$(date +%s)
 RESULTS_DIR="/tmp/k6-results-${TIMESTAMP}"
 mkdir -p "$RESULTS_DIR"
 
-# Default to AWS Gateway (better performance, no port-forward issues)
 # Set USE_GATEWAY=false to use localhost port-forwards
 export USE_GATEWAY="${USE_GATEWAY:-true}"
 export GATEWAY_URL="${GATEWAY_URL:-${AWS_GATEWAY_URL:-"http://localhost:8010"}}"
@@ -31,7 +31,7 @@ export PUSHGATEWAY_URL="${PUSHGATEWAY_URL:-http://localhost:9091}"
 log_info "========================================="
 log_info "  K6 Test Suite - All Tests"
 log_info "========================================="
-log_info "Mode: $([ "$USE_GATEWAY" = "true" ] && echo "AWS Gateway (High Load)" || echo "Localhost Port-Forward (Max 300 VUs)")"
+log_info "Mode: $([ "$USE_GATEWAY" = "true" ] && echo "API gateway" || echo "Localhost Port-Forward (Max 300 VUs)")"
 log_info "Gateway: $GATEWAY_URL"
 log_info "Results: $RESULTS_DIR"
 echo ""
@@ -51,6 +51,16 @@ fi
 log_info "✓ PushGateway accessible"
 echo ""
 
+# k6 writes the data of setup() to the summary file, and that data holds the access token.
+remove_tokens() {
+    [ -f "$1" ] || return 0
+    if ! { jq 'del(.setup_data)' "$1" > "$1.tmp" && mv "$1.tmp" "$1"; }; then
+        rm -f "$1" "$1.tmp"
+        log_error "Deleted $1: the token could not be removed (is jq installed?)"
+        return 1
+    fi
+}
+
 # Function to run a test and save results
 run_test() {
     local test_file=$1
@@ -60,7 +70,11 @@ run_test() {
     log_info "Running: $test_name"
     log_info "----------------------------------------"
     
-    if k6 run --summary-export="$json_file" "${SCRIPT_DIR}/${test_file}" 2>&1 | tee "${RESULTS_DIR}/${test_name}.log"; then
+    local status=0
+    k6 run --summary-export="$json_file" "${SCRIPT_DIR}/${test_file}" 2>&1 | tee "${RESULTS_DIR}/${test_name}.log" || status=$?
+    remove_tokens "$json_file"
+
+    if [ "$status" -eq 0 ]; then
         log_info "✓ $test_name completed"
         
         # Push metrics to PushGateway
@@ -102,7 +116,7 @@ log_info "========================================="
 echo ""
 
 if [ "$USE_GATEWAY" = "true" ]; then
-    log_info "Running full load tests via AWS Gateway..."
+    log_info "Running full load tests via the API gateway..."
     run_test "stress-test.js" "stress"
     run_test "spike-test.js" "spike"
     run_test "soak-test.js" "soak"
