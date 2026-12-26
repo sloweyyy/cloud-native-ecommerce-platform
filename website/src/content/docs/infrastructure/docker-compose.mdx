@@ -59,7 +59,7 @@ flowchart TB
 | PostgreSQL | `pg_isready -U admin -d postgres` |
 | SQL Server | `grep -q 'SQL Server is now ready for client connections' /var/opt/mssql/log/errorlog` |
 | Elasticsearch | `curl -f http://localhost:9200/_cluster/health?wait_for_status=yellow` (120 s start period) |
-| LocalStack | `curl -f http://localhost:4566/_localstack/health` |
+| LocalStack | `/_localstack/init/ready` says `"completed": true`: S3 runs and the init script is done |
 | Keycloak | `GET /health/ready` on port 9000. No service waits for it |
 
 Redis and RabbitMQ only use `service_started`. The services cover the remaining races themselves: Discount retries its migration 5 times, Ordering wraps its migration in a Polly back-off, and EF Core retries transient SQL errors.
@@ -135,13 +135,11 @@ The final image runs as the non-root `app` user, but it listens on port 80. Bind
 
 ## LocalStack for S3
 
-Catalog stores product images in S3. Locally, LocalStack emulates it on port 4566 (`SERVICES=s3`). Catalog's Compose environment sets `USE_LOCALSTACK=true`, `AWS_ENDPOINT_URL=http://localstack:4566`, dummy credentials (`test`/`test`) and the bucket name `ecommerce-product-images`. Helper scripts create and verify the bucket and upload seed images:
+Catalog stores product images in S3. Locally, LocalStack emulates it on port 4566 (`SERVICES=s3`). Catalog's Compose environment sets `USE_LOCALSTACK=true`, `AWS_ENDPOINT_URL=http://localstack:4566`, dummy credentials (`test`/`test`) and the bucket name `ecommerce-product-images`. The init script fills the bucket.
 
-- <Src path="scripts/init-localstack-s3.sh" />
-- <Src path="scripts/migrate-images-to-localstack.sh" />
-- <Src path="scripts/verify-localstack.sh" />
+LocalStack runs <Src path="scripts/init-localstack-s3.sh" /> at every start. It creates the bucket and uploads the images from <Src path="assets/product-images" tree />. Catalog starts after that. If the script fails, `docker compose logs localstack` shows the reason. <Src path="scripts/verify-localstack.sh" /> checks the result and needs the AWS CLI on your machine.
 
-`docker compose up` alone does not create the bucket. Run `init-localstack-s3.sh` once LocalStack is up, or the product images give `404`.
+LocalStack does not keep S3 objects after a restart. The script brings the product images back, but not the images that you uploaded yourself.
 
 The browser cannot find the host `localstack`. `AWS__S3__PublicBaseUrl=http://localhost:4566/ecommerce-product-images` is the address that the API puts in its answers.
 
