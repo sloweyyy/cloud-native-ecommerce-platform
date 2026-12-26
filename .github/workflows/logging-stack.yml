@@ -87,7 +87,11 @@ jobs:
       - name: Wait for Kibana
         run: |
           kubectl rollout status deployment/eshopping-kibana --timeout=600s
-          kubectl port-forward svc/eshopping-kibana 5601:5601 > /dev/null &
+          # The Helm chart has no readiness probe, so the pod may still be starting.
+          while true; do
+            kubectl port-forward svc/eshopping-kibana 5601:5601 > /dev/null 2>&1 || true
+            sleep 3
+          done &
           .github/scripts/wait-kibana.sh http://localhost:5601
 
       - name: Show logs on failure

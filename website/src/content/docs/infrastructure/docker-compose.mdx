@@ -84,9 +84,9 @@ docker run -d --name kibana-upgrade --network container:es-upgrade \
   -e ELASTICSEARCH_HOSTS=http://localhost:9200 \
   docker.elastic.co/kibana/kibana:7.17.29
 
-# 2. Wait until this prints "available". It can take a few minutes.
+# 2. Wait until Kibana is green. It can take a few minutes.
 until docker exec kibana-upgrade curl -fsS http://localhost:5601/api/status \
-  | grep -oE '"level":"available"' | head -1 | grep .; do sleep 5; done
+  | grep -q '"overall":{[^}]*"state":"green"'; do sleep 5; done
 
 # 3. Stop both cleanly and remove only the containers. The volume stays.
 docker stop -t 120 kibana-upgrade es-upgrade
