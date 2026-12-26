@@ -1,0 +1,46 @@
+name: Temporary pull policy check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  hand-loaded:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      R: redis:7.2.17-alpine
+      O: eshop/fake.api:local
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          kind create cluster --wait 120s
+          docker pull -q $R; docker tag $R $O
+          kind load docker-image $R $O
+          kubectl create ns ecommerce
+          kubectl create deployment own -n ecommerce --image=$O --dry-run=client -o yaml | sed 's/resources: {}/imagePullPolicy: IfNotPresent/' | kubectl apply -f -
+          kubectl apply -n ecommerce -f deploy/k8s/base/databases/basketdb.yaml
+      - name: Registry reachable
+        run: |
+          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=120s
+          kubectl rollout status -n ecommerce deployment/own --timeout=60s
+      - name: Registry blocked, new pods
+        run: |
+          docker exec kind-control-plane sh -c 'for h in registry-1.docker.io auth.docker.io docker.io; do echo "127.0.0.1 $h" >> /etc/hosts; done'
+          kubectl delete pod -n ecommerce --all
+          sleep 45
+          kubectl get pods -n ecommerce
+          kubectl get events -n ecommerce --sort-by=.lastTimestamp | tail -12
+          kubectl rollout status -n ecommerce deployment/own --timeout=20s && echo "RESULT own image: starts"
+          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=20s && echo "RESULT Always: starts" || echo "RESULT Always: does not start"
+      - name: Registry blocked, container restart in the same pod
+        run: |
+          docker exec kind-control-plane sh -c 'sed "/docker.io/d" /etc/hosts > /tmp/h; cat /tmp/h > /etc/hosts'
+          kubectl delete pod -n ecommerce eshopping-basketdb-0
+          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=120s
+          docker exec kind-control-plane sh -c 'for h in registry-1.docker.io auth.docker.io; do echo "127.0.0.1 $h" >> /etc/hosts; done'
+          kubectl exec -n ecommerce eshopping-basketdb-0 -- redis-cli shutdown nosave || true
+          sleep 45; kubectl get pods -n ecommerce
