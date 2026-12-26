@@ -36,10 +36,7 @@ public class OrderContextSeed
                 TotalPrice = 750,
                 State = "Ho Chi Minh",
                 ZipCode = "700000",
-                CreatedBy = "slowey",
-                PaymentMethod = 1,
-                LastModifiedBy = "slowey",
-                LastModifiedDate = new DateTime()
+                PaymentMethod = 1
             }
         };
     }

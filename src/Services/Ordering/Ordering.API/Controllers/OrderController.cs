@@ -71,7 +71,8 @@ public class OrderController : ApiController
             {
                 ActivityType = OrderActivityType.Created,
                 OrderId = result,
-                Actor = command.UserName,
+                // The admin who made the order. The owner is in the order itself.
+                Actor = User.OwnerId(),
                 TotalPrice = command.TotalPrice,
                 OccurredAt = DateTime.UtcNow
             };

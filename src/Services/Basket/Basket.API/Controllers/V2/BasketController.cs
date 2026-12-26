@@ -10,6 +10,7 @@ using EventBus.Messages.Events;
 using MassTransit;
 using Common.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Net;
 
 namespace Basket.API.Controllers.V2;
@@ -33,12 +34,14 @@ public class BasketController : ControllerBase
         _checkoutValidator = checkoutValidator;
     }
 
+    [EnableRateLimiting(CheckoutLimit.Policy)]
     [Route("[action]")]
     [HttpPost]
     [ProducesResponseType((int)HttpStatusCode.Accepted)]
     [ProducesResponseType((int)HttpStatusCode.BadRequest)]
     [ProducesResponseType((int)HttpStatusCode.Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.TooManyRequests)]
     [ProducesResponseType(typeof(ProblemDetails), (int)HttpStatusCode.ServiceUnavailable)]
     public async Task<IActionResult> Checkout([FromBody] BasketCheckoutV2 basketCheckout)
     {

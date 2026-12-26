@@ -3,7 +3,8 @@ replicaCount: 1
 image:
   repository: localstack/localstack
   pullPolicy: IfNotPresent
-  tag: "latest"
+  # "latest" does not start without a license. deploy/k8s uses the same version.
+  tag: "3.8.1"
 
 imagePullSecrets: []
 nameOverride: ""

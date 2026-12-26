@@ -12,6 +12,11 @@ configMapGenerator:
     behavior: replace
     files:
       - ecommerce-realm.json
+  # There is no mail server on a laptop or in CI.
+  - name: keycloak-config
+    behavior: merge
+    literals:
+      - REALM_VERIFY_EMAIL=false
 
 secretGenerator:
   - name: keycloak-admin

@@ -10,7 +10,7 @@ import Src from '../../components/Src.astro';
 |---|---|---|
 | Load and performance | k6, in <Src path="tests/load/k6" tree /> | <span class="pill ok">substantial</span> |
 | Frontend unit | Jest via Nx (`nx run-many --target=test`) | <span class="pill partial">5 spec files</span> |
-| Frontend end-to-end | Playwright, in <Src path="frontend/web/e2e" tree /> | <span class="pill ok">5 suites for Module Federation behaviour</span> |
+| Frontend end-to-end | Playwright, in <Src path="frontend/web/e2e" tree /> | <span class="pill ok">4 suites against the production builds, in CI</span> |
 | Backend unit and integration | none yet | <span class="pill gap">being added</span> |
 
 ## Load testing with k6
@@ -51,17 +51,15 @@ In CI, <Src path=".github/workflows/performance-test.yml" /> runs on demand only
 ## Frontend tests
 
 - **Unit (Jest, via Nx):** `host/src/app/app.spec.tsx`, the store's route test and utility tests (`productUtils`, `formatUtils`), and checkout's `formatUtils` test. CI runs `nx affected --target=test --passWithNoTests`, so only projects touched by the PR run.
-- **End to end (Playwright):** <Src path="frontend/web/playwright.config.ts" /> starts the host with `--devRemotes=store,account,checkout` on port 4200 and runs Chromium. The suites cover what is specific to micro-frontends:
-  - `module-federation.spec.ts`: each remote loads dynamically, remotes load in sequence, load errors are handled, and state survives navigation.
-  - `cross-microfrontend.spec.ts`: navigation and shared state across remotes.
-  - `deep-linking.spec.ts` and `browser-history.spec.ts`: URLs inside a remote survive reloads and back/forward.
-  - `error-handling.spec.ts`: an unavailable remote degrades gracefully.
-
-The Playwright suite is not wired into CI yet.
+- **End to end (Playwright):** <Src path="frontend/web/playwright.smoke.config.ts" /> serves the five production builds and runs Chromium. The API and the sign-in provider are mocked. The `frontend-quality` job runs all of them:
+  - `production-build.smoke.ts`: every app loads from its own remote, only the API gets the token, sign-in, and the admin role.
+  - `navigation.smoke.ts`: back and forward across the apps, product links, filters in the address, Buy Now, sign-out, an app that does not load, an unknown address, and an API error.
+  - `checkout.smoke.ts`: keyboard, field errors, a changed price, and a small screen.
+  - `outside-scripts.smoke.ts`: no page loads a script from another host.
 
 ## Backend tests
 
-`dotnet test Ecommerce.sln` runs **444 tests** (101 unit, 343 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
+`dotnet test Ecommerce.sln` runs **513 tests** (101 unit, 412 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
 
 | Project | Tests | What it covers |
 |---|---|---|
@@ -71,14 +69,14 @@ The Playwright suite is not wired into CI yet.
 | `tests/unit/Catalog.Application.Tests` | 14 | Not-found handling, paging clamps |
 | `tests/unit/Ordering.Application.Tests` | 27 | Validators, not-found handling in handlers |
 | `tests/integration/Ordering.IntegrationTests` | 16 | Migrations on a fresh and a legacy SQL Server (Testcontainers), dropped card columns, card fields from old clients and messages are ignored, fail-fast startup, readiness, consumer retries and error queue, no personal data in the logs, consumer idempotency via the MassTransit test harness |
-| `tests/integration/Catalog.IntegrationTests` | 4 | Seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
+| `tests/integration/Catalog.IntegrationTests` | 57 | Image upload and image addresses, seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
 | `tests/integration/Basket.IntegrationTests` | 44 | Prices with a fake Catalog over HTTP: false values, changes, missing answers, two requests at once. Checkout with and without card fields, readiness with Redis (Testcontainers) |
-| `tests/integration/Authentication.IntegrationTests` | 274 | A table of every endpoint and gRPC method for five callers (it finds new ones itself), public reads with bad tokens, gateway forwards the token, has no cache and no route to Discount, Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with the local realm file (Testcontainers) |
+| `tests/integration/Authentication.IntegrationTests` | 290 | A table of every endpoint and gRPC method for five callers (it finds new ones itself), public reads with bad tokens, gateway forwards the token, has no cache and no route to Discount, Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with both realm files (Testcontainers): sign-up gives only the role `customer`, also with extra fields and through the account API, password rules, locked accounts, and the check of the email address |
 | `tests/integration/Discount.IntegrationTests` | 5 | Coupons survive restart, idempotent seeding, concurrent startups, startup waits for a late database (Testcontainers PostgreSQL) |
 
 ### End-to-end smoke test
 
-<Src path="scripts/smoke/e2e.sh" /> signs in as the local customer and drives the whole system through the gateway: list and fetch products, create a basket (the discount is applied over gRPC), reject an invalid checkout with 400 while keeping the basket, check out (202), then poll Ordering until the order produced by the RabbitMQ consumer appears. It also asserts the error contracts (404 problem details, clamped paging) and the access rules (401 without a token, 403 for another user, catalog changes only for the admin).
+<Src path="scripts/smoke/e2e.sh" /> signs in as the local customer and drives the whole system through the gateway: list and fetch products, create a basket (the discount is applied over gRPC), reject an invalid checkout with 400 while keeping the basket, check out (202), then poll Ordering until the order produced by the RabbitMQ consumer appears. It also asserts the error contracts (404 problem details, clamped paging) and the access rules (401 without a token, 403 for another user, catalog changes only for the admin). At the end, a new customer signs up in Keycloak (<Src path="scripts/smoke/sign-up.sh" />), orders, sees only that order and gets 403 for everything else.
 
 ```bash
 cp .env.example .env

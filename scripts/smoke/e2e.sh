@@ -11,7 +11,8 @@
 # basket (preferring a product with a seeded coupon) -> get basket -> checkout ->
 # poll Ordering until the order shows up. Also checks a few error contracts
 # (404 for unknown product, 400 for invalid checkout) and the access rules (401 without a
-# token, 403 for the data of another user, catalog changes only for the admin).
+# token, 403 for the data of another user, catalog changes only for the admin). At the end a
+# new customer signs up (scripts/smoke/sign-up.sh) and orders. That account stays in Keycloak.
 #
 # Env:
 #   GATEWAY_URL   gateway base URL            (default http://localhost:8010)
@@ -36,7 +37,8 @@ command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 2; }
 BODY_FILE="$(mktemp)"
 AUTH_FILE="$(mktemp)"   # Authorization header of the signed-in user; empty before sign-in
 ADMIN_FILE="$(mktemp)"  # the same for the admin
-trap 'rm -f "$BODY_FILE" "$AUTH_FILE" "$ADMIN_FILE" "${CUSTOMER_FILE:-}"' EXIT
+NEW_FILE="$(mktemp)"    # the same for the new customer
+trap 'rm -f "$BODY_FILE" "$AUTH_FILE" "$ADMIN_FILE" "$NEW_FILE" "${CUSTOMER_FILE:-}"' EXIT
 
 STEP=""
 HTTP_CODE=""
@@ -71,8 +73,8 @@ request() {
   HTTP_CODE="${HTTP_CODE:-000}"
 }
 
-# request_retry_429 METHOD PATH [DATA]: like request, but backs off while the
-# gateway's rate limiter answers 429 (e.g. /Basket/Checkout allows 1 call per 3s).
+# request_retry_429 METHOD PATH [DATA]: like request, but waits and tries again while
+# Basket answers 429. Each customer can check out 3 times at once, then once every 3s.
 request_retry_429() {
   local attempt
   for attempt in 1 2 3 4 5; do
@@ -290,6 +292,24 @@ expect_status 200
 [[ "$(json "len(d['items'])")" == "0" ]] || fail "basket should be empty after checkout"
 ok "basket emptied"
 
+step "Too many checkouts of one customer get 429, also with another ClientId header"
+# The basket is empty, so an allowed checkout gets 400.
+LIMITED=""
+for attempt in 1 2 3 4 5 6 7 8; do
+  : >"$BODY_FILE"
+  HTTP_CODE="$(curl -sS -o "$BODY_FILE" -w '%{http_code} %header{retry-after}' -X POST --max-time 30 -H "@$AUTH_FILE" \
+    -H 'Content-Type: application/json' -H "ClientId: client-$attempt" -H "X-Forwarded-For: 10.0.0.$attempt" \
+    --data "$(checkout_json "smoke@example.com")" "$GATEWAY_URL/Basket/Checkout" || true)"
+  RETRY_AFTER="${HTTP_CODE#* }"
+  HTTP_CODE="${HTTP_CODE%% *}"
+  if [[ "$HTTP_CODE" == "429" ]]; then LIMITED=1; break; fi
+  expect_status 400
+done
+[[ -n "$LIMITED" ]] || fail "no 429 after 8 checkouts"
+[[ "$(json "d['code']")" == "too-many-requests" ]] || fail "expected the code too-many-requests"
+[[ "$RETRY_AFTER" =~ ^[1-9][0-9]*$ ]] || fail "expected a Retry-After header in seconds, got '$RETRY_AFTER'"
+ok "429 with a code and Retry-After: $RETRY_AFTER"
+
 step "Wait for order in Ordering (up to ${ORDER_TIMEOUT}s)"
 deadline=$((SECONDS + ORDER_TIMEOUT))
 while :; do
@@ -304,6 +324,36 @@ ORDER_TOTAL="$(json "$NEWEST['totalPrice']")"
 python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) < 0.01 else 1)" "$ORDER_TOTAL" "$TOTAL" \
   || fail "order total $ORDER_TOTAL does not match basket total $TOTAL"
 ok "order created for $USER_NAME, total $ORDER_TOTAL"
+
+step "A new customer signs up and orders"
+OTHER_USER="$USER_NAME"
+USER_NAME="$("$SCRIPT_DIR/sign-up.sh" "$NEW_FILE")" || fail "no account from Keycloak"
+AUTH_FILE="$NEW_FILE"
+request GET "/Order/$USER_NAME"
+expect_status 200
+[[ "$(json "len(d)")" == "0" ]] || fail "a new customer must have no orders"
+request POST "/Basket/CreateBasket" "$(basket_of "$PRODUCT_ID" 1)"
+expect_status 200
+request_retry_429 POST "/Basket/Checkout" "$(checkout_json "new@example.com")"
+expect_status 202
+deadline=$((SECONDS + ORDER_TIMEOUT))
+until request GET "/Order/$USER_NAME" && [[ "$HTTP_CODE" == "200" && "$(json "len(d)")" == "1" ]]; do
+  (( SECONDS < deadline )) || fail "order for $USER_NAME not found after ${ORDER_TIMEOUT}s"
+  sleep 3
+done
+[[ "$(json "d[0]['emailAddress']")" == "new@example.com" ]] || fail "a new customer must see only the own order"
+ok "$USER_NAME sees one order"
+
+step "The new customer has no other rights"
+for path in "/Order/$OTHER_USER" "/Basket/GetBasket/$OTHER_USER" "/Order?pageIndex=0&pageSize=10" "/Activity"; do
+  request GET "$path"
+  expect_status 403
+done
+request POST "/Catalog/CreateProduct" "$NEW_PRODUCT"
+expect_status 403
+request DELETE "/Catalog/$PRODUCT_ID"
+expect_status 403
+ok "403 for the data of others and for admin calls"
 
 echo ""
 echo "SMOKE TEST PASSED ($USER_NAME)"

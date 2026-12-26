@@ -100,6 +100,75 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
+  # Databases and tools in the Kubernetes manifests.
+  # These PRs do not merge automatically, see dependabot-auto-merge.yml.
+  # Dependabot cannot follow the SQL Server tag, because the name of the update
+  # (CU28-GDR1) is not a version number for it. Update that one by hand.
+  - package-ecosystem: "docker"
+    directories:
+      - "/deploy/k8s/base/*"
+      - "/deploy/k8s/components/*"
+      - "/deploy/k8s/addons/*"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "sloweyyy"
+    assignees:
+      - "sloweyyy"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "docker"
+    groups:
+      # One PR, because Elasticsearch and Kibana need the same version.
+      platform-images:
+        patterns:
+          - "*"
+    ignore:
+      # A new major of a database needs a data migration. The old data does not
+      # open with only a new image, so a person has to plan it.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # MongoDB 7.1 to 7.3 are short-lived releases. Stay on 7.0.
+      - dependency-name: "mongo"
+        update-types: ["version-update:semver-minor"]
+      # Redis 7.4 has another license and a new data file format.
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-minor"]
+
+  # Images in the Compose files. Only exact versions get updates. Tags such as
+  # "redis:alpine" move by themselves.
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "sloweyyy"
+    assignees:
+      - "sloweyyy"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "docker"
+    groups:
+      compose-images:
+        patterns:
+          - "*"
+    ignore:
+      # The same reason as for the Kubernetes manifests.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -77,12 +77,9 @@ npm run test:watch
 # Run tests with coverage
 npm run test:coverage
 
-# Run E2E tests
-npm run test:e2e
-
-# Check that the production builds start and load every remote
+# Browser tests with the production builds, the same as in CI
 npm run build:prod
-npm run test:smoke
+npm run test:e2e
 ```
 
 ### Linting & Formatting

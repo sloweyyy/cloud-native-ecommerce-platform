@@ -151,10 +151,11 @@ deploy/k8s/
 │   ├── local-sign-in/        # test users and Keycloak admin account, only for local and CI
 │   ├── logging/              # Elasticsearch + Kibana (Serilog sink target)
 │   ├── network-policies/     # default-deny + explicit allow-list (DNS, data stores, bus, OTLP, S3)
+│   ├── network-policies-logging/  # allow-list of Elasticsearch and Kibana
 │   ├── ingress/              # ingress-nginx host routes: api/rabbitmq/kibana.localhost
 │   └── istio/                # sidecar injection for the namespace
 ├── overlays/
-│   ├── local/                # base + local-sign-in + logging + network-policies + ingress   (default)
+│   ├── local/                # base + local-sign-in + logging + both network-policies + ingress   (default)
 │   ├── local-istio/          # local + istio
 │   └── ci/                   # base + local-sign-in + network-policies (smaller, without logging)
 ├── addons/
@@ -198,6 +199,12 @@ The base runs Keycloak without users. The pod does not start until the Secret
 `KC_BOOTSTRAP_ADMIN_PASSWORD`. The `local` and `ci` overlays get this Secret and two
 test users from `components/local-sign-in`. Never use that component in a shared cluster.
 
+Visitors can create a customer account. In the base they must confirm their email address
+(`REALM_VERIFY_EMAIL=true` in the `keycloak-config` ConfigMap), so Keycloak needs a mail
+server: create the Secret `keycloak-smtp` with the `REALM_SMTP_*` keys. The `local` and `ci`
+overlays turn the check off. The keys, and the steps for a Keycloak that already has the
+realm, are on the page "Sign-in" of the documentation.
+
 The base is set up for `http://localhost:8180`. An overlay for a shared cluster must
 change `KC_HOSTNAME`, the redirect addresses in the realm file and the
 `authentication-config` ConfigMap, and Keycloak needs its production mode and a real
@@ -217,6 +224,14 @@ services; images built before those endpoints existed never become Ready.
 
 The five service containers run as user 10001 with a read-only root file system. They can
 write only to `/tmp`, an `emptyDir` of at most 512 MiB that is lost with the pod.
+
+The databases and tools have a read-only root file system too. They write to their volume and
+to `emptyDir` folders. A database runs as the user of its image, because the files on the
+volume belong to that user. Do not change these user IDs: the database then cannot read its data.
+
+Images from a registry have an exact version and `imagePullPolicy: IfNotPresent`. A pod can
+therefore restart on its node while the registry does not answer. Nothing updates these
+versions automatically.
 
 ### Quick start (kind)
 
@@ -248,6 +263,12 @@ kubectl kustomize deploy/k8s/overlays/local     # render / review
 kubectl apply -k deploy/k8s/overlays/local
 kubectl apply -k deploy/k8s/addons/monitoring   # optional
 ```
+
+### kube-score
+
+CI fails when kube-score has a critical finding in the `local` or `ci` overlay. When a check
+does not fit one object, add the annotation `kube-score/ignore` to that object and write the
+reason next to it.
 
 ### Network policies
 

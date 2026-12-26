@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json.Nodes;
 using Catalog.API.Controllers;
 using Catalog.Core.Entities;
 using Catalog.Core.Repositories;
 using Catalog.Core.Services;
 using Catalog.IntegrationTests;
+using EventBus.Messages.Events;
+using MassTransit.Testing;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
@@ -189,6 +192,22 @@ public class CatalogAccessTests(CatalogFixture fixture) : IClassFixture<CatalogF
         var file = new ByteArrayContent([1, 2, 3]);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
         return new MultipartFormDataContent { { file, "imageFile", "image.png" } };
+    }
+
+    [Fact]
+    public async Task Event_of_a_product_names_the_admin_who_changed_it()
+    {
+        var token = fixture.Provider.Token("catalog-admin", ["admin"]);
+        using var response = await _catalog.SendAsync("POST", $"{Api}/CreateProduct", token, ProductJson(""));
+        var id = (string)JsonNode.Parse(await response.Content.ReadAsStringAsync())!["id"]!;
+        (await _catalog.StatusAsync("PUT", $"{Api}/UpdateProduct", token, ProductJson($"\"id\": \"{id}\","))).ShouldBe(HttpStatusCode.OK);
+        (await _catalog.StatusAsync("DELETE", $"{Api}/{id}", token)).ShouldBe(HttpStatusCode.OK);
+
+        var events = _catalog.Services.GetRequiredService<ITestHarness>().Published.Select<ProductActivityEvent>()
+            .Select(message => message.Context.Message).Where(message => message.ProductId == id).ToList();
+        events.Select(message => message.ActivityType).ShouldBe(
+            [ProductActivityType.Created, ProductActivityType.Updated, ProductActivityType.Deleted]);
+        events.ShouldAllBe(message => message.Actor == "catalog-admin");
     }
 
     private static string ProductJson(string id) => $$"""

@@ -1,0 +1,7 @@
+# Network policies for Elasticsearch and Kibana. Use it only together with the components
+# logging and network-policies.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - logging.yaml
