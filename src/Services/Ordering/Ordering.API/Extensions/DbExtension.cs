@@ -16,6 +16,13 @@ public static class DbExtension
     private static readonly TimeSpan RetryBudget = TimeSpan.FromSeconds(150);
 
     /// <summary>
+    /// The migration does not fit the database, so a new attempt gives the same error: syntax,
+    /// unknown or existing column or table, permission, NULL, constraint, or a failed ALTER or DROP.
+    /// </summary>
+    private static readonly int[] WrongMigrationErrors =
+        [102, 156, 207, 208, 229, 262, 515, 547, 1750, 2627, 2705, 2714, 3701, 3728, 4902, 4922, 4924];
+
+    /// <summary>
     /// Applies pending EF Core migrations and runs <paramref name="seeder"/>, retrying transient
     /// database failures (e.g. SQL Server still starting). Any non-transient failure, or a
     /// transient one that persists after the retry budget, is logged as critical and rethrown so the
@@ -78,10 +85,13 @@ public static class DbExtension
     /// wraps (<see cref="RetryLimitExceededException"/>, <see cref="DbUpdateException"/>).
     /// Deterministic errors such as pending model changes are not retried.
     /// </summary>
+    /// <remarks>A login error is retried: SQL Server also gives it while it starts.</remarks>
     private static bool IsTransient(Exception exception)
     {
         for (var ex = exception; ex is not null; ex = ex.InnerException)
         {
+            if (ex is SqlException sql && WrongMigrationErrors.Contains(sql.Number))
+                return false;
             if (ex is SqlException or TimeoutException or RetryLimitExceededException)
                 return true;
         }
