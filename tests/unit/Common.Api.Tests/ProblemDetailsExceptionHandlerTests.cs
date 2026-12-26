@@ -11,7 +11,8 @@ namespace Common.Api.Tests;
 
 public class ProblemDetailsExceptionHandlerTests
 {
-    private static async Task<(int Status, JsonElement Body)> Handle(Exception exception, string environment = "Production")
+    private static async Task<(int Status, JsonElement Body)> Handle(Exception exception, string environment = "Production",
+        Action<HttpContext>? onAnswer = null)
     {
         var hostEnvironment = Substitute.For<IHostEnvironment>();
         hostEnvironment.EnvironmentName.Returns(environment);
@@ -34,6 +35,7 @@ public class ProblemDetailsExceptionHandlerTests
         var handler = provider.GetServices<IExceptionHandler>().OfType<ProblemDetailsExceptionHandler>().Single();
         var handled = await handler.TryHandleAsync(context, exception, CancellationToken.None);
         handled.ShouldBeTrue();
+        onAnswer?.Invoke(context);
 
         context.Response.ContentType.ShouldStartWith("application/problem+json");
         context.Response.Body.Position = 0;
@@ -123,6 +125,22 @@ public class ProblemDetailsExceptionHandlerTests
 
         status.ShouldBe(500);
         body.GetProperty("detail").GetString()!.ShouldContain("boom");
+    }
+
+    [Theory]
+    [InlineData(2.1, "3")]
+    [InlineData(3, "3")]
+    [InlineData(0, "1")]
+    public async Task Coded_error_with_a_wait_sends_Retry_After_in_whole_seconds(double seconds, string expected)
+    {
+        IHeaderDictionary? headers = null;
+        var (status, body) = await Handle(
+            new ProblemException(429, "too-many-requests", "wait", retryAfter: TimeSpan.FromSeconds(seconds)),
+            onAnswer: context => headers = context.Response.Headers);
+
+        status.ShouldBe(429);
+        body.GetProperty("code").GetString().ShouldBe("too-many-requests");
+        headers!.RetryAfter.ToString().ShouldBe(expected);
     }
 
     [Fact]

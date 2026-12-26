@@ -31,7 +31,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 | Gap | Evidence |
 |---|---|
 | CORS allows any origin | `AllowAnyOrigin()` in every `Program.cs` and the gateway |
-| Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
+| The checkout limit counts in each pod | [Basket](/services/basket/#checkout-limit): with several pods a customer gets a higher limit. Other endpoints have no limit |
 | Coupons can make an order free | A coupon that is larger than the price of a product gives a price of 0, and Ordering accepts a total of 0 |
 | mTLS permissive only; Ordering outside the mesh | No `PeerAuthentication` in <Src path="deploy/istio" tree />; `sidecar.istio.io/inject: "false"` for Ordering |
 | Development credentials in the repo | <Src path=".env.example" />, <Src path="deploy/k8s/secrets.yaml" /> |

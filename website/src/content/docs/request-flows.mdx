@@ -108,8 +108,8 @@ sequenceDiagram
   participant AC as OrderActivityConsumer
 
   U->>GW: POST /Basket/Checkout { userName, address, payment... }
-  Note over GW: RateLimitOptions: Limit 1 per 3s period
   GW->>BC: POST /api/v1/Basket/Checkout with the access token
+  BC->>BC: Check the token, then the checkout limit of this customer (429)
   BC->>BC: Owner = sub of the token, 403 for another userName
   BC->>R: GetBasket(userName)
   alt no cart
@@ -166,7 +166,7 @@ sequenceDiagram
 
   A->>CC: POST /Catalog/CreateProduct
   CC->>Mongo: InsertOne(product)
-  CC->>MQ: Publish(ProductActivityEvent { Created, Actor = "system" })
+  CC->>MQ: Publish(ProductActivityEvent { Created, Actor = sub of the admin })
   CC-->>A: 200 ProductResponse
   MQ->>PC: product-activity-queue
   PC->>SQL: skip if EventId exists, else INSERT
