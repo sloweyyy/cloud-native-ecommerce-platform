@@ -130,6 +130,7 @@ jobs:
           kubectl port-forward -n "$NAMESPACE" svc/eshopping-catalog 8001:80 &
           kubectl port-forward -n "$NAMESPACE" svc/eshopping-basket 8002:80 &
           kubectl port-forward -n "$NAMESPACE" svc/eshopping-ordering 8003:80 &
+          kubectl port-forward -n "$NAMESPACE" svc/eshopping-keycloak 8180:8080 &
 
           check() {
             echo "--- $1"
@@ -141,8 +142,23 @@ jobs:
           done
           # One route for each HTTP service, through the gateway.
           check http://localhost:8010/Catalog/GetAllBrands
-          check http://localhost:8010/Basket/GetBasket/ci
-          check http://localhost:8010/Order/ci
+
+          # Basket and Ordering need sign-in. The script prints the user id, never the token.
+          expect() {
+            local status="$1"; shift
+            local got
+            got="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 10 --retry-delay 2 --retry-all-errors "$@")"
+            echo "--- ${*: -1}: HTTP $got"
+            [[ "$got" == "$status" ]] || { echo "expected HTTP $status"; exit 1; }
+          }
+          header="$RUNNER_TEMP/customer.header"
+          customer="$(./scripts/smoke/sign-in.sh "$header")"
+          for path in Basket/GetBasket Order; do
+            expect 401 "http://localhost:8010/$path/$customer"
+            expect 403 -H "@$header" "http://localhost:8010/$path/someone-else"
+            expect 200 -H "@$header" "http://localhost:8010/$path/$customer"
+          done
+          rm -f "$header"
 
           echo "✅ API endpoint tests completed"
 

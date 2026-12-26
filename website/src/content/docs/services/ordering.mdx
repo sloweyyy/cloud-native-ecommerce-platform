@@ -29,13 +29,16 @@ Service registration is split into extension methods, `AddApplicationServices()`
 
 ## Endpoints
 
+Every endpoint requires [sign-in](/building-blocks/authentication/#rules-in-basket-and-ordering). `userName` is the `sub` of the user.
+
 | Method | Route | Handler | Notes |
 |---|---|---|---|
-| GET | `api/v1/Order/{userName}` | `GetOrderListQuery` | All orders for a user |
-| POST | `api/v1/Order` | `CheckoutOrderCommand` | Marked "just for testing" in code; creates an order directly and publishes `OrderActivityEvent` |
-| PUT | `api/v1/Order` | `UpdateOrderCommand` | `204`; throws `OrderNotFoundException` if missing |
-| DELETE | `api/v1/Order/{id}` | `DeleteOrderCommand` | `204`; throws `OrderNotFoundException` if missing |
-| GET | `api/v1/Activity?pageIndex&pageSize&activityType&entityType&from&to&actor` | `GetRecentActivitiesQuery` | Zero-based paging, newest first |
+| GET | `api/v1/Order/{userName}` | `GetOrderListQuery` | Owner or admin. All orders for a user |
+| GET | `api/v1/Order?pageIndex&pageSize` | `GetAllOrdersQuery` | Admin. Orders of all customers, newest first. Zero-based paging, at most 100 per page |
+| POST | `api/v1/Order` | `CheckoutOrderCommand` | Admin. Marked "just for testing" in code; creates an order directly and publishes `OrderActivityEvent` |
+| PUT | `api/v1/Order` | `UpdateOrderCommand` | Admin. `204`; throws `OrderNotFoundException` if missing |
+| DELETE | `api/v1/Order/{id}` | `DeleteOrderCommand` | Admin. `204`; throws `OrderNotFoundException` if missing |
+| GET | `api/v1/Activity?pageIndex&pageSize&activityType&entityType&from&to&actor` | `GetRecentActivitiesQuery` | Admin. Zero-based paging, newest first |
 
 Sources: <Src path="src/Services/Ordering/Ordering.API/Controllers/OrderController.cs" /> and <Src path="src/Services/Ordering/Ordering.API/Controllers/ActivityController.cs" />.
 

@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Tests.Shared;
 
 namespace Basket.IntegrationTests;
 
@@ -32,7 +33,7 @@ public class CheckoutCardDataTests(RedisFixture redis) : IClassFixture<RedisFixt
     [InlineData("new-client", "")]
     public async Task Checkout_is_accepted_and_publishes_no_card_data(string userName, string cardFields)
     {
-        await using var app = await StartAsync();
+        await using var app = await StartAsync(userName);
         await using (var scope = app.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<IBasketRepository>().UpdateBasket(new ShoppingCart(userName)
             {
@@ -61,7 +62,7 @@ public class CheckoutCardDataTests(RedisFixture redis) : IClassFixture<RedisFixt
             message.ShouldNotContain(text, Case.Insensitive);
     }
 
-    private async Task<WebApplication> StartAsync()
+    private async Task<WebApplication> StartAsync(string userName)
     {
         // Development: a 500 response then shows the exception.
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
@@ -78,8 +79,11 @@ public class CheckoutCardDataTests(RedisFixture redis) : IClassFixture<RedisFixt
         builder.Services.AddScoped(_ => Substitute.For<IDiscountService>());
         builder.Services.AddMassTransitTestHarness();
 
+        builder.AddSignedInCaller();
+
         var app = builder.Build();
         app.UseApiExceptionHandler();
+        app.UseSignedInCaller(userName, "customer");
         app.MapControllers();
         await app.StartAsync();
         return app;

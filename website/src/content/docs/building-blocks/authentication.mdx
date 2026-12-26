@@ -8,8 +8,8 @@ import Src from '../../../components/Src.astro';
 
 The four services check access tokens with one shared setup, <Src path="src/BuildingBlocks/Common.Api/ApiAuthentication.cs" />. Keycloak is the default provider. Any OpenID Connect provider works through settings.
 
-<Aside type="caution" title="Not enforced yet">
-The services check a token when a request has one, but no endpoint requires sign-in yet. Requests without a token, or with a bad token, still work. The next changes add the rules, one service at a time.
+<Aside type="caution" title="Not enforced everywhere yet">
+Basket and Ordering require sign-in. Catalog and Discount check a token when a request has one, but they still accept requests without a token.
 </Aside>
 
 ## What is checked
@@ -21,9 +21,26 @@ A token must have the right issuer, audience and signature, and an expiry time t
 | Any signed-in user | `[Authorize]` |
 | Admin | `[Authorize(Policy = ApiAuthentication.AdminPolicy)]`: the role claim contains `admin` |
 | Owner or admin | `authorization.IsOwnerOrAdminAsync(User, userName)`: the name is exactly the `sub` claim. Return 403 when it is false |
-| Sign-in for every endpoint without a rule | `services.RequireSignInByDefault()`, not used yet |
+| Sign-in for every endpoint without a rule | `services.RequireSignInByDefault()`, used by Basket and Ordering |
 
 A missing or bad token gives 401. A wrong owner or role gives 403.
+
+## Rules in Basket and Ordering
+
+| Request | Who |
+|---|---|
+| Read, save or delete a basket | Owner or admin |
+| Checkout, v1 and v2 | The signed-in user, for their own basket only. The owner comes from the token. A different `userName` in the body gives 403, also for an admin |
+| Orders of one user | Owner or admin |
+| Orders of all customers, activities | Admin |
+| Create, change or delete an order directly | Admin |
+| `/health/live`, `/health/ready` | Everyone |
+
+A customer always gets 403 for an order of someone else, and never 404. The service checks the rule before it reads the database, so the answer is the same for an order that exists and for one that does not. Only an admin gets 404.
+
+Swagger runs only in Development, and is open there. In other environments it does not exist: its addresses give 401 without a token and 404 with one.
+
+The gateway forwards the token and does not cache any answer of these two services. The call from Basket to Discount and the messages to Ordering have no token. The owner in a checkout message is the `sub` that Basket checked, and Ordering trusts the message broker.
 
 ## Sign in locally
 
@@ -40,13 +57,15 @@ The issuer is `http://localhost:8180/realms/ecommerce`. The realm file has two u
 | `customer` | `customer-local-only` | `customer` | `11111111-1111-4111-8111-111111111111` |
 | `admin` | `admin-local-only` | `admin` | `22222222-2222-4222-8222-222222222222` |
 
-Get a token on the command line and send it to an API:
+Get a token on the command line and send it to an API. <Src path="scripts/smoke/sign-in.sh" /> writes the header to a file and prints the user id:
 
 ```bash
-TOKEN=$(curl -s http://localhost:8180/realms/ecommerce/protocol/openid-connect/token \
-  -d grant_type=password -d client_id=ecommerce-scripts -d scope=openid \
-  -d username=customer -d password=customer-local-only | jq -r .access_token)
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8010/Order/11111111-1111-4111-8111-111111111111
+CUSTOMER=$(scripts/smoke/sign-in.sh customer.header)
+curl -H @customer.header http://localhost:8010/Order/$CUSTOMER   # the sample order
+
+scripts/smoke/sign-in.sh admin.header admin
+curl -H @admin.header "http://localhost:8010/Order?pageIndex=0&pageSize=10"
+rm customer.header admin.header
 ```
 
 An access token is valid for five minutes. The web client `ecommerce-web` uses the authorization code flow with PKCE and returns to `http://localhost:4200/auth/callback`.

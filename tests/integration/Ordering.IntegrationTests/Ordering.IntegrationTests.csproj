@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\Shared\HealthTestApp.cs" Link="Shared\HealthTestApp.cs" />
+    <Compile Include="..\..\Shared\SignedInCaller.cs" Link="Shared\SignedInCaller.cs" />
   </ItemGroup>
 
   <ItemGroup>

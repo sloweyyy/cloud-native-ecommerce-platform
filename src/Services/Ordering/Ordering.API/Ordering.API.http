@@ -2,33 +2,47 @@
 
 @baseUrl = http://localhost:8003
 @apiVersion = v1
+# Get one with scripts/smoke/sign-in.sh FILE admin. Do not commit it.
+@token = 
 
 ### Get Recent Activities (Default - 10 items)
 GET {{baseUrl}}/api/{{apiVersion}}/Activity?pageIndex=0&pageSize=10
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### Get Recent Activities with filters
 GET {{baseUrl}}/api/{{apiVersion}}/Activity?pageIndex=0&pageSize=5&entityType=Product
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### Get Recent Activities - Product activities only
 GET {{baseUrl}}/api/{{apiVersion}}/Activity?pageIndex=0&pageSize=10&activityType=Product.Created
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### Get Recent Activities - Order activities only
 GET {{baseUrl}}/api/{{apiVersion}}/Activity?pageIndex=0&pageSize=10&activityType=Order.Created
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### Get Recent Activities with date range
 GET {{baseUrl}}/api/{{apiVersion}}/Activity?pageIndex=0&pageSize=10&from=2024-01-01T00:00:00Z&to=2024-12-31T23:59:59Z
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### Get Orders by UserName
 GET {{baseUrl}}/api/{{apiVersion}}/Order/testuser
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Get Orders of all customers
+GET {{baseUrl}}/api/{{apiVersion}}/Order?pageIndex=0&pageSize=10
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### Create Order (for testing)
 POST {{baseUrl}}/api/{{apiVersion}}/Order
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {

@@ -30,7 +30,7 @@ flowchart TB
   platform -. "logs, traces" .-> obs
 ```
 
-The browser application signs users in with an OpenID Connect provider, Keycloak by default (<Src path="frontend/web/host/src/auth/session.ts" />), and sends the access token to the APIs. **The backend does not require sign-in yet.** The services can [check tokens](/building-blocks/authentication/), but no endpoint has a rule. Every API and the gateway also use an allow-any-origin CORS policy. The rules are on the [roadmap](/roadmap/).
+The browser application signs users in with an OpenID Connect provider, Keycloak by default (<Src path="frontend/web/host/src/auth/session.ts" />), and sends the access token to the APIs. **Basket and Ordering require this token.** Catalog and Discount can [check tokens](/building-blocks/authentication/), but have no rules yet. Every API and the gateway also use an allow-any-origin CORS policy. The rules are on the [roadmap](/roadmap/).
 
 ## Solution layout
 
@@ -156,6 +156,6 @@ Events are published straight from controllers with `IPublishEndpoint.Publish`, 
 | Metrics | Istio sidecar metrics scraped by Prometheus; no app-level metrics | <span class="pill partial">mesh only</span> |
 | Validation | FluentValidation through a mediator pipeline behaviour, Ordering only | <span class="pill partial">Ordering only</span> |
 | Resilience | Polly retry for Ordering's startup migration, EF Core `EnableRetryOnFailure`, Discount migration retry loop, gRPC fallback in Basket | <span class="pill partial">partial</span> |
-| Authentication and authorization | Token checks in the services, not enforced yet; OpenID Connect sign-in in the frontend | <span class="pill gap">in progress</span> |
+| Authentication and authorization | Enforced in Basket and Ordering, not yet in Catalog and Discount; OpenID Connect sign-in in the frontend | <span class="pill gap">in progress</span> |
 | Health checks | `/health/live` and `/health/ready` in the gateway, Catalog, Basket and Ordering (<Src path="src/BuildingBlocks/Common.Api" tree />); Discount has a TCP probe | <span class="pill ok">implemented</span> |
 | Error handling | Developer exception page in Development; no ProblemDetails mapping | <span class="pill gap">gap</span> |

@@ -303,7 +303,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Order",
-    			"UpstreamHttpMethod": ["POST", "PUT"]
+    			"UpstreamHttpMethod": ["GET", "POST", "PUT"]
     		},
     		{
     			"DownstreamPathTemplate": "/api/v1/Order/{id}",
@@ -327,8 +327,7 @@ data:
     				}
     			],
     			"UpstreamPathTemplate": "/Activity",
-    			"UpstreamHttpMethod": ["GET"],
-    			"FileCacheOptions": { "TtlSeconds": 10 }
+    			"UpstreamHttpMethod": ["GET"]
     		}
     	],
     	"GlobalConfiguration": {

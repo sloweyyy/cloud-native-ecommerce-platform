@@ -27,6 +27,7 @@ public class BasketCheckoutValidator : AbstractValidator<BasketCheckout>
             .NotEmpty()
             .WithMessage("{PropertyName} is required.")
             .EmailAddress()
-            .WithMessage("{PropertyName} '{PropertyValue}' is not a valid email address.");
+            // The message is also logged, so it must not contain the address.
+            .WithMessage("{PropertyName} is not a valid email address.");
     }
 }

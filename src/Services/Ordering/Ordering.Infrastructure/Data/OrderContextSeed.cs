@@ -6,6 +6,9 @@ namespace Ordering.Infrastructure.Data;
 
 public class OrderContextSeed
 {
+    /// <summary>The <c>sub</c> of the user "customer" in the local Keycloak realm.</summary>
+    public const string LocalCustomerId = "11111111-1111-4111-8111-111111111111";
+
     public static async Task SeedAsync(OrderContext orderContext, ILogger<OrderContextSeed> logger,
         CancellationToken cancellationToken = default)
     {
@@ -24,7 +27,7 @@ public class OrderContextSeed
         {
             new()
             {
-                UserName = "slowey",
+                UserName = LocalCustomerId,
                 FirstName = "phuc",
                 LastName = "truong",
                 EmailAddress = "user@example.com",
