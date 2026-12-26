@@ -1,4 +1,5 @@
-# Test users, the password-grant client for scripts and the admin console account of Keycloak.
+# Test users, the password-grant client for scripts, the admin console account of Keycloak and
+# the password of its database.
 # All passwords here are public. Use this component only on a laptop and in CI.
 #
 # ecommerce-realm.json is the realm file of the base plus the users and the client
@@ -23,3 +24,6 @@ secretGenerator:
     literals:
       - KC_BOOTSTRAP_ADMIN_USERNAME=admin
       - KC_BOOTSTRAP_ADMIN_PASSWORD=admin1234
+  - name: keycloakdb-credentials
+    literals:
+      - POSTGRES_PASSWORD=keycloakdb-local-only

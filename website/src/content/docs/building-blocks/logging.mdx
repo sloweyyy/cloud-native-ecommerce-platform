@@ -3,7 +3,6 @@ title: Common.Logging (Serilog + OpenTelemetry)
 description: The shared Serilog configuration used by every service, its Elasticsearch sink, and the per-service OpenTelemetry tracing setup.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
 import Src from '../../../components/Src.astro';
 
 Logging is configured once, in a shared library, and every service opts in with one line:
@@ -23,7 +22,7 @@ builder.Host.UseSerilog(Logging.ConfigureLogger);
 | Development overrides | `Catalog`, `Basket`, `Discount`, `Ordering` namespaces at `Debug` |
 | Enrichers | `FromLogContext`, `ApplicationName`, `EnvironmentName`, `WithExceptionDetails` (Serilog.Exceptions) |
 | Sinks | Console always; Elasticsearch when `ElasticConfiguration:Uri` is set |
-| Elasticsearch options | `AutoRegisterTemplate`, template version `ESv8`, index `ecommerce-Logs-{yyyy.MM.dd}`, min level `Debug` |
+| Elasticsearch options | `Elastic.Serilog.Sinks`, data stream `logs-ecommerce-default`, tries again for 10 minutes, about 15,000 waiting lines |
 
 Because `Enrich.FromLogContext()` is on, logging scopes flow into every event. `BasketOrderingConsumer` opens a scope with the message's `CorrelationId`, so every log line written while handling a checkout carries it, and you can search Kibana for a single checkout.
 
@@ -33,13 +32,42 @@ Handlers mostly use structured message templates (`"Deleting image from S3: Buck
 flowchart LR
   svc["Service code (ILogger)"] --> serilog["Serilog pipeline (enrichers)"]
   serilog --> console["Console sink: kubectl logs / docker logs"]
-  serilog --> es[("Elasticsearch index ecommerce-Logs-yyyy.MM.dd")]
+  serilog --> es[("Elasticsearch data stream logs-ecommerce-default")]
   es --> kibana["Kibana :5601"]
 ```
 
-<Aside type="note" title="Version note">
-The sink is configured with `AutoRegisterTemplateVersion.ESv8`. The Compose file, the Helm charts and the Kubernetes manifests run Elasticsearch and Kibana **8.19.27**. Do not move them to version 9: this sink supports 8. On AWS, Terraform provisions **OpenSearch 2.11**. The sink package (`Serilog.Sinks.Elasticsearch` 9.0.3) is also deprecated upstream in favour of `Elastic.Serilog.Sinks`. Replacing the sink is on the roadmap.
-</Aside>
+## Elasticsearch
+
+The sink is `Elastic.Serilog.Sinks`, the supported one of Elastic. Its major and minor version follow Elasticsearch: the Compose file, the Helm charts and the Kubernetes manifests run Elasticsearch and Kibana **8.19.27**. Move them together.
+
+**A service does not need Elasticsearch.** It starts, works and stops without it, and the console always has all lines. The sink creates nothing at startup, because Elasticsearch has a template for data streams with the name `logs-*-*`. While Elasticsearch is away, lines wait in memory: a batch for 10 minutes, and about 15,000 lines in total. Later lines, and lines that still wait when the service stops, do not reach Elasticsearch. The sink itself drops a batch after one failed request, so <Src path="src/BuildingBlocks/Common.Logging/WaitForElasticsearchHandler.cs" /> sends it again.
+
+### Fields
+
+The names are those of the Elastic Common Schema (ECS). <Src path="src/BuildingBlocks/Common.Logging/LogDocument.cs" /> also writes the names from the filters in this documentation to their old place.
+
+| Before | Now |
+|---|---|
+| `@timestamp`, `message` | the same |
+| `fields.ApplicationName`, `fields.EnvironmentName` | the same, and also `service.name`, `service.environment` |
+| `fields.CorrelationId`, `fields.correlationId` | the same |
+| `level` | `log.level` |
+| `fields.SourceContext` | `log.logger` |
+| `messageTemplate` | `labels.MessageTemplate` |
+| `exceptions` | `error.type`, `error.message`, `error.stack_trace` |
+| `fields.<other text>` | `labels.<name>` |
+| `fields.<other number or object>` | `metadata.<name>` |
+
+New are `host.*`, `process.*` and, during a request, `trace.id` and `span.id`. The name of the operating system user is not sent.
+
+### Logs from before this change
+
+Old logs stay in the daily indices `ecommerce-logs-yyyy.MM.dd`. Nothing deletes, moves or changes them. New logs go only to the data stream.
+
+- In Kibana, use one data view with the pattern `ecommerce-logs-*,logs-ecommerce-*`. A filter on `fields.ApplicationName` finds old and new logs. For the names that changed, use both, for example `level: Error or log.level: Error`.
+- Elasticsearch starts a new index in the data stream after 30 days or 50 GB. It does not delete old logs, as before. When you do not need the old indices any more, delete them in Kibana under **Index Management**.
+
+On AWS, Terraform creates **OpenSearch 2.11**, but nothing in this repository gives its address to the services. This sink is made for Elasticsearch and is not tested with OpenSearch, so do not set that address without a test.
 
 ## Tracing (per service, not in the shared library)
 

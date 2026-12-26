@@ -140,7 +140,7 @@ deployment paths.
 deploy/k8s/
 ├── base/                     # the platform: namespace, config, secrets, workloads
 │   ├── kustomization.yaml    # ConfigMaps/Secrets (exact .NET config keys), image tags
-│   ├── databases/            # MongoDB, Redis, PostgreSQL, SQL Server (StatefulSets + PVCs)
+│   ├── databases/            # MongoDB, Redis, PostgreSQL (Discount, Keycloak), SQL Server (StatefulSets + PVCs)
 │   ├── messaging/            # RabbitMQ (StatefulSet + PVC)
 │   ├── storage/              # LocalStack S3 (stands in for the product-images bucket)
 │   ├── identity/             # Keycloak + realm file (no users, no passwords)
@@ -194,9 +194,10 @@ while `port-forward.sh` runs. The bucket starts empty:
 
 ### Sign-in
 
-The base runs Keycloak without users. The pod does not start until the Secret
-`keycloak-admin` exists, with the keys `KC_BOOTSTRAP_ADMIN_USERNAME` and
-`KC_BOOTSTRAP_ADMIN_PASSWORD`. The `local` and `ci` overlays get this Secret and two
+The base runs Keycloak without users. Keycloak and its PostgreSQL database do not start until
+two Secrets exist: `keycloak-admin` with the keys `KC_BOOTSTRAP_ADMIN_USERNAME` and
+`KC_BOOTSTRAP_ADMIN_PASSWORD`, and `keycloakdb-credentials` with the key
+`POSTGRES_PASSWORD`. The `local` and `ci` overlays get these Secrets and two
 test users from `components/local-sign-in`. Never use that component in a shared cluster.
 
 Visitors can create a customer account. In the base they must confirm their email address
@@ -207,8 +208,9 @@ realm, are on the page "Sign-in" of the documentation.
 
 The base is set up for `http://localhost:8180`. An overlay for a shared cluster must
 change `KC_HOSTNAME`, the redirect addresses in the realm file and the
-`authentication-config` ConfigMap, and Keycloak needs its production mode and a real
-database.
+`authentication-config` ConfigMap, and Keycloak needs its production mode and back-ups
+of its database. The accounts are on the volume `data-eshopping-keycloakdb-0`. A later change
+of the realm file does not change a realm that exists.
 
 ### Ports and health probes
 

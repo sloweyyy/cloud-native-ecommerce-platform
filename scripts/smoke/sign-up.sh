@@ -5,18 +5,19 @@
 #
 # Every run leaves one account in Keycloak. The token is valid for five minutes.
 #
-# Usage: sign-up.sh FILE
+# Usage: sign-up.sh FILE [ACCOUNT_FILE]
+#        ACCOUNT_FILE gets the name and the password, for sign-in.sh.
 # Env:   KEYCLOAK_URL   (default http://localhost:8180)
 set -euo pipefail
 umask 077
 
-FILE="${1:?Usage: sign-up.sh FILE}"
+FILE="${1:?Usage: sign-up.sh FILE [ACCOUNT_FILE]}"
 
-python3 - "$FILE" "${KEYCLOAK_URL:-http://localhost:8180}" <<'PY'
+python3 - "$FILE" "${KEYCLOAK_URL:-http://localhost:8180}" "${2:-}" <<'PY'
 import base64, hashlib, html, json, re, secrets, sys
 from urllib import error, parse, request
 
-file, keycloak = sys.argv[1], sys.argv[2].rstrip("/")
+file, keycloak, account = sys.argv[1], sys.argv[2].rstrip("/"), sys.argv[3]
 realm = keycloak + "/realms/ecommerce"
 callback = "http://localhost:4200/auth/callback"
 cookies = {}
@@ -67,6 +68,9 @@ page, target = send(realm + "/protocol/openid-connect/token", {
 token = json.loads(page).get("access_token") or sys.exit("Sign-up failed: no token")
 with open(file, "w") as output:
     output.write("Authorization: Bearer " + token + "\n")
+if account:
+    with open(account, "w") as output:
+        output.write(parse.urlencode({"username": name, "password": password}))
 claims = token.split(".")[1]
 print(json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))["sub"])
 PY

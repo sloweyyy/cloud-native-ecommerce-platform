@@ -23,6 +23,7 @@ resources:
   - databases/basketdb.yaml
   - databases/discountdb.yaml
   - databases/orderdb.yaml
+  - databases/keycloakdb.yaml
   - messaging/rabbitmq.yaml
   - storage/localstack.yaml
   - identity/keycloak.yaml

@@ -40,8 +40,8 @@ jobs:
         run: |
           curl -fsS http://localhost:9200 | jq -e .version.number
           for _ in $(seq 30); do
-            # A new index answers with an error until its shard has started.
-            hits=$(curl -fsS 'http://localhost:9200/ecommerce-logs-*/_search?q=fields.ApplicationName:Discount.API&size=1') || hits='{}'
+            # A new data stream answers with an error until its shard has started.
+            hits=$(curl -fsS 'http://localhost:9200/logs-ecommerce-*/_search?q=fields.ApplicationName:Discount.API&size=1') || hits='{}'
             if jq -e '.hits.total.value > 0' <<< "$hits" > /dev/null; then
               jq '{total: .hits.total.value, index: .hits.hits[0]._index, message: .hits.hits[0]._source.message, application: .hits.hits[0]._source.fields.ApplicationName}' <<< "$hits"
               exit 0
