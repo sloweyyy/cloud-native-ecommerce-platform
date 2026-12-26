@@ -287,6 +287,8 @@ Resources:
         - arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy
         - arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy
         - arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
+        # The EBS CSI driver creates the volumes of the databases with this role.
+        - arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy
         - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
 
   NodeGroup:
@@ -310,6 +312,15 @@ Resources:
       CapacityType: ON_DEMAND
       Tags:
         Environment: !Ref EnvName
+
+  # Without this driver the volumes of the databases stay "Pending".
+  EbsCsiDriver:
+    Type: AWS::EKS::Addon
+    DependsOn: NodeGroup
+    Properties:
+      ClusterName: !Ref ClusterName
+      AddonName: aws-ebs-csi-driver
+      ResolveConflicts: OVERWRITE
 
 Outputs:
   VpcId:

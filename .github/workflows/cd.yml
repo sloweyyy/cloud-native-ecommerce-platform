@@ -191,6 +191,7 @@ jobs:
             echo "  - ${db}"
             helm upgrade --install "eshopping-${db}" \
               "./${db}" \
+              --set persistence.storageClass=gp2 \
               -n ${{ steps.deploy-vars.outputs.namespace }} \
               --set image.registry=${{ needs.build-and-push-to-ecr.outputs.ecr-registry }} \
               --wait \

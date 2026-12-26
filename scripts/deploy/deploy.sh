@@ -82,7 +82,7 @@ check_existing_deployments() {
         echo ""
         echo "Options:"
         echo "1) Upgrade existing releases (recommended for updates)"
-        echo "2) Delete all and reinstall (fresh deployment)"
+        echo "2) Uninstall all and install again (the databases keep their volumes)"
         echo "3) Skip deployment (keep existing)"
         echo "4) Exit"
         echo ""
@@ -97,6 +97,7 @@ check_existing_deployments() {
                 log_warning "Deleting all existing releases..."
                 helm list -n default -q | grep "eshopping-" | xargs -r helm uninstall -n default
                 log_success "Cleanup complete"
+                log_info "The volumes of the databases stay. To start without data, see deploy/README.md"
                 DEPLOYMENT_MODE="install"
                 ;;
             3)

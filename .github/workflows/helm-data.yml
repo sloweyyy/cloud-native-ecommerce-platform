@@ -1,0 +1,63 @@
+name: Helm Data
+
+# Proves that the database charts keep their data, and that an upgrade from a
+# chart without a volume stops before it deletes data.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "deploy/helm/catalogdb/**"
+      - "deploy/helm/basketdb/**"
+      - "deploy/helm/discountdb/**"
+      - "deploy/helm/orderdb/**"
+      - "deploy/helm/rabbitmq/**"
+      - "deploy/helm/elasticsearch/**"
+      - ".github/scripts/helm-keeps-data.sh"
+      - ".github/workflows/helm-data.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helm-data-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  keeps-data:
+    name: ${{ matrix.chart }} keeps its data
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        chart: [catalogdb, basketdb, discountdb, orderdb, rabbitmq, elasticsearch]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create a cluster
+        run: kind create cluster --wait 120s
+
+      # The old charts had a Deployment. Helm must stop and leave it alone.
+      - name: An old Deployment is not replaced
+        run: |
+          name=eshopping-${{ matrix.chart }}
+          kubectl create deployment "$name" --image=registry.k8s.io/pause:3.10
+          if helm upgrade --install "$name" deploy/helm/${{ matrix.chart }} 2> error.txt; then
+            echo "Helm did not stop."
+            exit 1
+          fi
+          cat error.txt
+          grep -q "ALL ITS DATA WOULD BE LOST" error.txt
+          kubectl get deployment "$name"
+          kubectl delete deployment "$name"
+
+      - name: Write, change the pod, delete the pod, uninstall, read
+        run: .github/scripts/helm-keeps-data.sh ${{ matrix.chart }}
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          kubectl get pods,pvc -o wide
+          kubectl describe pods | tail -60
+          kubectl logs eshopping-${{ matrix.chart }}-0 --all-containers --tail=80 || true

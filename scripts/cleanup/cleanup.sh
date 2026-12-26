@@ -53,6 +53,7 @@ kubectl delete namespace monitoring istio-system || true
 # Remove any remaining resources
 log_info "Cleaning up remaining resources..."
 kubectl delete all --all -n default || true
+log_warning "The volumes of the databases stay, with their data. To see them: kubectl get pvc. To delete them, see deploy/README.md"
 
 # Stop minikube (optional)
 read -p "Do you want to stop minikube? (y/N): " -n 1 -r

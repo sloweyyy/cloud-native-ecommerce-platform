@@ -8,8 +8,8 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: http
+      targetPort: mssql
       protocol: TCP
-      name: http
+      name: tcp-mssql
   selector:
     {{- include "orderdb.selectorLabels" . | nindent 4 }}

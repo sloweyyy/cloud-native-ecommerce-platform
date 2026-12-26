@@ -10,6 +10,6 @@ spec:
     - port: {{ .Values.service.port }}
       targetPort: redis
       protocol: TCP
-      name: redis
+      name: tcp-redis
   selector:
     {{- include "basketdb.selectorLabels" . | nindent 4 }}

@@ -10,6 +10,6 @@ spec:
     - port: {{ .Values.service.port }}
       targetPort: postgres
       protocol: TCP
-      name: postgres
+      name: tcp-postgres
   selector:
     {{- include "discountdb.selectorLabels" . | nindent 4 }}

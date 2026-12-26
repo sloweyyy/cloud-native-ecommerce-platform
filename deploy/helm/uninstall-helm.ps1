@@ -15,6 +15,7 @@ if ([string]::IsNullOrEmpty($listOfComponents)) {
     helm uninstall $listOfComponents
 
     Write-Host "Removed previous releases" -ForegroundColor Green
+    Write-Host "The volumes of the databases stay, with their data. To see them: kubectl get pvc. To delete them, see deploy/README.md" -ForegroundColor Yellow
 }        
 
 
