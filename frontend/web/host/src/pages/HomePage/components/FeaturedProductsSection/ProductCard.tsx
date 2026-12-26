@@ -49,7 +49,7 @@ function ProductCard(props: ProductCardProps) {
           }}
         >
           <Image
-            src={product.imageUrl || product.imageFile}
+            src={product.imageUrl || product.imageFile || undefined}
             alt={product.name}
             preview={false}
             loading="lazy"

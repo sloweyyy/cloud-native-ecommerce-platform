@@ -134,7 +134,7 @@ function ProductDetail(props: ProductDetailProps) {
       <Row gutter={[24, 24]}>
         <Col xs={24} md={12}>
           <ProductImageGallery
-            images={[product.imageFile]}
+            images={product.imageFile ? [product.imageFile] : []}
             productName={product.name}
           />
         </Col>

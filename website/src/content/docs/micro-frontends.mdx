@@ -1,12 +1,12 @@
 ---
 title: Micro-frontends
-description: The React 18 Module Federation host and remotes in frontend/web, the runtime registry and injector contract, shared packages, and how it is built and deployed.
+description: The React 19 Module Federation host and remotes in frontend/web, the runtime registry and injector contract, shared packages, and how it is built and deployed.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 import Src from '../../components/Src.astro';
 
-The storefront and admin UI live in <Src path="frontend/web" tree />: an **Nx 23.2.1** monorepo of React 18 applications composed at runtime with **Webpack Module Federation**. The original Angular single-page app was removed; the last commit that has it is [`c01d0814`](https://github.com/sloweyyy/cloud-native-ecommerce-platform/tree/c01d0814/frontend/legacy-angular).
+The storefront and admin UI live in <Src path="frontend/web" tree />: an **Nx 23.2.1** monorepo of React 19 applications composed at runtime with **Webpack Module Federation**. The original Angular single-page app was removed; the last commit that has it is [`c01d0814`](https://github.com/sloweyyy/cloud-native-ecommerce-platform/tree/c01d0814/frontend/legacy-angular).
 
 ## Applications
 
@@ -50,7 +50,7 @@ sequenceDiagram
 
 ### The injector contract
 
-<Src path="frontend/web/packages/app-injector/src/createAppInjector.tsx" /> wraps any React component into `{ inject, unmount }`. It uses React 18's `createRoot` on the container element and keeps the root so it can unmount it later. Each remote's `injector.ts` is three lines around it. The design lets remotes own their own React tree, router (TanStack Router in the remotes) and state, so the host only needs a DOM element and a config object.
+<Src path="frontend/web/packages/app-injector/src/createAppInjector.tsx" /> wraps any React component into `{ inject, unmount }`. It uses React's `createRoot` on the container element and keeps the root so it can unmount it later. Each remote's `injector.ts` is three lines around it. The design lets remotes own their own React tree, router (TanStack Router in the remotes) and state, so the host only needs a DOM element and a config object.
 
 ## Shared packages
 
@@ -64,7 +64,7 @@ The packages are built with `tsup` (`npm run build:packages`) and copied into `n
 
 ## Stack
 
-React 18.3, TanStack Router and Query, Zustand, Axios, Ant Design 5, oidc-client-ts, Nx 23.2.1 with `@nx/react` and `@nx/module-federation`, and webpack 5.104.1. The configuration only passes `NX_*` environment variables to the bundle, through `DefinePlugin`. `NX_API_BASE_URL` points at the Ocelot gateway and defaults to `http://localhost:8010` (<Src path="frontend/web/host/src/config/env.config.ts" />).
+React 19, TanStack Router and Query, Zustand, Axios, Ant Design 5 with its [patch for React 19](https://5x.ant.design/docs/react/v5-for-19), oidc-client-ts, Nx 23.2.1 with `@nx/react` and `@nx/module-federation`, and webpack 5. The configuration only passes `NX_*` environment variables to the bundle, through `DefinePlugin`. `NX_API_BASE_URL` points at the Ocelot gateway and defaults to `http://localhost:8010` (<Src path="frontend/web/host/src/config/env.config.ts" />).
 
 <Aside type="note" title="Auth reality check">
 The host signs users in with an OpenID Connect provider (Keycloak by default) and shares one session with the remote apps. All five HTTP clients send the access token, only to the configured API address. Tokens stay in memory. The services [require a token](/building-blocks/authentication/), except for reading the catalog. Only people with the `admin` role see the admin app, and the services check that role too.

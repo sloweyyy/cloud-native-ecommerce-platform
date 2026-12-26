@@ -1,6 +1,7 @@
 module.exports = {
   displayName: 'account',
   preset: '../jest.preset.js',
+  setupFiles: ['@ant-design/v5-patch-for-react-19'],
   transform: {
     '^(?!.*\\.(js|jsx|ts|tsx|css|json)$)': '@nx/react/plugins/jest',
     '^.+\\.[tj]sx?$': ['babel-jest', { presets: ['@nx/react/babel'] }],

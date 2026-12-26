@@ -1,6 +1,6 @@
 # E-Commerce Micro Frontend
 
-A cloud-native e-commerce platform built with React 18+, Module Federation, and NX monorepo.
+A cloud-native e-commerce platform built with React 19, Module Federation, and NX monorepo.
 
 ## Architecture
 
@@ -154,11 +154,11 @@ ecommerce-micro-frontend/
 
 ## Tech Stack
 
-- **React 18** - UI framework
+- **React 19** - UI framework
 - **TypeScript** - Type safety
 - **NX** - Monorepo management
 - **Module Federation** - Micro-frontend runtime integration
-- **Ant Design** - UI component library
+- **Ant Design 5** - UI component library, with its patch for React 19. Import the patch in every new entry point: without it, `message`, `notification` and `Modal.confirm` show nothing
 - **TanStack Query** - Server state management
 - **Zustand** - Client state management
 - **TanStack Router** - Type-safe routing
