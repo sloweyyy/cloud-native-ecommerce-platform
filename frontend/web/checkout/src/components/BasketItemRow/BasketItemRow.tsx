@@ -1,27 +1,37 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 
 import { Button, Space, Typography, InputNumber, Flex } from 'antd';
 import { DeleteOutlined, PlusOutlined, MinusOutlined } from '@ant-design/icons';
 
 import type { BasketItem } from '../../services/basket/schemas';
+import { MAX_QUANTITY, MIN_QUANTITY } from '../../services/basket/limits';
 
 const { Title, Text } = Typography;
 
 type BasketItemRowProps = {
   item: BasketItem;
-  onUpdateQuantity: (item: BasketItem, quantity: number) => void;
+  /** Resolves after the API has answered, also when it said no. */
+  onUpdateQuantity: (item: BasketItem, quantity: number) => Promise<void>;
   onRemove: (productId: string) => void;
+  /** Says if the row shows a quantity that is not sent yet. */
+  onUnsentChange: (productId: string, isUnsent: boolean) => void;
+  disabled?: boolean;
 };
 
 function BasketItemRow(props: BasketItemRowProps) {
-  const { item, onUpdateQuantity, onRemove } = props;
+  const { item, onUpdateQuantity, onRemove, onUnsentChange, disabled } = props;
+  const { productId, productName } = item;
 
-  const [localQuantity, setLocalQuantity] = useState(item.quantity);
+  // What the customer chose, until the API has answered.
+  const [draft, setDraft] = useState<number | null>(null);
+  const localQuantity = draft ?? item.quantity;
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  const isUnsent = draft !== null;
   useEffect(() => {
-    setLocalQuantity(item.quantity);
-  }, [item.quantity]);
+    onUnsentChange(productId, isUnsent);
+    return () => onUnsentChange(productId, false);
+  }, [productId, isUnsent, onUnsentChange]);
 
   useEffect(() => {
     return () => {
@@ -31,35 +41,37 @@ function BasketItemRow(props: BasketItemRowProps) {
     };
   }, []);
 
-  const debouncedUpdate = useCallback(
-    (newQuantity: number) => {
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current);
-      }
-
-      debounceTimeoutRef.current = setTimeout(() => {
-        onUpdateQuantity(item, newQuantity);
-      }, 500);
-    },
-    [item, onUpdateQuantity]
-  );
+  function changeQuantity(value: number) {
+    const quantity = Math.min(MAX_QUANTITY, Math.max(MIN_QUANTITY, value));
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+    }
+    // Back at the saved quantity: there is nothing to send.
+    if (quantity === item.quantity) {
+      setDraft(null);
+      return;
+    }
+    setDraft(quantity);
+    debounceTimeoutRef.current = setTimeout(async () => {
+      await onUpdateQuantity(item, quantity);
+      // Keep a newer choice. A rejected one goes back to the saved quantity.
+      setDraft((current) => (current === quantity ? null : current));
+    }, 500);
+  }
 
   function handleDecrease() {
-    const newQuantity = Math.max(1, localQuantity - 1);
-    setLocalQuantity(newQuantity);
-    debouncedUpdate(newQuantity);
+    changeQuantity(localQuantity - 1);
   }
 
   function handleIncrease() {
-    const newQuantity = localQuantity + 1;
-    setLocalQuantity(newQuantity);
-    debouncedUpdate(newQuantity);
+    changeQuantity(localQuantity + 1);
   }
 
   function handleChange(value: number | null) {
-    const newQuantity = value || 1;
-    setLocalQuantity(newQuantity);
-    debouncedUpdate(newQuantity);
+    // Null is an empty field, while the customer types a new number.
+    if (value !== null) {
+      changeQuantity(value);
+    }
   }
 
   function handleRemove() {
@@ -72,6 +84,7 @@ function BasketItemRow(props: BasketItemRowProps) {
       gap="middle"
       justify="space-between"
       align="center"
+      wrap
       style={{
         width: '100%',
         padding: '16px 0',
@@ -124,11 +137,16 @@ function BasketItemRow(props: BasketItemRowProps) {
             size="small"
             icon={<MinusOutlined />}
             onClick={handleDecrease}
-            disabled={localQuantity <= 1}
+            disabled={disabled || localQuantity <= MIN_QUANTITY}
+            aria-label={`Decrease quantity of ${productName}`}
           />
           <InputNumber
             size="small"
-            min={1}
+            min={MIN_QUANTITY}
+            max={MAX_QUANTITY}
+            precision={0}
+            disabled={disabled}
+            aria-label={`Quantity of ${productName}`}
             value={localQuantity}
             onChange={handleChange}
             style={{ width: 60 }}
@@ -137,12 +155,16 @@ function BasketItemRow(props: BasketItemRowProps) {
             size="small"
             icon={<PlusOutlined />}
             onClick={handleIncrease}
+            disabled={disabled || localQuantity >= MAX_QUANTITY}
+            aria-label={`Increase quantity of ${productName}`}
           />
           <Button
             size="small"
             danger
             icon={<DeleteOutlined />}
             onClick={handleRemove}
+            disabled={disabled}
+            aria-label={`Remove ${productName}`}
           />
         </Space>
         <Text strong style={{ fontSize: 16 }}>

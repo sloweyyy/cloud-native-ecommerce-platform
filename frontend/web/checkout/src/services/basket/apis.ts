@@ -43,28 +43,52 @@ export async function addToCart(request: {
   });
 }
 
+/** The id that the API puts in an error can have other letter cases. */
+export function isSameProduct(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
 export async function updateBasketItem(request: {
   payload: UpdateBasketItemInput & { userName: string };
   currentBasket?: Basket | null;
-}): Promise<{ data: Basket } | null> {
-  const userName = request.payload.userName;
-  const currentItems = request.currentBasket?.items || [];
+}) {
+  const { userName, productId, quantity } = request.payload;
+  const items = request.currentBasket?.items ?? [];
+  return saveBasket(
+    userName,
+    items.map((item) =>
+      item.productId === productId ? { ...item, quantity } : item
+    )
+  );
+}
 
-  const updatedItems = currentItems
-    .map((item) => {
-      if (item.productId === request.payload.productId) {
-        if (request.payload.quantity <= 0) {
-          return null;
-        }
-        return { ...item, quantity: request.payload.quantity };
-      }
-      return item;
-    })
-    .filter((item): item is BasketItem => item !== null);
+/**
+ * Removes the products with one request. The API does not save a basket that
+ * still has a product that is gone, so one at a time does not work for two.
+ */
+export async function removeBasketItems(request: {
+  payload: RemoveBasketItemInput & { userName: string };
+  currentBasket?: Basket | null;
+}) {
+  const { userName, productIds } = request.payload;
+  const items = request.currentBasket?.items ?? [];
+  return saveBasket(
+    userName,
+    items.filter(
+      (item) => !productIds.some((id) => isSameProduct(id, item.productId))
+    )
+  );
+}
 
+async function saveBasket(
+  userName: string,
+  items: BasketItem[]
+): Promise<{ data: Basket } | null> {
+  // An API before the price check in Basket takes names and prices from here.
+  // A newer one reads only ProductId and Quantity.
   const command: AddToCartInput = {
     UserName: userName,
-    Items: updatedItems.map((item) => ({
+    Items: items.map((item) => ({
       Quantity: item.quantity,
       Price: item.price,
       OriginalPrice: item.originalPrice,
@@ -100,35 +124,6 @@ export async function updateBasketItem(request: {
   return { data: basketData };
 }
 
-export async function removeBasketItem(request: {
-  payload: RemoveBasketItemInput & { userName: string };
-  currentBasket?: Basket | null;
-}): Promise<{ data: Basket } | null> {
-  return updateBasketItem({
-    payload: {
-      productId: request.payload.productId,
-      quantity: 0,
-      userName: request.payload.userName,
-    },
-    currentBasket: request.currentBasket,
-  });
-}
-
-export async function checkout(request: {
-  payload: CheckoutInput & { userName: string };
-}) {
-  const userName = request.payload.userName;
-  const url = API_CONFIG.BASKET.CHECKOUT;
-
-  const payload = {
-    UserName: userName,
-    TotalPrice: request.payload.totalPrice,
-  };
-
-  const response = await axiosClient.post(url, payload);
-
-  return {
-    success: true,
-    orderId: response.data?.orderId,
-  };
+export async function checkout(input: CheckoutInput): Promise<void> {
+  await axiosClient.post(API_CONFIG.BASKET.CHECKOUT, input);
 }

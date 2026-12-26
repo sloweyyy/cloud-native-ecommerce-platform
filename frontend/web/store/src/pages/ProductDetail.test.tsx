@@ -96,10 +96,13 @@ describe('ProductDetail', () => {
       types: { id: 't1', name: 'Type' },
     };
 
-    async function addToCart() {
+    async function addToCart(
+      items: object[] = [],
+      answer: [number, object] = [200, { userName: 's1', items: [] }]
+    ) {
       api.onGet(/GetProductById/).reply(200, product);
-      api.onGet(/GetBasket/).reply(200, { userName: 's1', items: [] });
-      api.onPost(/CreateBasket/).reply(200, { userName: 's1', items: [] });
+      api.onGet(/GetBasket/).reply(200, { userName: 's1', items });
+      api.onPost(/CreateBasket/).reply(...answer);
       renderPage();
       const buttons = await screen.findAllByRole('button', {
         name: /add to cart/i,
@@ -114,6 +117,37 @@ describe('ProductDetail', () => {
       await addToCart();
       await waitFor(() => expect(mockAuth.login).toHaveBeenCalledTimes(1));
       expect(basketCalls()).toHaveLength(0);
+    });
+
+    it('adds no more than 100 of one product', async () => {
+      mockAuth.user = { sub: 's1' };
+      mockAuth.isAuthenticated = true;
+      const inCart = { productId: 'p1', productName: 'Lamp', price: 10 };
+      await addToCart([{ ...inCart, quantity: 100 }]);
+
+      expect(
+        await screen.findByText(
+          'You can order at most 100 of one product. Your cart has 100.'
+        )
+      ).toBeInTheDocument();
+      expect(basketCalls()).toHaveLength(1);
+      const quantity = screen.getByRole('spinbutton');
+      fireEvent.change(quantity, { target: { value: '250' } });
+      fireEvent.blur(quantity);
+      expect(quantity).toHaveValue('100');
+    });
+
+    it.each([
+      ['p1', 'This product is no longer available.'],
+      ['p2', /A product in your cart is no longer available/],
+    ])('says that product %s is gone', async (id, text) => {
+      mockAuth.user = { sub: 's1' };
+      mockAuth.isAuthenticated = true;
+      await addToCart([], [
+        400,
+        { code: 'product-unavailable', productIds: [id] },
+      ]);
+      expect(await screen.findByText(text)).toBeInTheDocument();
     });
 
     it('saves the basket under the sub claim', async () => {

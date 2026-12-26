@@ -1,6 +1,16 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 
-import { Alert, Button, Space, Typography, Row, Col, message, Spin } from 'antd';
+import {
+  Alert,
+  Button,
+  Col,
+  Form,
+  Row,
+  Space,
+  Spin,
+  Typography,
+  message,
+} from 'antd';
 import {
   ShoppingCartOutlined,
   ArrowLeftOutlined,
@@ -14,18 +24,28 @@ import {
   useCheckout,
   useUpdateBasketItem,
   useRemoveBasketItem,
+  useIsBasketChanging,
+  CART_UPDATED_EVENT,
 } from '../services/basket/hooks';
 import OrderSummaryCard from '../components/OrderSummaryCard';
-import ShippingInfoCard from '../components/ShippingInfoCard';
+import DeliveryForm, {
+  fromSignIn,
+  splitApiErrors,
+  trimDetails,
+} from '../components/DeliveryForm';
+import type { DeliveryDetails } from '../components/DeliveryForm';
 import PaymentMethodCard from '../components/PaymentMethodCard';
 import OrderTotalCard from '../components/OrderTotalCard';
-import {
-  getUserEmail,
-  handleNavigateToStore,
-} from '../helpers/checkoutHelpers';
+import { getCartProblem, getCheckoutProblem } from '../helpers/checkoutProblem';
+import type { CheckoutProblem } from '../helpers/checkoutProblem';
+import { handleNavigateToStore } from '../helpers/checkoutHelpers';
+import type { ApiError } from '../http/http-client.types';
+import { isSameProduct } from '../services/basket/apis';
 import type { BasketItem } from '../services/basket/schemas';
 
 const { Title, Text, Paragraph } = Typography;
+
+const DELIVERY_FORM_ID = 'delivery';
 
 type CheckoutProps = {
   config?: AppInjectorProps['config'];
@@ -35,15 +55,15 @@ export default function Checkout(props: CheckoutProps) {
   const { config } = props;
 
   const [paymentMethod, setPaymentMethod] = useState<number>(0);
-  const [shippingInfo, setShippingInfo] = useState({
-    fullName: '',
-    phone: '',
-    address: '',
-    city: '',
-    zipCode: '',
-    country: 'Vietnam',
-    notes: '',
-  });
+  const [form] = Form.useForm<DeliveryDetails>();
+  const [problem, setProblem] = useState<CheckoutProblem | null>(null);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  // The state changes only with the next render, too late for a double click.
+  const isPlacingOrderRef = useRef(false);
+  const [invalidField, setInvalidField] = useState<
+    keyof DeliveryDetails | null
+  >(null);
+  const [unsentRows, setUnsentRows] = useState<string[]>([]);
 
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -56,31 +76,90 @@ export default function Checkout(props: CheckoutProps) {
   } = useGetBasket();
   const basket = basketResponse?.data ?? null;
 
-  const { mutate: checkout, isPending: isCheckingOut } = useCheckout();
-  const { mutate: updateItem } = useUpdateBasketItem();
-  const { mutate: removeItem } = useRemoveBasketItem();
+  const { mutateAsync: checkout } = useCheckout();
+  const { mutateAsync: updateItem } = useUpdateBasketItem();
+  const { mutateAsync: removeItems } = useRemoveBasketItem();
+  const isBasketChanging = useIsBasketChanging();
+
+  const reloadBasket = useCallback(
+    async (next: CheckoutProblem) => {
+      const { isError: reloadFailed } = await refetchBasket();
+      // The cart in the header of the host can be old, too.
+      window.dispatchEvent(new CustomEvent(CART_UPDATED_EVENT));
+      setProblem({ ...next, needsReload: reloadFailed });
+    },
+    [refetchBasket]
+  );
+
+  const showProblem = useCallback(
+    async (next: CheckoutProblem) => {
+      if (next.needsReload) {
+        await reloadBasket(next);
+      } else {
+        setProblem(next);
+      }
+    },
+    [reloadBasket]
+  );
+
+  const changeCart = useCallback(
+    async (change: () => Promise<unknown>) => {
+      try {
+        await change();
+        setProblem((current) => (current?.needsReload ? current : null));
+      } catch (error) {
+        await showProblem(getCartProblem(error as ApiError));
+      }
+    },
+    [showProblem]
+  );
 
   const handleUpdateQuantity = useCallback(
-    (item: BasketItem, newQuantity: number) => {
-      if (newQuantity < 1) return;
-      updateItem({
-        productId: item.productId,
-        quantity: newQuantity,
-      });
-    },
-    [updateItem]
+    ({ productId }: BasketItem, quantity: number) =>
+      changeCart(() => updateItem({ productId, quantity })),
+    [changeCart, updateItem]
   );
 
   const handleRemoveItem = useCallback(
     (productId: string) => {
-      removeItem({ productId });
+      changeCart(() => removeItems({ productIds: [productId] }));
     },
-    [removeItem]
+    [changeCart, removeItems]
+  );
+
+  const handleUnsentChange = useCallback(
+    (productId: string, isUnsent: boolean) => {
+      setUnsentRows((rows) => {
+        if (rows.includes(productId) === isUnsent) {
+          return rows;
+        }
+        return isUnsent
+          ? [...rows, productId]
+          : rows.filter((row) => row !== productId);
+      });
+    },
+    []
   );
 
   useEffect(() => {
     refetchBasket();
   }, [refetchBasket]);
+
+  const isEmpty = !basket?.items?.length;
+  useEffect(() => {
+    // New products after an order make a new order possible.
+    if (!isEmpty) {
+      isPlacingOrderRef.current = false;
+    }
+  }, [isEmpty]);
+
+  // The fields are disabled during the request and cannot get the focus then.
+  useEffect(() => {
+    if (!isPlacingOrder && invalidField) {
+      form.scrollToField(invalidField, { focus: true, block: 'center' });
+      setInvalidField(null);
+    }
+  }, [isPlacingOrder, invalidField, form]);
 
   const subtotal = useMemo(
     () =>
@@ -113,32 +192,107 @@ export default function Checkout(props: CheckoutProps) {
   const tax = 0;
   const total = useMemo(() => subtotal + shipping + tax, [subtotal]);
 
-  function handlePlaceOrder() {
-    if (!basket || !basket.items || basket.items.length === 0) {
-      message.warning('Your cart is empty');
+  // An order has to match the quantities and prices on the screen.
+  const canPlaceOrder =
+    unsentRows.length === 0 && !isBasketChanging && !problem?.needsReload;
+
+  const unavailableItems = (basket?.items ?? []).filter((item) =>
+    problem?.unavailableIds?.some((id) => isSameProduct(id, item.productId))
+  );
+
+  function renderNotice() {
+    if (!problem) {
+      return null;
+    }
+    let { title, description } = problem;
+    let action = null;
+    if (problem.needsReload) {
+      description = "We couldn't load your cart again, so the total can be old.";
+      action = (
+        <Button
+          size="small"
+          loading={isFetching}
+          onClick={() => reloadBasket(problem)}
+        >
+          Try again
+        </Button>
+      );
+    } else if (unavailableItems.length > 0) {
+      const names = unavailableItems.map((item) => item.productName);
+      title = `${title}: ${names.join(', ')}`;
+      action = (
+        <Button
+          size="small"
+          loading={isBasketChanging}
+          onClick={() =>
+            changeCart(() =>
+              removeItems({
+                productIds: unavailableItems.map((item) => item.productId),
+              })
+            )
+          }
+        >
+          Remove from cart
+        </Button>
+      );
+    } else if (problem.unavailableIds) {
+      // Removed in the meantime, for example in another tab.
+      return null;
+    } else if (problem.showTotal) {
+      description = `${description} The total is now $${total.toFixed(2)}.`;
+    }
+    return (
+      <Alert
+        type={problem.type}
+        showIcon
+        message={title}
+        description={
+          <Space direction="vertical">
+            {description}
+            {action}
+          </Space>
+        }
+      />
+    );
+  }
+  const notice = renderNotice();
+
+  async function handleCheckoutError(error: ApiError) {
+    const next = getCheckoutProblem(error);
+    if (error.statusCode === 400) {
+      const { fields, others } = splitApiErrors(error.errors);
+      if (fields.length > 0) {
+        form.setFields(fields);
+        setInvalidField(fields[0].name);
+      }
+      if (others.length > 0) {
+        next.description = others.join(' ');
+      }
+      if (fields.length > 0 && others.length === 0) {
+        return;
+      }
+    }
+    await showProblem(next);
+  }
+
+  async function handlePlaceOrder(details: DeliveryDetails) {
+    // Enter in a field also gets here, so the disabled button is not enough.
+    if (isPlacingOrderRef.current || !canPlaceOrder) {
       return;
     }
-
-    checkout(
-      {
-        totalPrice: basket.totalPrice,
-        emailAddress: getUserEmail(user),
-        addressLine: shippingInfo.address || 'N/A',
-        country: shippingInfo.country || 'Vietnam',
-        state: shippingInfo.city || 'N/A',
-        zipCode: shippingInfo.zipCode || '00000',
-        paymentMethod: paymentMethod,
-      },
-      {
-        onSuccess: () => {
-          message.success('Order placed successfully!');
-          navigate({ to: '/' });
-        },
-        onError: () => {
-          message.error('Failed to place order. Please try again.');
-        },
-      }
-    );
+    isPlacingOrderRef.current = true;
+    setIsPlacingOrder(true);
+    setProblem(null);
+    try {
+      await checkout({ ...trimDetails(details), paymentMethod });
+      message.success('Order placed successfully!');
+      navigate({ to: '/' });
+      // The lock stays: a click from a moment ago must not order again.
+    } catch (error) {
+      await handleCheckoutError(error as ApiError);
+      isPlacingOrderRef.current = false;
+    }
+    setIsPlacingOrder(false);
   }
 
   function handleBackToShopping() {
@@ -177,7 +331,7 @@ export default function Checkout(props: CheckoutProps) {
     );
   }
 
-  if (!basket || !basket.items || basket.items.length === 0) {
+  if (!basket || isEmpty) {
     return (
       <Space
         direction="vertical"
@@ -185,6 +339,7 @@ export default function Checkout(props: CheckoutProps) {
         size="large"
         style={{ width: '100%', padding: '100px 20px' }}
       >
+        {notice}
         <ShoppingCartOutlined style={{ fontSize: 64 }} />
         <Title level={3}>Your cart is empty</Title>
         <Paragraph>Add some products to continue with checkout.</Paragraph>
@@ -225,6 +380,16 @@ export default function Checkout(props: CheckoutProps) {
               items={basket.items}
               onUpdateQuantity={handleUpdateQuantity}
               onRemove={handleRemoveItem}
+              onUnsentChange={handleUnsentChange}
+              disabled={isPlacingOrder}
+            />
+
+            <DeliveryForm
+              id={DELIVERY_FORM_ID}
+              form={form}
+              initialValues={fromSignIn(user)}
+              disabled={isPlacingOrder}
+              onSubmit={handlePlaceOrder}
             />
 
             <PaymentMethodCard
@@ -242,15 +407,10 @@ export default function Checkout(props: CheckoutProps) {
               tax={tax}
               total={total}
               totalSavings={totalSavings}
-              isCheckingOut={isCheckingOut}
-              onPlaceOrder={handlePlaceOrder}
-            />
-
-          </Col>
-          <Col xs={24} lg={16}>
-            <ShippingInfoCard
-              shippingInfo={shippingInfo}
-              onShippingInfoChange={setShippingInfo}
+              isCheckingOut={isPlacingOrder}
+              formId={DELIVERY_FORM_ID}
+              disabled={!canPlaceOrder}
+              notice={notice}
             />
           </Col>
         </Row>
