@@ -1,0 +1,123 @@
+name: TMP helm
+on:
+  push:
+    branches: [fix/helm-persistent-data]
+permissions:
+  contents: read
+jobs:
+  old-to-new:
+    name: old to new ${{ matrix.chart }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        chart: [catalogdb, basketdb, discountdb, orderdb, rabbitmq, elasticsearch]
+    defaults: { run: { shell: bash } }
+    env: { C: "${{ matrix.chart }}", N: "eshopping-${{ matrix.chart }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: kind create cluster --wait 120s
+      - name: Install the old chart and write
+        run: |
+          mkdir old && git archive d1eb5856 deploy/helm | tar x -C old
+          helm install $N old/deploy/helm/$C --wait --timeout 8m
+          kubectl get pods -o wide
+          x() { kubectl exec deploy/$N -- sh -ec "$1"; }
+          retry() { for i in $(seq 40); do "$@" && return; sleep 3; done; return 1; }
+          case $C in
+            catalogdb) retry x 'mongo --quiet -u admin -p admin1234 --authenticationDatabase admin CatalogDb --eval "db.proof.insertOne({v:\"kept\"})"' ;;
+            basketdb) retry x 'redis-server --version; redis-cli hset basket-1 absexp -1 data kept; redis-cli expire basket-1 86400' ;;
+            discountdb) sleep 10; retry x 'psql -U admin -d DiscountDb -c "create table proof(v text)" -c "insert into proof values (1),(2)"' ;;
+            orderdb) retry x '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$SA_PASSWORD" -Q "create database OrderDb"'
+                     x '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$SA_PASSWORD" -d OrderDb -Q "create table proof(v varchar(9)); insert into proof values (char(107)+char(101)+char(112)+char(116)); select @@version"' ;;
+            rabbitmq) retry x 'rabbitmqadmin declare queue name=orders_error durable=true'; x 'rabbitmqadmin publish routing_key=orders_error payload=kept' ;;
+            elasticsearch) retry x 'curl -fsS -XPUT "localhost:9200/ecommerce-logs-1/_doc/1?refresh=true" -H "Content-Type: application/json" -d "{\"v\":\"kept\"}"' ;;
+          esac
+      - name: The upgrade stops, the old pod stays
+        run: |
+          before=$(kubectl get pod -l app.kubernetes.io/instance=$N -o jsonpath='{.items[*].metadata.uid}')
+          ! helm upgrade --install $N deploy/helm/$C 2> err.txt; cat err.txt
+          grep -q 'ALL ITS DATA' err.txt
+          [ "$before" = "$(kubectl get pod -l app.kubernetes.io/instance=$N -o jsonpath='{.items[*].metadata.uid}')" ]
+          helm status $N | head -5
+      - name: reuse-values
+        run: helm upgrade --reuse-values $N deploy/helm/$C 2>&1 | tail -3 || true
+      - name: Save
+        run: |
+          case $C in
+            catalogdb)
+              kubectl exec deploy/eshopping-catalogdb -- sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db CatalogDb --archive --gzip' > catalogdb.gz ;;
+            basketdb)
+              kubectl exec deploy/eshopping-basketdb -- sh -c 'redis-cli config set aof-use-rdb-preamble no && redis-cli config set appendonly yes && while redis-cli info persistence | grep -qE "aof_rewrite_(in_progress|scheduled):1"; do sleep 1; done; redis-cli info persistence | grep aof_last_bgrewrite_status' 
+              kubectl exec deploy/eshopping-basketdb -- sh -c 'cat /data/appendonlydir/*.aof' > basketdb.aof; cat -v basketdb.aof ;;
+            discountdb)
+              kubectl exec deploy/eshopping-discountdb -- sh -c 'pg_dump -U "$POSTGRES_USER" --clean --if-exists "$POSTGRES_DB"' > discountdb.sql ;;
+            orderdb)
+              kubectl exec deploy/eshopping-orderdb -- sh -c '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$SA_PASSWORD" -Q "BACKUP DATABASE OrderDb TO DISK='"'/var/opt/mssql/OrderDb.bak'"'"'
+              kubectl exec deploy/eshopping-orderdb -- cat /var/opt/mssql/OrderDb.bak > orderdb.bak ;;
+            rabbitmq)
+              kubectl exec deploy/eshopping-rabbitmq -- rabbitmqctl list_queues name messages
+              kubectl exec deploy/eshopping-rabbitmq -- rabbitmqadmin -f raw_json get queue=orders_error count=10000 ackmode=ack_requeue_true > orders_error.json; cat orders_error.json; grep -q kept orders_error.json ;;
+            elasticsearch)
+              kubectl exec deploy/eshopping-elasticsearch -- curl -fsS 'localhost:9200/ecommerce-logs-*/_search?size=10000' > logs.json; grep -q kept logs.json ;;
+          esac
+          ls -l
+      - name: Upgrade and restore
+        run: |
+          kubectl delete deployment $N
+          helm upgrade $N deploy/helm/$C --wait --timeout 8m
+          kubectl rollout status statefulset/$N --timeout=8m
+          case $C in
+            catalogdb)
+              kubectl exec -i eshopping-catalogdb-0 -- sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < catalogdb.gz
+              kubectl exec eshopping-catalogdb-0 -- mongosh --quiet -u admin -p admin1234 --authenticationDatabase admin CatalogDb --eval 'db.proof.findOne().v' | grep kept ;;
+            basketdb)
+              kubectl exec -i eshopping-basketdb-0 -- redis-cli --pipe < basketdb.aof
+              kubectl exec eshopping-basketdb-0 -- redis-cli hget basket-1 data | grep kept
+              kubectl exec eshopping-basketdb-0 -- redis-cli ttl basket-1 ;;
+            discountdb)
+              kubectl exec -i eshopping-discountdb-0 -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < discountdb.sql
+              kubectl exec eshopping-discountdb-0 -- psql -U admin -d DiscountDb -tAc 'select count(*) from proof' | grep 2 ;;
+            orderdb)
+              kubectl exec -i eshopping-orderdb-0 -- sh -c 'cat > /var/opt/mssql/OrderDb.bak' < orderdb.bak
+              kubectl exec eshopping-orderdb-0 -- sh -c '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "RESTORE DATABASE OrderDb FROM DISK='"'/var/opt/mssql/OrderDb.bak'"' WITH REPLACE" && rm /var/opt/mssql/OrderDb.bak'
+              kubectl exec eshopping-orderdb-0 -- sh -c '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -d OrderDb -Q "select v from proof"' | grep kept ;;
+          esac
+          kubectl get pods,pvc,deploy,sts
+          helm history $N
+      - name: A different size cannot be set, rollback keeps the volume
+        run: |
+          helm upgrade $N deploy/helm/$C --set persistence.size=9Gi 2>&1 | tail -3 || true
+          kubectl get pvc
+      - if: failure()
+        run: |
+          kubectl get pods,pvc -o wide; kubectl describe pods | tail -60
+          kubectl logs $N-0 --all-containers --tail=60 || true
+  like-eks:
+    name: csi and istio ${{ matrix.chart }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        chart: [catalogdb, basketdb, discountdb, orderdb, rabbitmq, elasticsearch]
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: medyagh/setup-minikube@v0.0.21
+        with: { kubernetes-version: 'v1.30.0', driver: docker, container-runtime: docker, cpus: 4, memory: 10240, addons: 'volumesnapshots,csi-hostpath-driver' }
+      - run: |
+          curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.24.2 sh - > /dev/null
+          istio-1.24.2/bin/istioctl install -y --set profile=minimal
+          kubectl label namespace default istio-injection=enabled
+          kubectl get storageclass
+      - run: |
+          .github/scripts/helm-keeps-data.sh ${{ matrix.chart }} --set persistence.storageClass=csi-hostpath-sc
+          kubectl get pvc
+          kubectl get pod eshopping-${{ matrix.chart }}-0 -o jsonpath='{range .spec.initContainers[*]}{.name}{" "}{end}{range .spec.containers[*]}{.name}{" "}{end}'
+      - if: failure()
+        run: |
+          kubectl get pods,pvc -o wide; kubectl describe pods | tail -80
+          kubectl logs eshopping-${{ matrix.chart }}-0 --all-containers --tail=60 || true
