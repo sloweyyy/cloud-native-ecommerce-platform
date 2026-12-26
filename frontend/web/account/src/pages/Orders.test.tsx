@@ -113,13 +113,26 @@ describe('OrdersPage', () => {
     expect(screen.getByText('#8')).toBeTruthy();
   });
 
+  it('shows the newest order first', async () => {
+    // The API sends them in the order of the database.
+    api.onGet(/Order\/s1$/).reply(
+      200,
+      Array.from({ length: 11 }, (_, i) => createOrder(i + 1))
+    );
+    renderPage();
+
+    await screen.findByText('#11');
+    expect(screen.getAllByText(/^#\d+$/)[0].textContent).toBe('#11');
+    expect(screen.queryByText('#1')).toBeNull();
+  });
+
   it('splits the full list into pages of 10', async () => {
     const orders = Array.from({ length: 11 }, (_, i) => createOrder(i + 1));
     api.onGet(/Order\/s1$/).reply(200, orders);
     renderPage();
 
-    expect(await screen.findByText('#10')).toBeTruthy();
-    expect(screen.queryByText('#11')).toBeNull();
+    expect(await screen.findByText('#2')).toBeTruthy();
+    expect(screen.queryByText('#1')).toBeNull();
     expect(screen.getByTitle('2')).toBeTruthy();
   });
 

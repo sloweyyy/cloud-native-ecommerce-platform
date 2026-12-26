@@ -116,6 +116,33 @@ test('a price change needs a second confirmation', async ({ page }) => {
   expect(orders).toHaveLength(2);
 });
 
+test('a checkout waits for a save in another tab', async ({ page }) => {
+  const orders = await openCheckout(page);
+  await typeAddressWithKeyboard(page);
+
+  const store = await page.context().newPage();
+  await mockNetwork(store);
+  await mockSignedInUser(store);
+  let finishSave: () => void = () => undefined;
+  const slowSave = new Promise<void>((resolve) => (finishSave = resolve));
+  await store.route('**/Basket/CreateBasket', async (route) => {
+    await slowSave;
+    await route.fallback();
+  });
+  await store.goto('/store');
+  const saving = store.waitForRequest(/CreateBasket/);
+  const addToCart = store.getByRole('button', { name: /add to cart/i }).first();
+  await addToCart.click({ timeout: 20_000 });
+  await saving;
+
+  await page.getByRole('button', { name: 'Place Order' }).click();
+  await page.waitForTimeout(500);
+  expect(orders).toHaveLength(0);
+  finishSave();
+  await expect(page.getByText('Order placed successfully!')).toBeVisible();
+  expect(orders).toHaveLength(1);
+});
+
 test('the checkout fits a phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openCheckout(page);

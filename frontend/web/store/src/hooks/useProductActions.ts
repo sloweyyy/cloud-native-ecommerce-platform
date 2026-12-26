@@ -61,11 +61,7 @@ export function useProductActions({
       // Call the real Basket API
       await addToCartMutation.mutateAsync({
         productId: product.id,
-        productName: product.name,
-        price: product.price,
-        originalPrice: product.price,
         quantity,
-        imageFile: product.imageFile ?? null,
       });
 
       message.success(`${product.name} (x${quantity}) added to cart!`);
