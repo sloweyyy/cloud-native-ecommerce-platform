@@ -2,6 +2,11 @@ Param(
     [parameter(Mandatory=$false)][string]$appName="eshopping"
     )
 
+# Public address of the sign-in provider. The four services do not start without it.
+if (-not $env:OIDC_AUTHORITY) {
+    throw "Set OIDC_AUTHORITY, for example https://login.example.com/realms/ecommerce"
+}
+
 function Install-Chart  {
     Param([string]$chart, [string]$initialOptions)
     $options=$initialOptions
@@ -27,7 +32,7 @@ foreach ($infra in $infras) {
 
 foreach ($api in $apis) {
     Write-Host "Installing: $api" -ForegroundColor Green
-    Install-Chart $api
+    Install-Chart $api "--set-string authentication.authority=$env:OIDC_AUTHORITY"
 }
 
 foreach ($gateway in $gateways) {

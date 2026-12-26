@@ -41,6 +41,20 @@ spec:
               containerPort: 8080
               protocol: TCP
           env:
+            - name: Authentication__Schemes__Bearer__Authority
+              value: {{ .Values.authentication.authority | quote }}
+            {{- with .Values.authentication.validIssuer }}
+            - name: Authentication__Schemes__Bearer__ValidIssuer
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.authentication.metadataAddress }}
+            - name: Authentication__Schemes__Bearer__MetadataAddress
+              value: {{ . | quote }}
+            {{- end }}
+            - name: Authentication__Schemes__Bearer__ValidAudiences__0
+              value: {{ .Values.authentication.audience | quote }}
+            - name: Authentication__RoleClaim
+              value: {{ .Values.authentication.roleClaim | quote }}
           {{- if .Values.env.values -}}
           {{- range .Values.env.values }}
             - name: {{ .name }}

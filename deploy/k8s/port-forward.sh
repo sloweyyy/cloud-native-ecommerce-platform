@@ -13,6 +13,7 @@ FORWARDS=(
   "ecommerce  eshopping-basket                  8001   80"
   "ecommerce  eshopping-discount-discount-grpc  8002   8080"
   "ecommerce  eshopping-ordering                8003   80"
+  "ecommerce  eshopping-keycloak                8180   8080"
   "ecommerce  eshopping-rabbitmq                15672  15672"
   "ecommerce  eshopping-kibana                  5601   5601"
   "ecommerce  eshopping-localstack              4566   4566"

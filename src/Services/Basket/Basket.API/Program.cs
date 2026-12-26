@@ -49,6 +49,9 @@ builder.Services.AddControllers();
 // RFC 7807 problem details + shared exception -> status code mapping
 builder.Services.AddApiProblemDetails();
 
+// Checks the tokens. No endpoint requires sign-in yet.
+builder.Services.AddApiAuthentication();
+
 // Add API Versioning and API Explorer for Swagger
 builder.Services.AddApiVersioning(options =>
     {
@@ -137,6 +140,7 @@ builder.Services.AddMassTransit(config =>
 builder.Services.AddBasketHealthChecks();
 
 var app = builder.Build();
+app.CheckApiAuthentication();
 
 // Must be first so it wraps every other middleware (replaces UseDeveloperExceptionPage).
 app.UseApiExceptionHandler();
@@ -153,6 +157,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("CorsPolicy");
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

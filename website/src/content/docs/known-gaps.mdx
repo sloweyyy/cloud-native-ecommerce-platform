@@ -30,7 +30,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| No authentication or authorization on any API | No `AddAuthentication` or `[Authorize]` anywhere in `src/`; `UseAuthorization()` has nothing to enforce |
+| Sign-in is not enforced on any API | The services [check tokens](/building-blocks/authentication/), but no endpoint has a rule yet |
 | CORS allows any origin | `AllowAnyOrigin()` in every `Program.cs` and the gateway |
 | Actors hard-coded | `"system"` in Catalog events, `"slowey"` in Ordering audit fields |
 | Basket trusts client prices | `ShoppingCartItem.Price` comes from the request body |
@@ -50,7 +50,7 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| Test gates are soft in CI | 124 backend tests exist, but the CI integration job is still `continue-on-error` |
+| Test gates are soft in CI | 176 backend tests exist, but the CI integration job is still `continue-on-error` |
 | Security scans and CD smoke test never block | `exit-code: 0`, `fail-build: false`, smoke test exits 0 when the LB is not ready |
 | Two IaC paths that disagree | Terraform provisions managed data stores; CD deploys in-cluster databases with Helm; resource names differ |
 | Terraform state is local | Backend block commented out in <Src path="deploy/terraform/backend.tf" /> |

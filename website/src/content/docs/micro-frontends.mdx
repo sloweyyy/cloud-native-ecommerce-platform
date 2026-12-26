@@ -67,7 +67,7 @@ The packages are built with `tsup` (`npm run build:packages`) and copied into `n
 React 18.3, TanStack Router and Query, Zustand, Axios, Ant Design 5, oidc-client-ts, Nx 23.2.1 with `@nx/react` and `@nx/module-federation`, and webpack 5.104.1. The configuration only passes `NX_*` environment variables to the bundle, through `DefinePlugin`. `NX_API_BASE_URL` points at the Ocelot gateway and defaults to `http://localhost:8010` (<Src path="frontend/web/host/src/config/env.config.ts" />).
 
 <Aside type="note" title="Auth reality check">
-The host signs users in with an OpenID Connect provider (Keycloak by default) and shares one session with the remote apps. All five HTTP clients send the access token, only to the configured API address. Tokens stay in memory. Only people with the `admin` role see the admin app, but the backend does not validate the token yet, so this is not a protection. JWT validation at the gateway is [planned](/roadmap/).
+The host signs users in with an OpenID Connect provider (Keycloak by default) and shares one session with the remote apps. All five HTTP clients send the access token, only to the configured API address. Tokens stay in memory. The services can [check tokens](/building-blocks/authentication/), but no endpoint requires one yet. Only people with the `admin` role see the admin app, but this is not a protection until the APIs enforce it.
 </Aside>
 
 ## Build and deploy

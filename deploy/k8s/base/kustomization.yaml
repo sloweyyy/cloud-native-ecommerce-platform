@@ -25,6 +25,7 @@ resources:
   - databases/orderdb.yaml
   - messaging/rabbitmq.yaml
   - storage/localstack.yaml
+  - identity/keycloak.yaml
   - services/catalog.yaml
   - services/basket.yaml
   - services/discount.yaml
@@ -39,6 +40,21 @@ generatorOptions:
 # Non-secret service configuration. Keys are the exact .NET configuration keys
 # (":" replaced by "__") read by each service - see src/Services/*/appsettings.json.
 configMapGenerator:
+  # Sign-in settings, shared by the four services. Authority is the public address and the
+  # issuer of the tokens. The keys are read from the internal address, over HTTP. A service
+  # refuses to start with HTTP when Authority is not on localhost.
+  - name: authentication-config
+    literals:
+      - Authentication__Schemes__Bearer__Authority=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__ValidIssuer=http://localhost:8180/realms/ecommerce
+      - Authentication__Schemes__Bearer__MetadataAddress=http://eshopping-keycloak:8080/realms/ecommerce/.well-known/openid-configuration
+      - Authentication__Schemes__Bearer__RequireHttpsMetadata=false
+      - Authentication__Schemes__Bearer__ValidAudiences__0=ecommerce-api
+      - Authentication__RoleClaim=roles
+  # No users, no passwords and no password grant here. See components/local-sign-in.
+  - name: keycloak-realm
+    files:
+      - identity/ecommerce-realm.json
   - name: catalog-config
     literals:
       - ASPNETCORE_ENVIRONMENT=Development
