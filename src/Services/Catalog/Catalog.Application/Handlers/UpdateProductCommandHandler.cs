@@ -11,15 +11,18 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
 {
     private readonly IProductRepository _productRepository;
     private readonly IImageStorageService _imageStorageService;
+    private readonly IImageAddresses _images;
     private readonly ILogger<UpdateProductCommandHandler> _logger;
 
     public UpdateProductCommandHandler(
         IProductRepository productRepository,
         IImageStorageService imageStorageService,
+        IImageAddresses images,
         ILogger<UpdateProductCommandHandler> logger)
     {
         _productRepository = productRepository;
         _imageStorageService = imageStorageService;
+        _images = images;
         _logger = logger;
     }
 
@@ -34,12 +37,14 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
             return false;
         }
 
+        var newImage = _images.KeyFromRequest(request.ImageFile);
+
         // Update the product first; the old image must survive if the DB write fails.
         var updated = await _productRepository.UpdateProduct(new Product
         {
             Id = request.Id,
             Description = request.Description,
-            ImageFile = request.ImageFile,
+            ImageFile = newImage,
             Name = request.Name,
             Price = request.Price,
             Summary = request.Summary,
@@ -55,12 +60,13 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
 
         _logger.LogInformation("Successfully updated product: Id={ProductId}", request.Id);
 
-        // The image URL changed and the product no longer references the old one: clean it up.
-        if (!string.IsNullOrWhiteSpace(existingProduct.ImageFile) &&
-            !string.IsNullOrWhiteSpace(request.ImageFile) &&
-            existingProduct.ImageFile != request.ImageFile)
+        // The image changed and the product no longer references the old one: clean it up. Compare
+        // the keys: an older product holds a full address of the same image.
+        if (_images.KeyOf(existingProduct.ImageFile) is { } oldImage &&
+            !string.IsNullOrWhiteSpace(newImage) &&
+            oldImage != newImage)
         {
-            await DeleteOldImageAsync(request.Id, existingProduct.ImageFile);
+            await DeleteOldImageAsync(request.Id, oldImage);
         }
 
         return true;

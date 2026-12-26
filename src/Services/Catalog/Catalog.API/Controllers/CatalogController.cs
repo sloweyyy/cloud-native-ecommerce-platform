@@ -1,5 +1,6 @@
 ﻿using Common.Api;
 using Common.Logging;
+using Catalog.API.Filters;
 using Catalog.Application.Commands;
 using Catalog.Application.Queries;
 using Catalog.Application.Responses;
@@ -149,8 +150,10 @@ public class CatalogController : ApiController
     [HttpPost]
     [Authorize(Policy = ApiAuthentication.AdminPolicy)]
     [Route("UploadProductImage")]
+    [TypeFilter(typeof(ImageSizeLimitFilter))]
     [ProducesResponseType(typeof(ImageUploadResponse), (int)HttpStatusCode.OK)]
     [ProducesResponseType((int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType((int)HttpStatusCode.RequestEntityTooLarge)]
     public async Task<ActionResult<ImageUploadResponse>> UploadProductImage(IFormFile imageFile)
     {
         var command = new UploadProductImageCommand { ImageFile = imageFile };

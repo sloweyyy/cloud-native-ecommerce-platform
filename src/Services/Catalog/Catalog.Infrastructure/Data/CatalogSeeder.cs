@@ -84,10 +84,7 @@ public class CatalogSeeder
 
         await SeedCollectionAsync(_context.Brands, "brands.json", cancellationToken);
         await SeedCollectionAsync(_context.Types, "types.json", cancellationToken);
-
-        var useLocalStack = Environment.GetEnvironmentVariable("USE_LOCALSTACK")?.ToLower() == "true";
-        await SeedCollectionAsync(_context.Products, useLocalStack ? "products-local.json" : "products.json",
-            cancellationToken);
+        await SeedCollectionAsync(_context.Products, "products.json", cancellationToken);
     }
 
     private async Task EnsureUniqueNameIndexAsync<T>(IMongoCollection<T> collection,

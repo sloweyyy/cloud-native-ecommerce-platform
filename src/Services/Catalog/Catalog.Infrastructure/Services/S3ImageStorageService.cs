@@ -12,17 +12,20 @@ namespace Catalog.Infrastructure.Services;
 public class S3ImageStorageService : IImageStorageService
 {
     private readonly IAmazonS3 _s3Client;
+    private readonly IImageAddresses _addresses;
     private readonly AwsS3Settings _s3Settings;
     private readonly ImageSettings _imageSettings;
     private readonly ILogger<S3ImageStorageService> _logger;
 
     public S3ImageStorageService(
         IAmazonS3 s3Client,
+        IImageAddresses addresses,
         IOptions<AwsS3Settings> s3Settings,
         IOptions<ImageSettings> imageSettings,
         ILogger<S3ImageStorageService> logger)
     {
         _s3Client = s3Client ?? throw new ArgumentNullException(nameof(s3Client));
+        _addresses = addresses ?? throw new ArgumentNullException(nameof(addresses));
         _s3Settings = s3Settings.Value ?? throw new ArgumentNullException(nameof(s3Settings));
         _imageSettings = imageSettings.Value ?? throw new ArgumentNullException(nameof(imageSettings));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -31,7 +34,7 @@ public class S3ImageStorageService : IImageStorageService
     /// <summary>
     /// Uploads an image to S3 storage
     /// </summary>
-    public async Task<string> UploadImageAsync(Stream imageStream, string fileName, string contentType)
+    public async Task<string> UploadImageAsync(Stream imageStream, string fileName)
     {
         try
         {
@@ -48,8 +51,12 @@ public class S3ImageStorageService : IImageStorageService
                 throw new ArgumentException($"File size exceeds the maximum allowed size of {_imageSettings.MaxFileSizeInMB}MB");
             }
 
+            // The stored type comes from the content, not from the client.
+            var type = await ImageContent.DetectAsync(imageStream)
+                ?? throw new ArgumentException("The file is not a PNG, JPEG or WebP image");
+
             // Generate unique filename
-            var uniqueFileName = GenerateUniqueFileName(fileName);
+            var uniqueFileName = GenerateUniqueFileName(fileName, type.Extension);
             var key = $"{_s3Settings.ImagePrefix}{uniqueFileName}";
 
             _logger.LogInformation("Uploading image to S3: Bucket={Bucket}, Key={Key}", _s3Settings.BucketName, key);
@@ -61,7 +68,7 @@ public class S3ImageStorageService : IImageStorageService
                 BucketName = _s3Settings.BucketName,
                 Key = key,
                 InputStream = imageStream,
-                ContentType = contentType
+                ContentType = type.ContentType
             };
 
             var response = await _s3Client.PutObjectAsync(putRequest);
@@ -71,22 +78,9 @@ public class S3ImageStorageService : IImageStorageService
                 throw new Exception($"Failed to upload image to S3. Status code: {response.HttpStatusCode}");
             }
 
-            // Generate the public URL
-            string imageUrl;
-            if (!string.IsNullOrEmpty(_s3Settings.ServiceUrl))
-            {
-                // LocalStack path-style URL
-                imageUrl = $"{_s3Settings.ServiceUrl}/{_s3Settings.BucketName}/{key}";
-            }
-            else
-            {
-                // AWS virtual-hosted style URL
-                imageUrl = $"https://{_s3Settings.BucketName}.s3.{_s3Settings.Region}.amazonaws.com/{key}";
-            }
+            _logger.LogInformation("Successfully uploaded image to S3: Key={Key}", key);
 
-            _logger.LogInformation("Successfully uploaded image to S3: URL={Url}", imageUrl);
-
-            return imageUrl;
+            return key;
         }
         catch (AmazonS3Exception ex)
         {
@@ -103,26 +97,14 @@ public class S3ImageStorageService : IImageStorageService
     /// <summary>
     /// Deletes an image from S3 storage
     /// </summary>
-    public async Task<bool> DeleteImageAsync(string imageUrl)
+    public async Task<bool> DeleteImageAsync(string storedImage)
     {
         try
         {
-            // Check if URL is an S3 URL
-            if (string.IsNullOrWhiteSpace(imageUrl) ||
-                (!imageUrl.Contains("s3.amazonaws.com") &&
-                 !imageUrl.Contains(_s3Settings.BucketName) &&
-                 (string.IsNullOrEmpty(_s3Settings.ServiceUrl) ||
-                  !imageUrl.StartsWith(_s3Settings.ServiceUrl))))
+            var key = _addresses.KeyOf(storedImage);
+            if (key is null)
             {
-                _logger.LogWarning("Attempted to delete non-S3 URL or empty URL: {Url}", imageUrl);
-                return false;
-            }
-
-            // Extract key from URL
-            var key = ExtractKeyFromUrl(imageUrl);
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                _logger.LogWarning("Failed to extract key from URL: {Url}", imageUrl);
+                _logger.LogWarning("Attempted to delete an image without a usable key: {Image}", storedImage);
                 return false;
             }
 
@@ -154,7 +136,7 @@ public class S3ImageStorageService : IImageStorageService
         catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             // Image doesn't exist - consider this a success
-            _logger.LogInformation("Image not found in S3 (already deleted?): {Url}", imageUrl);
+            _logger.LogInformation("Image not found in S3 (already deleted?): {Image}", storedImage);
             return true;
         }
         catch (AmazonS3Exception ex)
@@ -164,71 +146,29 @@ public class S3ImageStorageService : IImageStorageService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error occurred while deleting image from S3: {Url}", imageUrl);
+            _logger.LogError(ex, "Error occurred while deleting image from S3: {Image}", storedImage);
             return false;
         }
     }
 
-    /// <summary>
-    /// Extracts the S3 object key from a full S3 URL
-    /// </summary>
-    public string ExtractKeyFromUrl(string imageUrl)
+    public async Task<bool> ImageExistsAsync(string key)
     {
-        if (string.IsNullOrWhiteSpace(imageUrl))
-        {
-            return string.Empty;
-        }
-
         try
         {
-            // Handle different S3 URL formats:
-            // 1. https://bucket-name.s3.region.amazonaws.com/key (AWS virtual-hosted)
-            // 2. https://s3.region.amazonaws.com/bucket-name/key (AWS path-style)
-            // 3. http://localstack:4566/bucket-name/key (LocalStack path-style)
-
-            var uri = new Uri(imageUrl);
-            var path = uri.AbsolutePath.TrimStart('/');
-
-            // Check if this is a LocalStack URL
-            if (!string.IsNullOrEmpty(_s3Settings.ServiceUrl) &&
-                imageUrl.StartsWith(_s3Settings.ServiceUrl))
-            {
-                // LocalStack format: http://localstack:4566/bucket/key
-                if (path.StartsWith(_s3Settings.BucketName + "/"))
-                {
-                    return path.Substring(_s3Settings.BucketName.Length + 1);
-                }
-                return path;
-            }
-
-            // AWS virtual-hosted style
-            if (uri.Host.StartsWith(_s3Settings.BucketName))
-            {
-                return path;
-            }
-
-            // AWS path-style
-            if (path.StartsWith(_s3Settings.BucketName + "/"))
-            {
-                return path.Substring(_s3Settings.BucketName.Length + 1);
-            }
-
-            // Default: return the path as-is
-            return path;
+            await _s3Client.GetObjectMetadataAsync(_s3Settings.BucketName, key);
+            return true;
         }
-        catch (Exception ex)
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            _logger.LogError(ex, "Failed to extract key from URL: {Url}", imageUrl);
-            return string.Empty;
+            return false;
         }
     }
 
     /// <summary>
     /// Generates a unique filename to prevent collisions
     /// </summary>
-    private string GenerateUniqueFileName(string originalFileName)
+    private string GenerateUniqueFileName(string originalFileName, string extension)
     {
-        var extension = Path.GetExtension(originalFileName);
         var fileNameWithoutExtension = Path.GetFileNameWithoutExtension(originalFileName);
 
         // Sanitize filename: remove special characters, keep alphanumeric and dashes/underscores
@@ -254,7 +194,16 @@ public class AwsS3Settings
     public string BucketName { get; set; } = string.Empty;
     public string Region { get; set; } = string.Empty;
     public string ImagePrefix { get; set; } = "products/";
-    public string? ServiceUrl { get; set; }  // For LocalStack endpoint
+
+    /// <summary>The address that this service uses for S3 with LocalStack. Never sent to a client.</summary>
+    public string? ServiceUrl { get; set; }
+
+    /// <summary>
+    /// The address of the bucket that the browser uses, for example
+    /// http://localhost:4566/ecommerce-product-images. Empty means the AWS address of the bucket.
+    /// </summary>
+    public string? PublicBaseUrl { get; set; }
+
     public bool UsePathStyle { get; set; } = false;  // For path-style URLs
 }
 

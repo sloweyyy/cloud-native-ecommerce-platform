@@ -48,7 +48,7 @@ env:
 # DatabaseSettings__ConnectionString, DatabaseSettings__DatabaseName,
 # DatabaseSettings__CollectionName, DatabaseSettings__BrandsCollection,
 # DatabaseSettings__TypesCollection, AWS__S3__BucketName, AWS__S3__Region,
-# AWS__S3__ImagePrefix
+# AWS__S3__ImagePrefix, AWS__S3__PublicBaseUrl (only for a CDN or an own domain)
 configmap: {}
 
 # Service Account for IRSA (IAM Roles for Service Accounts)
