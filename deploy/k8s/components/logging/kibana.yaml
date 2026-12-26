@@ -41,12 +41,16 @@ spec:
         sidecar.istio.io/inject: "false"
     spec:
       securityContext:
+        # Kibana has no volume with data, so any user works.
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: kibana
           image: docker.elastic.co/kibana/kibana:8.19.27
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 5601
@@ -59,12 +63,20 @@ spec:
               value: "0.0.0.0"
             - name: NODE_OPTIONS
               value: "--max-old-space-size=768"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: 100m
               memory: 512Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "2"
               memory: 1Gi
+              ephemeral-storage: 1Gi
           # Kibana needs minutes to optimize bundles on first start.
           startupProbe:
             httpGet:
@@ -84,3 +96,13 @@ spec:
               port: http
             periodSeconds: 30
             failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/kibana/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
