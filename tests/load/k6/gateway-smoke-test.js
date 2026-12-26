@@ -1,13 +1,14 @@
-import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { getEndpoint, createTags, getTestableServices } from './config.js';
+import { createTags, getEndpoint, getTestableServices } from './config.js';
+import { AUTH_THRESHOLDS, currentUser, getAs, readService, signInUsers } from './auth.js';
 
 /**
- * Gateway Smoke Test - Verify AWS Gateway integration works
+ * Gateway Smoke Test - Verify that the gateway works
  *
  * Simple test with 10 VUs for 30 seconds to verify:
  * - Gateway is accessible
  * - Endpoints are correctly mapped
+ * - Sign-in works for the customer and for the admin
  * - Metrics flow to Prometheus/Grafana
  */
 
@@ -16,31 +17,29 @@ export let options = {
   duration: '30s',
   insecureSkipTLSVerify: true,
   thresholds: {
+    ...AUTH_THRESHOLDS,
     'http_req_duration': ['p(95)<2000'],
     'http_req_failed': ['rate<0.05'],
   },
 };
 
-export default function () {
-  // Test all services
-  const services = getTestableServices();
+export function setup() {
+  return signInUsers('customer', 'admin');
+}
+
+export default function (data) {
+  // Test all services, and the activity list, which only an admin may read
+  const services = [...getTestableServices(), 'activity'];
   const serviceName = services[Math.floor(Math.random() * services.length)];
 
-  let url;
-  if (serviceName === 'catalog') {
-    url = getEndpoint('catalog', 'getAllProducts');
-  } else if (serviceName === 'basket') {
-    url = getEndpoint('basket', 'getBasket', 'smoketest');
-  } else if (serviceName === 'ordering') {
-    url = getEndpoint('ordering', 'getOrders', 'smokeuser');
-  }
-
-  const response = http.get(url, {
-    tags: createTags(serviceName, 'smoke'),
-  });
+  const response = serviceName === 'activity'
+    ? getAs(currentUser(data, 'admin'), getEndpoint('ordering', 'getActivity'), {
+        tags: createTags('ordering', 'smoke'),
+      })
+    : readService(serviceName, data, createTags(serviceName, 'smoke'));
 
   check(response, {
-    'status is 2xx or 404': (r) => (r.status >= 200 && r.status < 300) || r.status === 404,
+    'status is 200': (r) => r.status === 200,
     'response time < 2s': (r) => r.timings.duration < 2000,
     'no server error': (r) => r.status !== 500 && r.status !== 502 && r.status !== 503,
   });

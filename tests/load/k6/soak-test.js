@@ -1,6 +1,6 @@
-import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { TEST_TYPES, getEndpoint, createTags, getTestableServices } from './config.js';
+import { TEST_TYPES, createTags, getTestableServices } from './config.js';
+import { AUTH_THRESHOLDS, readService, signInUsers } from './auth.js';
 
 /**
  * Soak Test - Long-running stability test
@@ -23,7 +23,7 @@ import { TEST_TYPES, getEndpoint, createTags, getTestableServices } from './conf
 
 export let options = {
   stages: TEST_TYPES.soak.stages,
-  thresholds: TEST_TYPES.soak.thresholds,
+  thresholds: { ...TEST_TYPES.soak.thresholds, ...AUTH_THRESHOLDS },
   insecureSkipTLSVerify: true,
 };
 
@@ -35,31 +35,23 @@ let requestCount = 0;
 let errorCount = 0;
 const performanceSnapshots = [];
 
-export default function () {
+export function setup() {
+  return signInUsers('customer');
+}
+
+export default function (data) {
   requestCount++;
 
   // Distribute load across services (round-robin)
   const serviceName = services[requestCount % services.length];
 
-  let url;
-  // Build appropriate URL based on service
-  if (serviceName === 'catalog') {
-    url = getEndpoint('catalog', 'getAllProducts');
-  } else if (serviceName === 'basket') {
-    url = getEndpoint('basket', 'getBasket', 'soaktest');
-  } else if (serviceName === 'ordering') {
-    url = getEndpoint('ordering', 'getOrders', 'testuser');
-  }
-
   const startTime = Date.now();
   // Tag each request with the ACTUAL service name being tested
-  const response = http.get(url, {
-    tags: createTags(serviceName, 'soak'),
-  });
+  const response = readService(serviceName, data, createTags(serviceName, 'soak'));
   const duration = Date.now() - startTime;
 
   const success = check(response, {
-    'status is 200 or 204 or 404': (r) => r.status === 200 || r.status === 204 || r.status === 404,
+    'status is 200': (r) => r.status === 200,
     'response time acceptable': (r) => r.timings.duration < 2000,
   });
 

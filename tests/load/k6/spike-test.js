@@ -1,6 +1,6 @@
-import http from 'k6/http';
 import { check } from 'k6';
-import { TEST_TYPES, getEndpoint, createTags, getTestableServices } from './config.js';
+import { TEST_TYPES, createTags, getTestableServices } from './config.js';
+import { AUTH_THRESHOLDS, readService, signInUsers } from './auth.js';
 
 /**
  * Spike Test - Sudden traffic surge
@@ -21,7 +21,7 @@ import { TEST_TYPES, getEndpoint, createTags, getTestableServices } from './conf
 
 export let options = {
   stages: TEST_TYPES.spike.stages,
-  thresholds: TEST_TYPES.spike.thresholds,
+  thresholds: { ...TEST_TYPES.spike.thresholds, ...AUTH_THRESHOLDS },
   insecureSkipTLSVerify: true,
   // HTTP configuration for high concurrency
   http: {
@@ -31,28 +31,20 @@ export let options = {
   batchPerHost: 10,
 };
 
-export default function () {
+export function setup() {
+  return signInUsers('customer');
+}
+
+export default function (data) {
   // During spike, hit all services
   const services = getTestableServices();
   const serviceName = services[Math.floor(Math.random() * services.length)];
 
-  let url;
-  // Build appropriate URL based on service
-  if (serviceName === 'catalog') {
-    url = getEndpoint('catalog', 'getAllProducts');
-  } else if (serviceName === 'basket') {
-    url = getEndpoint('basket', 'getBasket', 'spiketest');
-  } else if (serviceName === 'ordering') {
-    url = getEndpoint('ordering', 'getOrders', 'testuser');
-  }
-
   // Tag each request with the ACTUAL service name being tested
-  const response = http.get(url, {
-    tags: createTags(serviceName, 'spike'),
-  });
+  const response = readService(serviceName, data, createTags(serviceName, 'spike'));
 
   check(response, {
-    'status is 2xx or 404': (r) => (r.status >= 200 && r.status < 300) || r.status === 404,
+    'status is 200': (r) => r.status === 200,
     'response time < 5s': (r) => r.timings.duration < 5000,
     'no server error': (r) => r.status !== 500 && r.status !== 502 && r.status !== 503,
   });

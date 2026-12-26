@@ -25,9 +25,9 @@ The k6 testing setup allows you to:
    brew install jq
    ```
 
-3. **Kubernetes cluster running** with services deployed
+3. **The system running**, with Docker Compose or Kubernetes
 
-4. **Monitoring stack deployed**:
+4. **Monitoring stack deployed**, only for the scripts that push metrics:
    - Prometheus
    - Grafana
    - PushGateway
@@ -37,6 +37,8 @@ The k6 testing setup allows you to:
 ```
 tests/load/k6/
 ├── README.md              # This file
+├── auth.js                # Sign-in and token renewal
+├── config.js              # Addresses, endpoints and load profiles
 ├── push-metrics.sh        # Main test runner script
 ├── catalog-test.js        # Catalog service load test
 ├── basket-test.js         # Basket service load test
@@ -46,88 +48,48 @@ tests/load/k6/
 
 ## Quick Start
 
-### Important: AWS Gateway vs Port-Forward Mode
-
-**By default, all tests now use the AWS Gateway** for better reliability and performance:
-
-- ✅ **AWS Gateway Mode** (Default - Recommended)
-  - Supports unlimited concurrent users
-  - No port-forward crashes under high load
-  - Production-like testing environment
-  - Automatically enabled unless `USE_GATEWAY=false` is set
-  - Gateway URL: `https://<your-elb-hostname>.elb.<region>.amazonaws.com`
-
-- ⚠️ **Port-Forward Mode** (Legacy)
-  - Limited to ~300 concurrent users
-  - Port-forwards can crash under stress
-  - Only for local development testing
-  - Enable with: `USE_GATEWAY=false`
-
-### 1. Set Up Monitoring Port-Forwards
-
-You only need to port-forward the monitoring services:
+### 1. Start the system
 
 ```bash
-# Port-forward monitoring services only (services tested via AWS Gateway)
+docker compose up -d --build     # from the repository root, with a .env file
+```
+
+The tests call the gateway at `http://localhost:8010` and sign in at Keycloak at `http://localhost:8180`. Change these with `GATEWAY_URL` and `KEYCLOAK_URL`.
+
+### 2. Run a test
+
+```bash
+cd tests/load/k6
+k6 run gateway-smoke-test.js     # 10 users for 30 seconds
+k6 run workflow-website.js       # browse, fill a basket, check out
+```
+
+`USE_GATEWAY=false` calls the services directly on the ports 8081 to 8083, for `kubectl port-forward`. That works for about 300 users.
+
+### 3. Run tests with metrics
+
+These scripts send metrics to Prometheus, so they need the monitoring stack:
+
+```bash
 kubectl port-forward -n monitoring svc/prometheus-pushgateway 9091:9091 &
 kubectl port-forward -n monitoring svc/prometheus-server 9090:80 &
 kubectl port-forward -n monitoring svc/grafana 3000:80 &
+
+./run-all-tests.sh               # all tests, results in /tmp/k6-results-<timestamp>/
+./run-load-test.sh stress        # or spike, soak
 ```
 
-**Optional: For local port-forward testing only:**
-```bash
-# Only needed if USE_GATEWAY=false
-kubectl port-forward -n dev svc/eshopping-catalog 8081:80 &
-kubectl port-forward -n dev svc/eshopping-basket 8082:80 &
-kubectl port-forward -n dev svc/eshopping-ordering 8083:80 &
-```
+## Sign-in
 
-### 2. Run All Tests (Recommended)
+Basket and Ordering need an access token. `auth.js` gets it:
 
-The easiest way to run all tests with AWS Gateway:
+- `setup()` signs in with the client `ecommerce-scripts`. This client is only in the local realm, so the tests work only with the local Keycloak.
+- A token is valid for five minutes. Each virtual user signs in again before that.
+- The user name in a request is always the `sub` claim of the token. All virtual users are the same customer, so they share one basket. In `workflow-website.js` only the first one buys.
+- The admin token is used only for calls that need the admin role.
+- One 401 or 403 fails the test (metric `auth_rejected`).
 
-```bash
-# Run all tests with AWS Gateway (default)
-GATEWAY_URL="https://<your-elb-hostname>.elb.<region>.amazonaws.com" ./run-all-tests.sh
-
-# Run all tests with port-forwards
-USE_GATEWAY=false ./run-all-tests.sh
-```
-
-**Current Gateway URL:**
-`https://<your-elb-hostname>.elb.<region>.amazonaws.com`
-
-
-This script will:
-1. Automatically use AWS Gateway (no service port-forwards needed)
-2. Run all service tests (catalog, basket, ordering)
-3. Run all workflow tests (gateway-smoke, workflow-shopping)
-4. Run all load tests (stress, spike, soak)
-5. Push metrics to PushGateway
-6. Save results to `/tmp/k6-results-<timestamp>/`
-
-**To use port-forward mode instead:**
-```bash
-USE_GATEWAY=false ./run-all-tests.sh
-```
-
-### 3. Run Individual Tests with Load Test Script
-
-For running specific test types:
-
-```bash
-# Stress test (via AWS Gateway)
-GATEWAY_URL="https://<your-elb-hostname>.elb.<region>.amazonaws.com" ./run-load-test.sh stress
-
-# Spike test (via AWS Gateway)
-GATEWAY_URL="https://<your-elb-hostname>.elb.<region>.amazonaws.com" ./run-load-test.sh spike
-
-# Soak test (via AWS Gateway)
-GATEWAY_URL="https://<your-elb-hostname>.elb.<region>.amazonaws.com" ./run-load-test.sh soak
-
-# Force port-forward mode (not recommended for load tests)
-USE_GATEWAY=false ./run-load-test.sh stress
-```
+`k6 run --summary-export=FILE` writes the token to the file, because k6 adds the data of `setup()`. Remove it with `jq 'del(.setup_data)'`, as the scripts here do, before you share the file.
 
 ## Test Configuration
 
@@ -248,44 +210,9 @@ export NAMESPACE="dev"
 ./tests/load/k6/push-metrics.sh
 ```
 
-### Testing Different Environments
+### CI
 
-To test against different environments, update the URLs in test files:
-
-```javascript
-// Local
-let response = http.get('http://localhost:8081/api/v1/Catalog/GetAllProducts');
-
-// AWS via API Gateway
-let response = http.get('https://your-gateway.amazonaws.com/Catalog/GetAllProducts');
-
-// Kubernetes service directly
-let response = http.get('http://eshopping-catalog.dev.svc.cluster.local/api/v1/Catalog/GetAllProducts');
-```
-
-### CI/CD Integration
-
-Add to GitHub Actions workflow:
-
-```yaml
-- name: Run K6 Load Tests
-  run: |
-    # Port-forward services (in background)
-    kubectl port-forward -n dev svc/eshopping-catalog 8081:80 &
-    kubectl port-forward -n monitoring svc/prometheus-pushgateway 9091:9091 &
-
-    # Wait for port-forwards
-    sleep 5
-
-    # Run tests
-    ./tests/load/k6/push-metrics.sh
-
-    # Check exit code
-    if [ $? -ne 0 ]; then
-      echo "Load tests failed!"
-      exit 1
-    fi
-```
+`.github/workflows/performance-test.yml` starts the services and Keycloak on the runner and runs one test. Start it by hand: `gh workflow run performance-test.yml -f test_type=smoke`.
 
 ## Troubleshooting
 

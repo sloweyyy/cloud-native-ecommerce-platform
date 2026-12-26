@@ -36,8 +36,8 @@ PROMETHEUS_NAMESPACE="${PROMETHEUS_NAMESPACE:-monitoring}"
 # Using actual endpoints from the test files
 SERVICES=(
   "eshopping-catalog:8081:80:catalog:/api/v1/Catalog/GetAllProducts:dev"
-  "eshopping-basket:8082:80:basket:/api/v1/Basket/GetBasket/testuser:dev"
-  "eshopping-ordering:8083:80:ordering:/api/v1/Order/testuser:dev"
+  "eshopping-basket:8082:80:basket:/health/ready:dev"
+  "eshopping-ordering:8083:80:ordering:/health/ready:dev"
   "prometheus-server:9090:80:prometheus:/api/v1/query?query=up:monitoring"
 )
 

@@ -1,7 +1,7 @@
 {
 	"info": {
 		"_postman_id": "945a7838-59a6-45a0-9dbd-f82bea6c0385",
-		"name": "Identity Server",
+		"name": "Sign-in (Keycloak)",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"_exporter_id": "10974791"
 	},
@@ -9,16 +9,19 @@
 		{
 			"name": "Discovery Document",
 			"request": {
+				"auth": {
+					"type": "noauth"
+				},
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "https://localhost:9009/.well-known/openid-configuration",
-					"protocol": "https",
+					"raw": "{{keycloakUrl}}/realms/ecommerce/.well-known/openid-configuration",
 					"host": [
-						"localhost"
+						"{{keycloakUrl}}"
 					],
-					"port": "9009",
 					"path": [
+						"realms",
+						"ecommerce",
 						".well-known",
 						"openid-configuration"
 					]
@@ -27,48 +30,27 @@
 			"response": []
 		},
 		{
-			"name": "Get Token",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"url": {
-					"raw": "https://localhost:9009/connect/token",
-					"protocol": "https",
-					"host": [
-						"localhost"
-					],
-					"port": "9009",
-					"path": [
-						"connect",
-						"token"
-					]
+			"name": "Sign in as customer",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Signed in', () => pm.response.to.have.status(200));",
+							"const { access_token } = pm.response.json();",
+							"pm.collectionVariables.set('token', access_token);",
+							"// The owner of a basket or an order is the \"sub\" claim.",
+							"const claims = access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+							"pm.collectionVariables.set('userName', JSON.parse(atob(claims)).sub);"
+						]
+					}
 				}
-			},
-			"response": []
-		},
-		{
-			"name": "Get Gateway Token",
+			],
 			"request": {
-				"method": "POST",
-				"header": [],
-				"url": {
-					"raw": "https://localhost:9009/connect/token",
-					"protocol": "https",
-					"host": [
-						"localhost"
-					],
-					"port": "9009",
-					"path": [
-						"connect",
-						"token"
-					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "Get Gateway Token Nginx",
-			"request": {
+				"auth": {
+					"type": "noauth"
+				},
 				"method": "POST",
 				"header": [],
 				"body": {
@@ -76,104 +58,133 @@
 					"urlencoded": [
 						{
 							"key": "grant_type",
-							"value": "client_credentials",
-							"type": "text"
-						},
-						{
-							"key": "scope",
-							"value": "eshoppinggateway basketapi",
+							"value": "password",
 							"type": "text"
 						},
 						{
 							"key": "client_id",
-							"value": "EShoppingGatewayClient",
+							"value": "ecommerce-scripts",
 							"type": "text"
 						},
 						{
-							"key": "client_secret",
-							"value": "5c7fd5c5-61a7-4668-ac57-2b4591ec26d2",
+							"key": "scope",
+							"value": "openid",
+							"type": "text"
+						},
+						{
+							"key": "username",
+							"value": "customer",
+							"type": "text"
+						},
+						{
+							"key": "password",
+							"value": "customer-local-only",
 							"type": "text"
 						}
 					]
 				},
 				"url": {
-					"raw": "https://id-local.eshopping.com:44344/connect/token",
-					"protocol": "https",
+					"raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token",
 					"host": [
-						"id-local",
-						"eshopping",
-						"com"
+						"{{keycloakUrl}}"
 					],
-					"port": "44344",
 					"path": [
-						"connect",
+						"realms",
+						"ecommerce",
+						"protocol",
+						"openid-connect",
 						"token"
-					],
-					"query": [
+					]
+				},
+				"description": "Local Keycloak only. Saves the token, which is valid for five minutes."
+			},
+			"response": []
+		},
+		{
+			"name": "Sign in as admin",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Signed in', () => pm.response.to.have.status(200));",
+							"const { access_token } = pm.response.json();",
+							"pm.collectionVariables.set('adminToken', access_token);"
+						]
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
 						{
 							"key": "grant_type",
-							"value": "client_credentials",
-							"disabled": true
-						},
-						{
-							"key": "scope",
-							"value": "eshoppinggateway basketapi",
-							"disabled": true
+							"value": "password",
+							"type": "text"
 						},
 						{
 							"key": "client_id",
-							"value": "EShoppingGatewayClient",
-							"disabled": true
+							"value": "ecommerce-scripts",
+							"type": "text"
 						},
 						{
-							"key": "client_secret",
-							"value": "5c7fd5c5-61a7-4668-ac57-2b4591ec26d2",
-							"disabled": true
+							"key": "scope",
+							"value": "openid",
+							"type": "text"
+						},
+						{
+							"key": "username",
+							"value": "admin",
+							"type": "text"
+						},
+						{
+							"key": "password",
+							"value": "admin-local-only",
+							"type": "text"
 						}
 					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "Get Basket Token",
-			"request": {
-				"method": "POST",
-				"header": [],
+				},
 				"url": {
-					"raw": "https://localhost:9009/connect/token",
-					"protocol": "https",
+					"raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token",
 					"host": [
-						"localhost"
+						"{{keycloakUrl}}"
 					],
-					"port": "9009",
 					"path": [
-						"connect",
+						"realms",
+						"ecommerce",
+						"protocol",
+						"openid-connect",
 						"token"
 					]
-				}
+				},
+				"description": "Local Keycloak only. Saves the token, which is valid for five minutes."
 			},
 			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
 		},
 		{
-			"name": "Get Token 2nd Client",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"url": {
-					"raw": "https://localhost:9009/connect/token",
-					"protocol": "https",
-					"host": [
-						"localhost"
-					],
-					"port": "9009",
-					"path": [
-						"connect",
-						"token"
-					]
-				}
-			},
-			"response": []
+			"key": "userName",
+			"value": ""
+		},
+		{
+			"key": "token",
+			"value": ""
+		},
+		{
+			"key": "adminToken",
+			"value": ""
 		}
 	]
 }

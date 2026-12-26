@@ -1,7 +1,8 @@
 import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
-import { getServiceUrl, getEndpoint, createTags } from './config.js';
+import { getEndpoint, createTags } from './config.js';
+import { AUTH_THRESHOLDS, readService, signInUsers } from './auth.js';
 
 /**
  * E-Commerce Shopping Workflow Test
@@ -9,10 +10,11 @@ import { getServiceUrl, getEndpoint, createTags } from './config.js';
  * This test simulates a realistic user shopping journey:
  * 1. Browse catalog
  * 2. View product details
- * 3. Add items to basket
- * 4. View basket
- * 5. Proceed to checkout
- * 6. View order history
+ * 3. Open the basket
+ * 4. View the basket again
+ * 5. View order history
+ *
+ * It only reads. All VUs are the same customer. workflow-website.js also buys.
  *
  * This helps identify:
  * - End-to-end latency
@@ -32,6 +34,7 @@ export let options = {
     { duration: '30s', target: 0 },   // Ramp down
   ],
   thresholds: {
+    ...AUTH_THRESHOLDS,
     'workflow_duration': ['p(95)<10000'], // Complete workflow in under 10s
     'http_req_duration': ['p(95)<1000'],  // P95 under 1 second
     'http_req_failed': ['rate<0.01'],     // Less than 1% error rate
@@ -51,11 +54,11 @@ export function setup() {
   workflowSuccess.add(0);
   workflowFailed.add(0);
 
-  return { timestamp: Date.now() };
+  return signInUsers('customer');
 }
 
 export default function (data) {
-  const userId = `user${__VU}_${__ITER}`;
+  const label = `VU ${__VU}, iteration ${__ITER}`; // For log lines only
   const workflowStart = Date.now();
   let workflowSucceeded = true;
 
@@ -82,7 +85,7 @@ export default function (data) {
       });
 
       if (!success) {
-        console.error(`Step 1 failed for ${userId}`);
+        console.error(`Step 1 failed for ${label}`);
         workflowSucceeded = false;
       }
       sleep(1); // Think time
@@ -105,16 +108,12 @@ export default function (data) {
       sleep(2); // Users spend more time viewing details
     });
 
-    // STEP 3: Add to Basket
-    group('03_Add to Basket', function () {
-      // Get current basket first
-      const url = getEndpoint('basket', 'getBasket', userId);
-      const response = http.get(url, {
-        tags: createTags('basket', 'workflow'),
-      });
+    // STEP 3: Open the basket
+    group('03_Open Basket', function () {
+      const response = readService('basket', data, createTags('basket', 'workflow'));
 
       const success = check(response, {
-        'basket retrieved': (r) => r.status === 200 || r.status === 204 || r.status === 404, // 204=empty, 404=not found
+        'basket retrieved': (r) => r.status === 200,
       });
 
       if (!success) workflowSucceeded = false;
@@ -123,13 +122,10 @@ export default function (data) {
 
     // STEP 4: View Basket
     group('04_View Basket', function () {
-      const url = getEndpoint('basket', 'getBasket', userId);
-      const response = http.get(url, {
-        tags: createTags('basket', 'workflow'),
-      });
+      const response = readService('basket', data, createTags('basket', 'workflow'));
 
       const success = check(response, {
-        'basket viewed': (r) => r.status === 200 || r.status === 204 || r.status === 404,
+        'basket viewed': (r) => r.status === 200,
       });
 
       if (!success) workflowSucceeded = false;
@@ -138,13 +134,10 @@ export default function (data) {
 
     // STEP 5: Check Order History (simulates viewing order history)
     group('05_Check Order History', function () {
-      const url = getEndpoint('ordering', 'getOrders', userId);
-      const response = http.get(url, {
-        tags: createTags('ordering', 'workflow'),
-      });
+      const response = readService('ordering', data, createTags('ordering', 'workflow'));
 
       const success = check(response, {
-        'order history loaded': (r) => r.status === 200 || r.status === 404, // 404 if no orders yet
+        'order history loaded': (r) => r.status === 200,
       });
 
       if (!success) workflowSucceeded = false;
@@ -163,7 +156,7 @@ export default function (data) {
     }
 
   } catch (error) {
-    console.error(`Workflow error for ${userId}: ${error.message}`);
+    console.error(`Workflow error for ${label}: ${error.message}`);
     workflowFailed.add(1);
   }
 

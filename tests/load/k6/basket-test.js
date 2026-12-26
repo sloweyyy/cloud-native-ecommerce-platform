@@ -1,22 +1,24 @@
-import http from 'k6/http';
 import { check } from 'k6';
-import { SERVICES, getEndpoint, createTags } from './config.js';
+import { SERVICES, createTags } from './config.js';
+import { AUTH_THRESHOLDS, readService, signInUsers } from './auth.js';
 
 export let options = {
   vus: 10,  // 10 virtual users
   duration: '30s',  // Test duration
+  thresholds: AUTH_THRESHOLDS,
   insecureSkipTLSVerify: true,
   tags: createTags(SERVICES.basket.name),
 };
 
-export default function () {
-  const url = getEndpoint('basket', 'getBasket', 'testuser');
-  const response = http.get(url, {
-    tags: createTags(SERVICES.basket.name),
-  });
+export function setup() {
+  return signInUsers('customer');
+}
+
+export default function (data) {
+  const response = readService('basket', data, createTags(SERVICES.basket.name));
 
   check(response, {
-    'status is 200 or 204': (r) => r.status === 200 || r.status === 204, // 204 = empty basket (no content)
+    'status is 200': (r) => r.status === 200,
     'response time < 500ms': (r) => r.timings.duration < 500,
   });
 }
