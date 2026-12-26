@@ -223,8 +223,11 @@ The databases and tools have a read-only root file system too. They write to the
 to `emptyDir` folders. A database runs as the user of its image, because the files on the
 volume belong to that user. Do not change these user IDs: the database then cannot read its data.
 
-Images from a registry have an exact version and `imagePullPolicy: Always`. A pod therefore
-needs the registry when it starts. Nothing updates these versions automatically.
+Images from a registry have an exact version and `imagePullPolicy: Always`. Without internet
+access, a database or tool pod cannot start, and a crashed container cannot restart. This is
+also true when you loaded the image into kind or minikube by hand. With internet access, loaded
+images work. The five service images are not affected. Nothing updates these versions
+automatically.
 
 ### Quick start (kind)
 
