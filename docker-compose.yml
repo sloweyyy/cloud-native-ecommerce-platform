@@ -48,11 +48,13 @@ services:
       context: .
       dockerfile: src/Services/Ordering/Ordering.API/Dockerfile
   
+  # Elasticsearch and Kibana must have the same version, also in deploy/helm and deploy/k8s.
+  # An old 7.x data volume needs one step first: website/src/content/docs/infrastructure/docker-compose.mdx.
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:7.9.2
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
 
   kibana:
-    image: docker.elastic.co/kibana/kibana:7.9.2
+    image: docker.elastic.co/kibana/kibana:8.19.27
 
   localstack:
     image: localstack/localstack:3.8  # pinned: newer "latest" images require a LocalStack license token

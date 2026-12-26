@@ -28,7 +28,7 @@ flowchart LR
 
 | Signal | Source | Backend | Coverage |
 |---|---|---|---|
-| Logs | Serilog in every service (`Common.Logging`) | Elasticsearch 7.9.2 (Compose, Kubernetes) or OpenSearch (Terraform), viewed in Kibana | <span class="pill ok">all services</span> |
+| Logs | Serilog in every service (`Common.Logging`) | Elasticsearch 8.19.27 (Compose, Helm, Kubernetes) or OpenSearch (Terraform), viewed in Kibana | <span class="pill ok">all services</span> |
 | Traces: app | OpenTelemetry ASP.NET Core (+ gRPC client in Basket), OTLP exporter | Jaeger | <span class="pill partial">HTTP and gRPC only</span> |
 | Traces: mesh | Istio `Telemetry`, 100% sampling | Jaeger | <span class="pill partial">sidecar-enabled pods only</span> |
 | Metrics: mesh | Envoy (`istio_requests_total`, `istio_request_duration_milliseconds_*`) | Prometheus, Grafana | <span class="pill partial">sidecar-enabled pods only</span> |
@@ -41,7 +41,7 @@ flowchart LR
 Every service writes structured JSON events to the index `ecommerce-Logs-{yyyy.MM.dd}`, enriched with `ApplicationName`, `EnvironmentName` and exception details (see [Common.Logging](/building-blocks/logging/)). In Kibana, create an index pattern `ecommerce-logs-*` and filter by `fields.ApplicationName`. Consumer logs carry the `correlationId` scope, so you can reconstruct one checkout across Basket and Ordering.
 
 - Compose: Kibana on http://localhost:5601.
-- Kubernetes: <Src path="deploy/k8s/infrastructure/elasticsearch.yaml" /> and <Src path="deploy/k8s/infrastructure/kibana.yaml" />, or the `elasticsearch` and `kibana` Helm charts.
+- Kubernetes: <Src path="deploy/k8s/components/logging/elasticsearch.yaml" /> and <Src path="deploy/k8s/components/logging/kibana.yaml" />, or the `elasticsearch` and `kibana` Helm charts.
 
 ## Metrics: Prometheus and Grafana
 

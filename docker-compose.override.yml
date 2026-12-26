@@ -243,6 +243,7 @@ services:
     environment:
       - ES_JAVA_OPTS=${ES_JAVA_OPTS:--Xms1g -Xmx1g}
       - discovery.type=single-node
+      # For local use only: no login and no TLS. Version 8 turns security on by default.
       - xpack.security.enabled=false
       - xpack.watcher.enabled=false
     ports:
@@ -250,7 +251,7 @@ services:
     volumes:
       - elasticsearch-data:/usr/share/elasticsearch/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 10
@@ -259,7 +260,7 @@ services:
   kibana:
     container_name: kibana
     environment:
-      - ELASTICSEARCH_URL=${ELASTICSEARCH_URL}
+      - ELASTICSEARCH_HOSTS=${ELASTICSEARCH_URL}
     depends_on:
       - elasticsearch
     ports:

@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: elasticsearch
-          image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -59,6 +59,7 @@ spec:
           env:
             - name: discovery.type
               value: single-node
+            # For local use only: no login and no TLS. Version 8 turns security on by default.
             - name: xpack.security.enabled
               value: "false"
             - name: ES_JAVA_OPTS
