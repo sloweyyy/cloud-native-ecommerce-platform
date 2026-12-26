@@ -95,7 +95,11 @@ jobs:
       - name: Find coverage files
         run: find ./coverage -name "*.xml" -type f -exec ls -la {} \;
 
+      # Does not block yet: line coverage is below the 60% minimum.
+      # The next step shows this as a warning. When coverage reaches 60%,
+      # remove continue-on-error and do not lower the minimum.
       - name: Code Coverage Report
+        id: coverage
         uses: irongut/CodeCoverageSummary@v1.3.0
         continue-on-error: true
         with:
@@ -109,19 +113,26 @@ jobs:
           output: both
           thresholds: "60 80"
 
-      # Only the comment may fail here. Fork PRs get a read-only token.
+      - name: Show the coverage result
+        env:
+          OUTCOME: ${{ steps.coverage.outcome }}
+        run: |
+          # No summary means that the tool itself failed. That blocks.
+          summary=$(grep -F '**Summary**' code-coverage-results.md)
+          cat code-coverage-results.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OUTCOME" != success ]; then
+            rate=$(cut -d'|' -f2 <<< "$summary" | grep -oE '[0-9]+%')
+            echo "::warning title=Coverage is below the minimum::Line coverage is $rate. The minimum is 60%. This does not block yet."
+          fi
+
+      # Fork PRs get a read-only token, so they get no comment.
       - name: Update coverage PR comment
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
             const file = 'code-coverage-results.md';
-            if (!fs.existsSync(file)) {
-              core.info('No code coverage results file found, skipping PR comment');
-              return;
-            }
             const marker = '<!-- ci-coverage -->';
             const body = `${marker}\n${fs.readFileSync(file, 'utf8')}`;
             const target = { owner: context.repo.owner, repo: context.repo.repo };
@@ -289,7 +300,6 @@ jobs:
           wget https://github.com/zegl/kube-score/releases/download/v1.16.1/kube-score_1.16.1_linux_amd64.tar.gz
           tar xf kube-score_1.16.1_linux_amd64.tar.gz
           sudo mv kube-score /usr/local/bin
-        continue-on-error: true
 
       - name: Lint Helm charts
         run: |
@@ -327,6 +337,26 @@ jobs:
         run: |
           chmod +x .github/scripts/validate-k8s-manifests.sh
           .github/scripts/validate-k8s-manifests.sh
+
+      # Critical findings do not block yet, because the manifests have many.
+      # A failure of the tool or of the build of the manifests does block.
+      - name: Score the manifests
+        run: |
+          kubectl kustomize deploy/k8s/overlays/ci > manifests.yaml
+          # kube-score also exits with 1 when it has findings.
+          kube-score score --output-format json manifests.yaml > score.json || [ $? -eq 1 ]
+          findings=$(jq -r '.[].checks[] | select(.grade == 1 and (.skipped | not)) | .check.name' score.json)
+          jq -e 'length > 0' score.json > /dev/null
+          if [ -n "$findings" ]; then
+            count=$(wc -l <<< "$findings")
+            {
+              echo "### kube-score: $count critical findings"
+              echo '```'
+              sort <<< "$findings" | uniq -c | sort -rn
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=kube-score::$count critical findings in the manifests. This does not block yet. See the job summary."
+          fi
 
   notify-status:
     runs-on: ubuntu-latest
