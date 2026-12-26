@@ -2,7 +2,8 @@
 
 public class BasketCheckout
 {
-    public string UserName { get; set; }
+    /// <summary>Optional. The service takes the owner from the token.</summary>
+    public string? UserName { get; set; }
     public decimal TotalPrice { get; set; }
 
     public string FirstName { get; set; }

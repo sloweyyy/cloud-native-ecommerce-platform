@@ -23,6 +23,7 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting.Json;
+using Tests.Shared;
 
 namespace Ordering.IntegrationTests;
 
@@ -73,8 +74,11 @@ public class CardDataTests(SqlServerFixture sql) : IAsyncLifetime
             x.UsingInMemory((ctx, cfg) => cfg.ConfigureOrderingEndpoints(ctx));
         });
 
+        builder.AddSignedInCaller();
+
         _app = builder.Build();
         _app.UseApiExceptionHandler();
+        _app.UseSignedInCaller("admin-id", ApiAuthentication.AdminRole);
         _app.MapControllers();
         await _app.StartAsync();
         _client = new HttpClient { BaseAddress = new Uri(_app.Urls.Single()) };

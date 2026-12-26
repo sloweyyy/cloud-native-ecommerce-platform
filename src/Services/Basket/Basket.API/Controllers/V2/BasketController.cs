@@ -1,4 +1,4 @@
-﻿using Common.Logging;
+﻿using Basket.API.Extensions;
 using Asp.Versioning;
 using Basket.Application.Commands;
 using Basket.Application.Mappers;
@@ -37,26 +37,31 @@ public class BasketController : ControllerBase
     [HttpPost]
     [ProducesResponseType((int)HttpStatusCode.Accepted)]
     [ProducesResponseType((int)HttpStatusCode.BadRequest)]
+    [ProducesResponseType((int)HttpStatusCode.Forbidden)]
     public async Task<IActionResult> Checkout([FromBody] BasketCheckoutV2 basketCheckout)
     {
+        var owner = CheckoutOwner.Find(User, basketCheckout.UserName);
+        if (owner is null) return Forbid();
+        basketCheckout.UserName = owner;
+
         // Validate before anything is published or deleted (ValidationException -> 400).
         await _checkoutValidator.ValidateAndThrowAsync(basketCheckout);
 
         //Get the existing basket with username
-        var query = new GetBasketByUserNameQuery(basketCheckout.UserName);
+        var query = new GetBasketByUserNameQuery(owner);
         var basket = await _mediator.Send(query);
         // Missing and empty baskets look the same (GetBasket returns an empty basket):
         // either way there is nothing to check out.
         if (basket.Items.Count == 0)
             return Problem(statusCode: (int)HttpStatusCode.BadRequest, title: "Basket is empty",
-                detail: $"No items in the basket for user '{basketCheckout.UserName}'.");
+                detail: $"No items in the basket for user '{owner}'.");
 
         var eventMsg = BasketMapper.Instance.ToBasketCheckoutEventV2(basketCheckout);
         eventMsg.TotalPrice = basket.TotalPrice;
         await _publishEndpoint.Publish(eventMsg);
-        _logger.LogInformation("Basket Published for {UserName} with V2 endpoint", LogSanitizer.Sanitize(basket.UserName));
+        _logger.LogInformation("Basket checkout published with V2 endpoint. CorrelationId: {CorrelationId}", eventMsg.CorrelationId);
         //remove the basket
-        var deleteCmd = new DeleteBasketByUserNameCommand(basketCheckout.UserName);
+        var deleteCmd = new DeleteBasketByUserNameCommand(owner);
         await _mediator.Send(deleteCmd);
         return Accepted();
     }

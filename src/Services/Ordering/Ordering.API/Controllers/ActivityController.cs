@@ -1,4 +1,6 @@
+using Common.Api;
 using Common.Mediator;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ordering.Application.Queries;
 using Ordering.Application.Responses;
@@ -6,7 +8,9 @@ using System.Net;
 
 namespace Ordering.API.Controllers;
 
+/// <summary>Activities of all users, so only an admin may read them.</summary>
 [ApiController]
+[Authorize(Policy = ApiAuthentication.AdminPolicy)]
 [Route("api/v1/[controller]")]
 public class ActivityController : ApiController
 {

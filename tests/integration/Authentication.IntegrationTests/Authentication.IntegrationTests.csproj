@@ -7,9 +7,15 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.MsSql" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Ordering.IntegrationTests\SqlServerFixture.cs" Link="SqlServerFixture.cs" />
+    <None Include="..\..\..\src\ApiGateways\Ocelot.ApiGateway\ocelot.Development.json" Link="routes\Development.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\ApiGateways\Ocelot.ApiGateway\ocelot.k8s.json" Link="routes\k8s.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\deploy\k8s\base\gateway\ocelot.k8s.json" Link="routes\k8s-base.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\deploy\helm\ocelotapigw\templates\configmap.yaml" Link="routes\helm.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\deploy\k8s\base\identity\ecommerce-realm.json" Link="realm\base.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\deploy\k8s\components\local-sign-in\ecommerce-realm.json" Link="realm\local.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

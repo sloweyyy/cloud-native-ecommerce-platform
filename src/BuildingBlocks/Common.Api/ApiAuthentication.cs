@@ -82,6 +82,9 @@ public static class ApiAuthentication
         }
     }
 
+    /// <summary>The <c>sub</c> claim of the caller, or null.</summary>
+    public static string? OwnerId(this ClaimsPrincipal user) => user.FindFirstValue(OwnerClaim);
+
     /// <summary>
     /// True when the caller is the owner or an admin. The name must match the <c>sub</c> claim
     /// exactly. Return 403 when it is false.
@@ -98,7 +101,7 @@ public static class ApiAuthentication
             OwnerRequirement requirement, string owner)
         {
             if (context.User.IsInRole(AdminRole) ||
-                (owner.Length > 0 && string.Equals(context.User.FindFirstValue(OwnerClaim), owner, StringComparison.Ordinal)))
+                (owner.Length > 0 && string.Equals(context.User.OwnerId(), owner, StringComparison.Ordinal)))
                 context.Succeed(requirement);
             return Task.CompletedTask;
         }

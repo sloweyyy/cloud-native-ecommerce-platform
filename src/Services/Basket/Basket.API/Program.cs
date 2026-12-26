@@ -49,8 +49,9 @@ builder.Services.AddControllers();
 // RFC 7807 problem details + shared exception -> status code mapping
 builder.Services.AddApiProblemDetails();
 
-// Checks the tokens. No endpoint requires sign-in yet.
+// Every endpoint requires sign-in, except the health endpoints.
 builder.Services.AddApiAuthentication();
+builder.Services.RequireSignInByDefault();
 
 // Add API Versioning and API Explorer for Swagger
 builder.Services.AddApiVersioning(options =>
@@ -71,6 +72,16 @@ builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo { Title = "Basket.API", Version = "v1" });
     c.SwaggerDoc("v2", new Microsoft.OpenApi.OpenApiInfo { Title = "Basket.API", Version = "v2" });
+
+    // A field for the access token. Swagger itself runs only in Development.
+    c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.OpenApiSecurityScheme
+    {
+        Type = Microsoft.OpenApi.SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT"
+    });
+    c.AddSecurityRequirement(document => new Microsoft.OpenApi.OpenApiSecurityRequirement
+    {
+        [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
 
     // Include XML comments if you have them
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
