@@ -41,7 +41,7 @@ jobs:
           ! helm upgrade --install $N deploy/helm/$C 2> err.txt; cat err.txt
           grep -q 'ALL ITS DATA' err.txt
           [ "$before" = "$(kubectl get pod -l app.kubernetes.io/instance=$N -o jsonpath='{.items[*].metadata.uid}')" ]
-          helm status $N | head -5
+          helm history $N
       - name: reuse-values
         run: helm upgrade --reuse-values $N deploy/helm/$C 2>&1 | tail -3 || true
       - name: Save
@@ -109,13 +109,21 @@ jobs:
       - uses: medyagh/setup-minikube@v0.0.21
         with: { kubernetes-version: 'v1.30.0', driver: docker, container-runtime: docker, cpus: 4, memory: 10240, addons: 'volumesnapshots,csi-hostpath-driver' }
       - run: |
-          curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.24.2 sh - > /dev/null
+          curl -fsSL --retry 5 --retry-all-errors https://istio.io/downloadIstio | ISTIO_VERSION=1.24.2 sh - > /dev/null
           istio-1.24.2/bin/istioctl install -y --set profile=minimal
           kubectl label namespace default istio-injection=enabled
           kubectl get storageclass
       - run: |
           .github/scripts/helm-keeps-data.sh ${{ matrix.chart }} --set persistence.storageClass=csi-hostpath-sc
-          kubectl get pvc
+          n=eshopping-${{ matrix.chart }}
+          uid=$(kubectl get pod $n-0 -o jsonpath='{.metadata.uid}')
+          kubectl patch pvc data-$n-0 -p '{"spec":{"resources":{"requests":{"storage":"6Gi"}}}}'
+          kubectl delete statefulset $n --cascade=orphan
+          helm upgrade $n deploy/helm/${{ matrix.chart }} --set persistence.storageClass=csi-hostpath-sc --set persistence.size=6Gi --wait --timeout 8m
+          kubectl rollout status statefulset/$n --timeout=5m
+          for i in $(seq 30); do kubectl get pvc data-$n-0 | grep 6Gi && break; sleep 5; done
+          kubectl get pvc data-$n-0 -o jsonpath='{.status.capacity.storage}' | grep 6Gi
+          echo "same pod: $uid $(kubectl get pod $n-0 -o jsonpath='{.metadata.uid}')"
           kubectl get pod eshopping-${{ matrix.chart }}-0 -o jsonpath='{range .spec.initContainers[*]}{.name}{" "}{end}{range .spec.containers[*]}{.name}{" "}{end}'
       - if: failure()
         run: |
