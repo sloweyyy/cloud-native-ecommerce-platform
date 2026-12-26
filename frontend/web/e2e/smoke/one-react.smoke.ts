@@ -53,11 +53,8 @@ test('all apps use one copy of React and the console stays clean', async ({
   const messages: string[] = [];
   page.on('pageerror', (error) => messages.push(`crash: ${error.message}`));
   page.on('console', (message) => {
-    // This test blocks pictures and fonts. The host removes the element of an
-    // app before it unmounts the app, and the app reports that.
-    const isKnown = /Failed to load resource|\[AppInjector\] Container/.test(
-      message.text()
-    );
+    // This test blocks pictures and fonts.
+    const isKnown = message.text().includes('Failed to load resource');
     if (['warning', 'error'].includes(message.type()) && !isKnown) {
       messages.push(
         `${message.type()}: ${message.text()} ${message.location().url}`

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createApiFactory } from '../factory/createApiFactory';
 import { mapOrder } from './mappers';
 import { orderResponseSchema } from './schemas';
+import type { RequestOptions } from '../types';
 import type { GetOrdersInput } from './input';
 import type { OrderResponse, Order } from './types';
 
@@ -9,11 +10,12 @@ export const apiFactory = createApiFactory('/Order', { version: '' });
 
 export async function getOrders(request: {
   params: GetOrdersInput;
+  options?: RequestOptions;
 }): Promise<{ data: Order[] } | null> {
   const result = await apiFactory<OrderResponse[], Order[]>(
     'GET',
     `/:userName`,
-    { params: request.params },
+    request,
     {
       transformer: (response) => {
         if (!response || !Array.isArray(response)) {

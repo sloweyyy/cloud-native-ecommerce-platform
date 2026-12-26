@@ -85,6 +85,14 @@ export interface AppInjector {
 }
 
 /**
+ * Options for the basic app injector
+ */
+export interface AppInjectorOptions {
+  /** Runs after the component has ended, to clean up what is outside React. */
+  onUnmount?: () => void;
+}
+
+/**
  * Enhanced app injector interface with async inject and status checking
  */
 export interface EnhancedAppInjector {

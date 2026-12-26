@@ -11,6 +11,13 @@
 export { createAppInjector } from './createAppInjector';
 export { createEnhancedAppInjector } from './createEnhancedAppInjector';
 
+// Cleanup when an app ends
+export {
+  clearQueryClient,
+  createDisposableRouter,
+  useDispose,
+} from './cleanup';
+
 // Utility exports
 export { delay, waitForElement } from './utils';
 
@@ -37,6 +44,7 @@ export type {
   // Injector types
   InjectorContainer,
   AppInjector,
+  AppInjectorOptions,
   EnhancedAppInjector,
   InjectorOptions,
   // Environment types

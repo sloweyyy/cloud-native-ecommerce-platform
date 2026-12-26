@@ -88,16 +88,27 @@ if (MyAppInjector.isInjected('app-container')) {
 
 ## API Reference
 
-### `createAppInjector(AppComponent)`
+### `createAppInjector(AppComponent, options?)`
 
 Creates a basic app injector.
 
 **Parameters:**
 - `AppComponent` - React component to inject
+- `options.onUnmount` - Runs after the component has ended, to clean up what is outside React
 
 **Returns:** `AppInjector`
-- `inject(parentElementId, props?)` - Mount the component
-- `unmount(parentElementId)` - Unmount the component
+- `inject(parentElementId, props?)` - Mount the component, or give a mounted one new props
+- `unmount(parentElementId)` - Unmount the component. Call it while the element is still in the page
+
+### Leave nothing behind
+
+An app has to stop everything it started, because the page stays open after the customer leaves the app:
+
+- `createDisposableRouter(create)` - Creates a TanStack router. Its `dispose` removes the listeners that the router adds to the window and the document
+- `useDispose(dispose)` - Runs `dispose` when the component ends
+- `clearQueryClient(queryClient)` - Drops the loaded data and its timers. A save that is still running stays
+
+Give each request that loads data the `signal` of TanStack Query, so that it stops too.
 
 ### `createEnhancedAppInjector(AppComponent, options?)`
 

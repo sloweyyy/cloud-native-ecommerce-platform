@@ -1,6 +1,11 @@
 import '@ant-design/v5-patch-for-react-19';
-import { createAppInjector, AppInjectorProps } from '@ecommerce-platform/app-injector';
+import {
+  clearQueryClient,
+  createAppInjector,
+  AppInjectorProps,
+} from '@ecommerce-platform/app-injector';
 import App from './App';
+import { queryClient } from './services/queryClient';
 
 /**
  * Account App Injector
@@ -8,7 +13,9 @@ import App from './App';
  * This creates standardized inject/unmount methods for the Account micro-frontend.
  * Used by the host application to dynamically load and unload this remote app.
  */
-const AccountAppInjector = createAppInjector(App);
+const AccountAppInjector = createAppInjector(App, {
+  onUnmount: () => clearQueryClient(queryClient),
+});
 
 /**
  * Inject the Account app into a DOM element

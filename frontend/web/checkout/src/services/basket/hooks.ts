@@ -43,13 +43,17 @@ export function useGetBasket() {
 
   return useQuery<{ data: Basket } | null>({
     queryKey: basketKeys.getBasket.create({ userName: userName ?? '' }),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!userName) {
         throw new Error('User must be authenticated to access basket');
       }
       // Waits for a save that is still running, for example in the store.
       const response = await withBasketLock(
-        () => checkoutClient.basket.getBasket({ params: { userName } }),
+        () =>
+          checkoutClient.basket.getBasket({
+            params: { userName },
+            options: { signal },
+          }),
         'shared'
       );
       const basketData = response as Basket | undefined;

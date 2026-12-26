@@ -59,7 +59,7 @@ export class HttpClientFactory {
         return response;
       },
       (error) => {
-        if (env.enableApiLogging) {
+        if (env.enableApiLogging && !axios.isCancel(error)) {
           console.error('[checkout] ❌ API Error:', {
             url: error.config?.url,
             status: error.response?.status,
