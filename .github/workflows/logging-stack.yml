@@ -40,7 +40,8 @@ jobs:
         run: |
           curl -fsS http://localhost:9200 | jq -e .version.number
           for _ in $(seq 30); do
-            hits=$(curl -fsS 'http://localhost:9200/ecommerce-logs-*/_search?q=fields.ApplicationName:Discount.API&size=1')
+            # A new index answers with an error until its shard has started.
+            hits=$(curl -fsS 'http://localhost:9200/ecommerce-logs-*/_search?q=fields.ApplicationName:Discount.API&size=1') || hits='{}'
             if jq -e '.hits.total.value > 0' <<< "$hits" > /dev/null; then
               jq '{total: .hits.total.value, index: .hits.hits[0]._index, message: .hits.hits[0]._source.message, application: .hits.hits[0]._source.fields.ApplicationName}' <<< "$hits"
               exit 0
@@ -102,38 +103,3 @@ jobs:
           for app in elasticsearch kibana; do
             kubectl logs -l "app.kubernetes.io/name=$app" --tail=80 || true
           done
-
-  # One-time proof of the documented upgrade. Not meant to be merged.
-  upgrade-proof:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      COMPOSE_ENV_FILES: .env.example
-    steps:
-      - uses: actions/checkout@v7
-      - name: Create a 7.9.2 volume with a log line and Kibana data
-        run: |
-          sed 's/8\.19\.27/7.9.2/' docker-compose.yml > old.yml
-          docker compose -f old.yml -f docker-compose.override.yml up -d --wait elasticsearch
-          docker compose -f old.yml -f docker-compose.override.yml up -d kibana
-          for _ in $(seq 60); do curl -fsS localhost:5601/api/status 2> /dev/null | jq -e '.status.overall.state == "green"' && break; sleep 5; done
-          curl -fsS -XPOST 'localhost:9200/ecommerce-logs-2026.12.01/_doc?refresh=true' -H 'content-type: application/json' -d '{"message":"old line"}'
-          curl -fsS -XPOST localhost:5601/api/saved_objects/index-pattern/old-pattern -H 'kbn-xsrf: x' -H 'content-type: application/json' -d '{"attributes":{"title":"ecommerce-logs-*"}}'
-          curl -fsS localhost:9200 | jq -r .version.number
-      - name: Start 8.19 directly, which must fail
-        run: |
-          docker compose up -d elasticsearch
-          sleep 60
-          docker compose logs elasticsearch 2>&1 | grep -oE 'cannot upgrade a node[^"]*' | head -1
-      - name: Follow the documented steps
-        run: |
-          sed -n '/^## Upgrade an old/,/^## Dockerfiles/p' website/src/content/docs/infrastructure/docker-compose.mdx | sed -n '/^```bash/,/^```$/p' | sed '/^```/d; s/^docker compose up -d$/docker compose up -d --wait elasticsearch kibana/' > steps.sh
-          timeout 900 bash -ex steps.sh
-      - name: Check the old data on 8.19
-        run: |
-          .github/scripts/wait-kibana.sh http://localhost:5601
-          curl -fsS localhost:9200 | jq -r .version.number
-          curl -fsS 'localhost:9200/ecommerce-logs-2026.12.01/_search' | jq -e '.hits.hits[0]._source.message == "old line"'
-          curl -fsS localhost:5601/api/saved_objects/index-pattern/old-pattern | jq -e '.attributes.title == "ecommerce-logs-*"'
-      - if: failure()
-        run: docker ps -a; for c in elasticsearch kibana es-upgrade kibana-upgrade; do echo "== $c"; docker logs --tail 40 $c 2>&1 | cut -c1-400; done
