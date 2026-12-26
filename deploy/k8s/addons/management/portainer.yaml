@@ -57,7 +57,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: portainer
-          image: portainer/portainer-ce:2.21.4
+          image: portainer/portainer-ce:2.45.6
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
