@@ -205,11 +205,11 @@ docker build -t orderingapi:latest -f src/Services/Ordering/Ordering.API/Dockerf
 docker build -t ocelotapigateway:latest -f src/ApiGateways/Ocelot.ApiGateway/Dockerfile .
 
 # Tag images for Kubernetes
-docker tag catalogapi:latest eshop/catalog.api:latest
-docker tag basketapi:latest eshop/basket.api:latest  
-docker tag discountapi:latest eshop/discount.grpc:latest
-docker tag orderingapi:latest eshop/ordering.api:latest
-docker tag ocelotapigateway:latest eshop/ocelot.apigw:latest
+docker tag catalogapi:latest eshop/catalog.api:local
+docker tag basketapi:latest eshop/basket.api:local  
+docker tag discountapi:latest eshop/discount.grpc:local
+docker tag orderingapi:latest eshop/ordering.api:local
+docker tag ocelotapigateway:latest eshop/ocelot.apigw:local
 ```
 
 ### **Step 3: Deploy Infrastructure Services**
@@ -497,16 +497,16 @@ kubectl exec -it <catalog-pod> -n dev -- aws s3 ls
 
 **6. Products Showing LocalStack URLs in AWS**
 
-```bash
-# Run migration script to update MongoDB
-bash scripts/migrate-products-to-aws-s3.sh dev ecommerce-product-images-<account-id>
+The API builds the image addresses from the settings, so check the ConfigMap. The database needs no change.
 
-# Verify ConfigMap settings
-kubectl get configmap cfg-eshopping-catalog -n dev -o yaml | grep -E "(USE_LOCALSTACK|AWS__S3__ServiceUrl)"
+```bash
+kubectl get configmap cfg-eshopping-catalog -n dev -o yaml | grep -E "(USE_LOCALSTACK|AWS__S3__)"
 
 # Should show:
 # USE_LOCALSTACK: "false"
 # AWS__S3__ServiceUrl: ""
+# AWS__S3__PublicBaseUrl: ""   (or the address of a CDN)
+# AWS__S3__BucketName and AWS__S3__Region: the real bucket
 ```
 
 ### **Verification Commands**

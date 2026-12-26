@@ -160,5 +160,5 @@ Events are published straight from controllers with `IPublishEndpoint.Publish`, 
 | Validation | FluentValidation through a mediator pipeline behaviour, Ordering only | <span class="pill partial">Ordering only</span> |
 | Resilience | Polly retry for Ordering's startup migration, EF Core `EnableRetryOnFailure`, Discount migration retry loop, gRPC fallback in Basket | <span class="pill partial">partial</span> |
 | Authentication and authorization | Enforced in all four services; OpenID Connect sign-in in the frontend | <span class="pill ok">implemented</span> |
-| Health checks | `/health/live` and `/health/ready` in the gateway, Catalog, Basket and Ordering (<Src path="src/BuildingBlocks/Common.Api" tree />); Discount has a TCP probe | <span class="pill ok">implemented</span> |
+| Health checks | `/health/live` and `/health/ready` in the gateway and all four services (<Src path="src/BuildingBlocks/Common.Api" tree />); Discount serves them on port 8081 | <span class="pill ok">implemented</span> |
 | Error handling | Developer exception page in Development; no ProblemDetails mapping | <span class="pill gap">gap</span> |

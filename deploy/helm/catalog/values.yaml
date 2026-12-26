@@ -28,16 +28,23 @@ serviceAccount:
 podAnnotations:
   sidecar.istio.io/inject: "true"
 
-podSecurityContext: {}
-  # fsGroup: 2000
+# Same settings as deploy/k8s/base.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+  # The image listens on port 80 without root.
+  sysctls:
+    - name: net.ipv4.ip_unprivileged_port_start
+      value: "0"
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# readOnlyRootFilesystem is not set: it needs a volume at /tmp, and the chart has no field for it.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
 
 service:
   type: ClusterIP
@@ -63,9 +70,11 @@ resources:
   limits:
     cpu: 500m
     memory: 512Mi
+    ephemeral-storage: 1Gi
   requests:
     cpu: 50m
     memory: 64Mi
+    ephemeral-storage: 100Mi
 
 # Same paths and times as deploy/k8s/base. The startup probe allows 180 seconds.
 # Live: the process runs. Ready: the service can serve requests.
@@ -150,6 +159,8 @@ env:
       key: AWS__S3__ImagePrefix
     - name: AWS__S3__ServiceUrl
       key: AWS__S3__ServiceUrl
+    - name: AWS__S3__PublicBaseUrl
+      key: AWS__S3__PublicBaseUrl
     - name: USE_LOCALSTACK
       key: USE_LOCALSTACK
 
@@ -167,4 +178,7 @@ configmap:
   AWS__S3__Region: "us-east-1"
   AWS__S3__ImagePrefix: "products/"
   AWS__S3__ServiceUrl: ""  # Empty for AWS S3; set to "http://localstack:4566" for local dev
+  # The address of the bucket for the browser. Empty means the AWS address of the bucket. LocalStack
+  # needs a value, for example "http://localhost:4566/ecommerce-product-images".
+  AWS__S3__PublicBaseUrl: ""
   USE_LOCALSTACK: "false"  # false for AWS; set to "true" for local dev with LocalStack

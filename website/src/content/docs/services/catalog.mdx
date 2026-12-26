@@ -42,8 +42,8 @@ All routes are under `api/v1/Catalog` (<Src path="src/Services/Catalog/Catalog.A
 | DELETE | `{id}` | `DeleteProductByIdCommand` | Deletes the S3 image, then the document; publishes nothing |
 | POST | `CreateBrand` | `CreateBrandCommand` | Rejects duplicate names (case-insensitive) |
 | POST | `CreateType` | `CreateTypeCommand` | Rejects duplicate names |
-| POST | `UploadProductImage` (multipart `imageFile`) | `UploadProductImageCommand` | Validates extension and size, returns the public URL |
-| POST | `api/v1/Admin/MigrateImagesToS3` | `MigrateImagesToS3Command` | One-off migration of local images to S3 (<Src path="src/Services/Catalog/Catalog.API/Controllers/AdminController.cs" />) |
+| POST | `UploadProductImage` (multipart `imageFile`) | `UploadProductImageCommand` | Checks size and content, returns the public address |
+| POST | `api/v1/Admin/MigrateImagesToS3` | `MigrateImagesToS3Command` | Uploads local images that the bucket does not have (<Src path="src/Services/Catalog/Catalog.API/Controllers/AdminController.cs" />) |
 
 ## Data model
 
@@ -97,15 +97,32 @@ It runs `CountDocumentsAsync` and a `Find().Sort().Skip().Limit()` for the page,
 - **LocalStack**, when `USE_LOCALSTACK` is true and `AWS_ENDPOINT_URL` is set: `ServiceURL` points at the endpoint, with `ForcePathStyle = true`.
 - **AWS**: `ServiceURL = https://s3.{region}.amazonaws.com`, with credentials from `FallbackCredentialsFactory` (environment variables or IRSA on EKS).
 
-`S3ImageStorageService` (<Src path="src/Services/Catalog/Catalog.Infrastructure/Services/S3ImageStorageService.cs" />) validates the extension against `ImageSettings.AllowedExtensions` (`.png`, `.jpg`, `.jpeg`, `.webp`) and the size against `MaxFileSizeInMB` (5). It generates a collision-free key (`products/{sanitized}_{yyyyMMddHHmmss}_{8 hex}.ext`) and returns either a path-style LocalStack URL or a virtual-hosted AWS URL. Deleting parses the key back out of any of the three URL shapes. Update and delete handlers write to MongoDB **first** and delete the old S3 object only after the write succeeds; image clean-up is best-effort and never fails the request. Unknown or malformed product IDs return `404` problem details.
+The two addresses of the storage are separate settings:
+
+| Setting | Used by | In Compose |
+|---|---|---|
+| `AWS_ENDPOINT_URL`, or `AWS:S3:ServiceUrl` when it is empty | Catalog, to call S3 | `http://localstack:4566` |
+| `AWS:S3:PublicBaseUrl` | The browser. Empty means `https://{bucket}.s3.{region}.amazonaws.com` | `http://localhost:4566/ecommerce-product-images` |
+
+With LocalStack, Catalog does not start without `PublicBaseUrl`.
+
+MongoDB holds only the key of an image, such as `products/laptop.png`. `ImageAddresses` (<Src path="src/Services/Catalog/Catalog.Infrastructure/Services/ImageAddresses.cs" />) builds the address when the API answers, so the host always comes from the settings. Older databases hold full addresses: it takes the key from them and ignores the host, so they need no migration. `CreateProduct` and `UpdateProduct` accept a key or an address from the API and answer `400` for any other image.
+
+An upload goes through these checks:
+
+- `ImageSizeLimitFilter` (<Src path="src/Services/Catalog/Catalog.API/Filters/ImageSizeLimitFilter.cs" />) answers `413` before the body is read when the request is larger than `ImageSettings.MaxFileSizeInMB` (5) plus 64 KB for the form.
+- The extension must be in `ImageSettings.AllowedExtensions` (`.png`, `.jpg`, `.jpeg`, `.webp`).
+- The first bytes must be those of a PNG, JPEG or WebP file. The stored extension and `Content-Type` come from them, not from the client. SVG is refused, because it can contain scripts. The image is not decoded.
+
+The new key is `products/{sanitized}_{yyyyMMddHHmmss}_{8 hex}.ext`. Update and delete handlers write to MongoDB **first** and delete the old S3 object only after the write succeeds; image clean-up is best-effort and never fails the request. Unknown or malformed product IDs return `404` problem details.
 
 ### Seeding
 
-`CatalogSeeder` runs **once at startup** from `Program.cs`. It creates case-insensitive unique indexes on brand and type names, then seeds empty collections from the JSON files in <Src path="src/Services/Catalog/Catalog.Infrastructure/Data/SeedData" tree /> with awaited bulk inserts (duplicate-key errors from a concurrent replica are ignored). With LocalStack enabled, it uses `products-local.json`, whose image URLs point at LocalStack. `IMongoClient` and `ICatalogContext` are singletons, and a seeding failure stops the process.
+`CatalogSeeder` runs **once at startup** from `Program.cs`. It creates case-insensitive unique indexes on brand and type names, then seeds empty collections from the JSON files in <Src path="src/Services/Catalog/Catalog.Infrastructure/Data/SeedData" tree /> with awaited bulk inserts (duplicate-key errors from a concurrent replica are ignored). `IMongoClient` and `ICatalogContext` are singletons, and a seeding failure stops the process.
 
 <Aside type="caution" title="Known issues">
 - `ProductActivityEvent.Actor` is hard-coded to `"system"` (with a `TODO: Get from auth context`). The services know the caller now, but the event does not use it yet.
-- `UploadProductImage` trusts the `Content-Type` of the client and does not check that the file is an image. The 5 MB limit is checked only after the whole request was received (Kestrel stops at about 30 MB).
+- A basket keeps the image address from the time when the product was added, so an older basket can still show a broken image.
 - No pipeline behaviours are registered, so commands are not validated beyond the checks written in the handlers.
 </Aside>
 
@@ -118,6 +135,7 @@ It runs `CountDocumentsAsync` and a `Find().Sort().Skip().Limit()` for the page,
 | `DatabaseSettings:CollectionName` / `BrandsCollection` / `TypesCollection` | `Products` / `Brands` / `Types` | Collection names |
 | `EventBusSettings:HostAddress` | `amqp://guest:guest@rabbitmq:5672` | RabbitMQ |
 | `ElasticConfiguration:Uri` | `http://elasticsearch:9200` | Serilog sink |
-| `AWS:S3:BucketName` / `Region` / `ImagePrefix` / `ServiceUrl` | `ecommerce-product-images` / `us-east-1` / `products/` | Image storage |
+| `AWS:S3:BucketName` / `Region` / `ImagePrefix` | `ecommerce-product-images` / `us-east-1` / `products/` | Image storage |
+| `AWS:S3:PublicBaseUrl` | `http://localhost:4566/ecommerce-product-images` | Address of the bucket for the browser |
 | `USE_LOCALSTACK`, `AWS_ENDPOINT_URL` | `true`, `http://localstack:4566` | Switch to LocalStack |
 | `Otlp:Endpoint` | defaults to `http://jaeger-collector.istio-system:4317` | Trace export |

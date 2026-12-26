@@ -141,6 +141,10 @@ Catalog stores product images in S3. Locally, LocalStack emulates it on port 456
 - <Src path="scripts/migrate-images-to-localstack.sh" />
 - <Src path="scripts/verify-localstack.sh" />
 
+`docker compose up` alone does not create the bucket. Run `init-localstack-s3.sh` once LocalStack is up, or the product images give `404`.
+
+The browser cannot find the host `localstack`. `AWS__S3__PublicBaseUrl=http://localhost:4566/ecommerce-product-images` is the address that the API puts in its answers.
+
 The product images in <Src path="assets/product-images" tree /> are mounted read-only into the Catalog container at `/app/images/products`. That is where `MigrateImagesToS3` reads from.
 
 <Aside type="caution" title="Development-only credentials">

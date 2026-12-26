@@ -51,15 +51,15 @@ public sealed class ImageStore : IImageStorageService
 {
     public int Uploads;
 
-    public Task<string> UploadImageAsync(Stream imageStream, string fileName, string contentType)
+    public Task<string> UploadImageAsync(Stream imageStream, string fileName)
     {
         Interlocked.Increment(ref Uploads);
-        return Task.FromResult($"https://images.example/{fileName}");
+        return Task.FromResult($"products/{fileName}");
     }
 
-    public Task<bool> DeleteImageAsync(string imageUrl) => Task.FromResult(true);
+    public Task<bool> DeleteImageAsync(string storedImage) => Task.FromResult(true);
 
-    public string ExtractKeyFromUrl(string imageUrl) => imageUrl;
+    public Task<bool> ImageExistsAsync(string key) => Task.FromResult(true);
 }
 
 public class CatalogAccessTests(CatalogFixture fixture) : IClassFixture<CatalogFixture>

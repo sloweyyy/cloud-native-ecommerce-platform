@@ -68,6 +68,8 @@ configMapGenerator:
       - AWS__S3__Region=us-east-1
       - AWS__S3__ImagePrefix=products/
       - AWS__S3__ServiceUrl=http://eshopping-localstack:4566
+      # The address for the browser, through port-forward.sh.
+      - AWS__S3__PublicBaseUrl=http://localhost:4566/ecommerce-product-images
       - AWS_ENDPOINT_URL=http://eshopping-localstack:4566
       - USE_LOCALSTACK=true
   - name: basket-config
@@ -140,16 +142,16 @@ secretGenerator:
       - ConnectionStrings__OrderingConnectionString=Server=eshopping-orderdb;Database=OrderDb;User Id=sa;Password=SqlPassword123;TrustServerCertificate=True;Encrypt=Optional
       - EventBusSettings__HostAddress=amqp://eshop:eshop1234@eshopping-rabbitmq:5672
 
-# Local image names produced by `docker build` (see deploy/README.md).
-# Override per environment with the `images:` transformer in an overlay.
+# Images built with `docker build` (see deploy/README.md). "local" is the last build on this
+# machine. `deploy-all.sh --image-tag <tag>` deploys one exact build. CI uses the commit.
 images:
   - name: eshop/catalog.api
-    newTag: latest
+    newTag: local
   - name: eshop/basket.api
-    newTag: latest
+    newTag: local
   - name: eshop/discount.grpc
-    newTag: latest
+    newTag: local
   - name: eshop/ordering.api
-    newTag: latest
+    newTag: local
   - name: eshop/ocelot.apigw
-    newTag: latest
+    newTag: local

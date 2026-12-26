@@ -1,6 +1,7 @@
 using Catalog.Application.Commands;
 using Catalog.Application.Responses;
 using Catalog.Core.Entities;
+using Catalog.Core.Services;
 using Catalog.Core.Specs;
 using Riok.Mapperly.Abstractions;
 
@@ -11,8 +12,18 @@ public partial class ProductMapper
 {
     public static readonly ProductMapper Instance = new();
 
-    public partial ProductResponse ToProductResponse(Product product);
-    public partial IList<ProductResponse> ToProductResponseList(IEnumerable<Product> products);
+    // Private: a response must have the public address of the image, not the stored value.
+    private partial ProductResponse ToResponseWithStoredImage(Product product);
+
+    public ProductResponse ToProductResponse(Product product, IImageAddresses images)
+    {
+        var response = ToResponseWithStoredImage(product);
+        response.ImageFile = images.PublicUrl(product.ImageFile);
+        return response;
+    }
+
+    public IList<ProductResponse> ToProductResponseList(IEnumerable<Product> products, IImageAddresses images) =>
+        products.Select(product => ToProductResponse(product, images)).ToList();
 
     public partial BrandResponse ToBrandResponse(ProductBrand brand);
     public partial IList<BrandResponse> ToBrandResponseList(IEnumerable<ProductBrand> brands);
@@ -30,11 +41,12 @@ public partial class ProductMapper
     [MapperIgnoreTarget(nameof(ProductType.Id))]
     public partial ProductType ToProductType(CreateTypeCommand command);
 
-    public Pagination<ProductResponse> ToProductResponsePagination(Pagination<Product> source) => new()
+    public Pagination<ProductResponse> ToProductResponsePagination(Pagination<Product> source,
+        IImageAddresses images) => new()
     {
         PageIndex = source.PageIndex,
         PageSize = source.PageSize,
         Count = source.Count,
-        Data = source.Data.Select(ToProductResponse).ToList(),
+        Data = source.Data.Select(product => ToProductResponse(product, images)).ToList(),
     };
 }

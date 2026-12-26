@@ -99,17 +99,29 @@ builder.Services.AddScoped<IBrandRepository, ProductRepository>();
 builder.Services.AddScoped<ITypesRepository, ProductRepository>();
 
 //Register AWS S3 Configuration
-builder.Services.Configure<Catalog.Infrastructure.Services.AwsS3Settings>(
-    builder.Configuration.GetSection("AWS:S3"));
 builder.Services.Configure<Catalog.Infrastructure.Services.ImageSettings>(
     builder.Configuration.GetSection("ImageSettings"));
 
 //Register AWS S3 Client with LocalStack support
 var useLocalStackStr = builder.Configuration["USE_LOCALSTACK"];
+// The address that this service uses. The browser gets AWS:S3:PublicBaseUrl.
 var awsEndpointUrl = builder.Configuration["AWS_ENDPOINT_URL"];
+if (string.IsNullOrEmpty(awsEndpointUrl))
+    awsEndpointUrl = builder.Configuration["AWS:S3:ServiceUrl"];
 var useLocalStack = !string.IsNullOrEmpty(useLocalStackStr) &&
                     (useLocalStackStr.Equals("true", StringComparison.OrdinalIgnoreCase) ||
                      useLocalStackStr == "1");
+
+builder.Services.AddOptions<Catalog.Infrastructure.Services.AwsS3Settings>()
+    .Bind(builder.Configuration.GetSection("AWS:S3"))
+    .Validate(s3 => string.IsNullOrEmpty(s3.PublicBaseUrl)
+            ? !useLocalStack
+            : Uri.TryCreate(s3.PublicBaseUrl, UriKind.Absolute, out var url) &&
+              url.Scheme is "http" or "https" && url.Query == "" && url.Fragment == "" && url.UserInfo == "",
+        "AWS:S3:PublicBaseUrl must be the http or https address of the bucket for the browser. LocalStack needs it.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<Catalog.Core.Services.IImageAddresses,
+    Catalog.Infrastructure.Services.ImageAddresses>();
 
 if (useLocalStack && !string.IsNullOrEmpty(awsEndpointUrl))
 {

@@ -165,11 +165,11 @@ build_images() {
     
     # Tag images for Kubernetes
     log_info "Tagging images for Kubernetes..."
-    docker tag catalogapi:latest eshop/catalog.api:latest
-    docker tag basketapi:latest eshop/basket.api:latest
-    docker tag discountapi:latest eshop/discount.grpc:latest
-    docker tag orderingapi:latest eshop/ordering.api:latest
-    docker tag ocelotapigateway:latest eshop/ocelot.apigw:latest
+    docker tag catalogapi:latest eshop/catalog.api:local
+    docker tag basketapi:latest eshop/basket.api:local
+    docker tag discountapi:latest eshop/discount.grpc:local
+    docker tag orderingapi:latest eshop/ordering.api:local
+    docker tag ocelotapigateway:latest eshop/ocelot.apigw:local
     
     log_success "All Docker images built and tagged successfully"
 }
