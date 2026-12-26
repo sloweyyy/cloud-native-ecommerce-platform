@@ -116,7 +116,29 @@ With `true`, Keycloak needs a mail server. Without one, nobody can finish the si
 | `REALM_SMTP_STARTTLS`, `REALM_SMTP_AUTH` | `true` |
 | `REALM_SMTP_USER`, `REALM_SMTP_PASSWORD` | none |
 
-Keycloak reads these values only when it creates the realm. Later, change them with step 3 [below](#a-keycloak-that-already-has-the-realm). With `components/network-policies`, also allow Keycloak to connect to the mail server.
+Keycloak reads these values only when it creates the realm. Later, change them with step 3 [below](#a-keycloak-that-already-has-the-realm). 
+**With `components/network-policies`, Keycloak cannot reach a mail server.** The policies block it, so no email leaves and nobody can finish a sign-up. Add a policy to your overlay that allows only the mail server and its port:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak-mail
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 203.0.113.25/32 # The address of your mail server
+      ports:
+        - protocol: TCP
+          port: 587 # The same as REALM_SMTP_PORT
+```
+
+A network policy knows addresses, not host names. If the addresses of your mail provider change, use its published ranges. For a mail server in the cluster, use a `podSelector` or `namespaceSelector` in place of `ipBlock`.
 
 **While the check is off:**
 

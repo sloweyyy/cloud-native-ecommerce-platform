@@ -1,5 +1,9 @@
 import type { ApiError } from '../http/http-client.types';
-import { MAX_QUANTITY, MIN_QUANTITY } from '../services/basket/limits';
+import {
+  MAX_PRODUCTS,
+  MAX_QUANTITY,
+  MIN_QUANTITY,
+} from '../services/basket/limits';
 
 export type CheckoutProblem = {
   type: 'warning' | 'error';
@@ -14,6 +18,14 @@ export type CheckoutProblem = {
 };
 
 const NOT_ORDERED = 'We did not place your order.';
+
+const CART_CHANGED: CheckoutProblem = {
+  type: 'warning',
+  title: 'Your cart has changed',
+  description: `${NOT_ORDERED} Check your cart and place it again.`,
+  needsReload: true,
+  showTotal: true,
+};
 
 /** Codes of the Basket API, for a checkout and for a change of the cart. */
 function getKnownProblem(error: ApiError): CheckoutProblem | null {
@@ -43,8 +55,31 @@ function getKnownProblem(error: ApiError): CheckoutProblem | null {
     case 'quantity-not-allowed':
       return {
         type: 'error',
-        title: "We couldn't change your cart",
+        title: 'This quantity is not possible',
         description: `You can order from ${MIN_QUANTITY} to ${MAX_QUANTITY} of one product.`,
+      };
+    case 'too-many-products':
+      return {
+        type: 'error',
+        title: 'Too many products in your cart',
+        description: `You can order ${MAX_PRODUCTS} different products at once.`,
+      };
+    // This app found the next three itself, before it sent the order.
+    case 'basket-not-loaded':
+      return {
+        type: 'error',
+        title: "We couldn't check your cart",
+        description: `${NOT_ORDERED} Please try again in a moment.`,
+      };
+    case 'basket-changed':
+      return CART_CHANGED;
+    case 'basket-empty':
+      return {
+        type: 'warning',
+        title: 'Your cart is empty now',
+        description:
+          'We did not place an order from this page. If you ordered in another tab, you find the order in your order history.',
+        needsReload: true,
       };
     default:
       return null;
@@ -70,13 +105,7 @@ export function getCheckoutProblem(error: ApiError): CheckoutProblem {
   }
   const { statusCode } = error;
   if (statusCode === 409) {
-    return {
-      type: 'warning',
-      title: 'Your cart has changed',
-      description: `${NOT_ORDERED} Check your cart and place it again.`,
-      needsReload: true,
-      showTotal: true,
-    };
+    return CART_CHANGED;
   }
   // The gateway takes one checkout in a few seconds.
   if (statusCode === 429) {

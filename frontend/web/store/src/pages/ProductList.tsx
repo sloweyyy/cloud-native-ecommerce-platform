@@ -84,11 +84,7 @@ function ProductList() {
       try {
         await addToCartMutation.mutateAsync({
           productId: product.id,
-          productName: product.name,
-          price: product.price,
-          originalPrice: product.price,
           quantity: 1,
-          imageFile: product.imageFile ?? null,
         });
 
         message.success(`${productName} added to cart!`);

@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 
-import { MAX_QUANTITY } from './limits';
+import { MAX_PRODUCTS, MAX_QUANTITY } from './limits';
 
 const LIMIT_TEXT = `You can order at most ${MAX_QUANTITY} of one product.`;
 
@@ -10,9 +10,22 @@ export class QuantityLimitError extends Error {
   }
 }
 
+/** The saved cart is unknown, so nothing was saved over it. */
+export class CartNotLoadedError extends Error {
+  constructor(options: { cause: unknown }) {
+    super(
+      "We couldn't load your cart, so nothing was added. Please try again."
+    );
+    this.cause = options.cause;
+  }
+}
+
 /** The text for a product that could not be added to the cart. */
 export function getAddToCartError(error: unknown, productId: string): string {
-  if (error instanceof QuantityLimitError) {
+  if (
+    error instanceof QuantityLimitError ||
+    error instanceof CartNotLoadedError
+  ) {
     return error.message;
   }
   const problem = isAxiosError(error) ? error.response?.data : undefined;
@@ -29,7 +42,7 @@ export function getAddToCartError(error: unknown, productId: string): string {
     case 'quantity-not-allowed':
       return LIMIT_TEXT;
     case 'too-many-products':
-      return 'Your cart is full. Remove a product first.';
+      return `Your cart can have ${MAX_PRODUCTS} different products. Remove one first.`;
     case 'prices-not-available':
       return "We can't check the prices right now. Please try again in a moment.";
     default:

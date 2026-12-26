@@ -7,15 +7,14 @@ import {
 import { useAuth } from '@ecommerce-platform/auth-provider';
 import { checkoutClient } from '../index';
 import {
-  AddToCartInput,
   UpdateBasketItemInput,
   RemoveBasketItemInput,
   CheckoutInput,
 } from './input';
-import { FilterOptions } from '../types';
 import { basketKeys } from './keys';
 import { isSameProduct } from './apis';
-import type { Basket } from './schemas';
+import { withBasketLock } from './basketLock';
+import type { Basket, BasketItem } from './schemas';
 
 export const CART_UPDATED_EVENT = 'ecommerce:cart:updated';
 const BASKET_CHANGE_KEY = ['basket-change'];
@@ -48,9 +47,11 @@ export function useGetBasket() {
       if (!userName) {
         throw new Error('User must be authenticated to access basket');
       }
-      const response = await checkoutClient.basket.getBasket({
-        params: { userName },
-      });
+      // Waits for a save that is still running, for example in the store.
+      const response = await withBasketLock(
+        () => checkoutClient.basket.getBasket({ params: { userName } }),
+        'shared'
+      );
       const basketData = response as Basket | undefined;
       return basketData ? { data: basketData } : null;
     },
@@ -58,58 +59,6 @@ export function useGetBasket() {
     staleTime: 30 * 1000,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
-  });
-}
-
-type AddToCartPayload = {
-  productId: string;
-  productName: string;
-  price: number;
-  originalPrice: number;
-  quantity: number;
-  imageFile: string | null;
-};
-
-export function useAddToCart(input?: FilterOptions<AddToCartInput>) {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-
-  return useMutation({
-    mutationKey: [basketKeys.addToCart.create(input)],
-    mutationFn: (payload: AddToCartPayload) => {
-      const userName = user?.sub;
-      if (!userName) {
-        throw new Error('User must be authenticated to add items to cart');
-      }
-
-      const command: AddToCartInput = {
-        UserName: userName,
-        Items: [
-          {
-            Quantity: payload.quantity,
-            Price: payload.price,
-            OriginalPrice: payload.originalPrice,
-            DiscountAmount: payload.originalPrice - payload.price,
-            ProductId: payload.productId,
-            ImageFile: payload.imageFile || undefined,
-            ProductName: payload.productName,
-          },
-        ],
-      };
-
-      return checkoutClient.basket.addToCart({
-        payload: command,
-      });
-    },
-    onSuccess: (response) => {
-      const data = (response as Basket | undefined) ?? null;
-      const userName = user?.sub;
-      if (!userName) {
-        return;
-      }
-
-      updateBasketCache(queryClient, data, userName);
-    },
   });
 }
 
@@ -131,30 +80,11 @@ export function useUpdateBasketItem() {
       if (!userName) {
         throw new Error('User must be authenticated to update basket');
       }
-      const basketKey = basketKeys.getBasket.create({ userName });
-      let cachedBasket = queryClient.getQueryData<{ data: Basket } | null>(
-        basketKey
+      return withBasketLock(() =>
+        checkoutClient.basket.updateBasketItem({
+          payload: { ...input, userName },
+        })
       );
-
-      if (!cachedBasket?.data) {
-        try {
-          const response = await checkoutClient.basket.getBasket({
-            params: { userName },
-          });
-          const basketData = response as Basket | undefined;
-          if (basketData) {
-            cachedBasket = { data: basketData };
-            queryClient.setQueryData(basketKey, cachedBasket);
-          }
-        } catch {
-          cachedBasket = null;
-        }
-      }
-
-      return checkoutClient.basket.updateBasketItem({
-        payload: { ...input, userName },
-        currentBasket: cachedBasket?.data ?? null,
-      });
     },
     onMutate: async (input) => {
       const userName = user?.sub;
@@ -244,30 +174,11 @@ export function useRemoveBasketItem() {
           'User must be authenticated to remove items from basket'
         );
       }
-      const basketKey = basketKeys.getBasket.create({ userName });
-      let cachedBasket = queryClient.getQueryData<{ data: Basket } | null>(
-        basketKey
+      return withBasketLock(() =>
+        checkoutClient.basket.removeBasketItems({
+          payload: { ...input, userName },
+        })
       );
-
-      if (!cachedBasket?.data) {
-        try {
-          const response = await checkoutClient.basket.getBasket({
-            params: { userName },
-          });
-          const basketData = response as Basket | undefined;
-          if (basketData) {
-            cachedBasket = { data: basketData };
-            queryClient.setQueryData(basketKey, cachedBasket);
-          }
-        } catch {
-          cachedBasket = null;
-        }
-      }
-
-      return checkoutClient.basket.removeBasketItems({
-        payload: { ...input, userName },
-        currentBasket: cachedBasket?.data ?? null,
-      });
     },
     onMutate: async (input) => {
       const userName = user?.sub;
@@ -346,12 +257,17 @@ export function useCheckout() {
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: async (input: CheckoutInput) => {
+    mutationFn: async ({
+      seenItems,
+      ...payload
+    }: CheckoutInput & { seenItems: BasketItem[] }) => {
       const userName = user?.sub;
       if (!userName) {
         throw new Error('User must be authenticated to checkout');
       }
-      return checkoutClient.basket.checkout(input);
+      return withBasketLock(() =>
+        checkoutClient.basket.checkout({ payload, userName, seenItems })
+      );
     },
     onSuccess: () => {
       const userName = user?.sub;

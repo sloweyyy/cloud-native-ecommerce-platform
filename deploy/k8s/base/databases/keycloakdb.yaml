@@ -29,6 +29,12 @@ metadata:
     app.kubernetes.io/name: keycloakdb
     app.kubernetes.io/instance: eshopping-keycloakdb
     app.kubernetes.io/component: database
+  annotations:
+    # User and group: the image and the files on the volume use its "postgres" user.
+    # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-keycloakdb
   replicas: 1

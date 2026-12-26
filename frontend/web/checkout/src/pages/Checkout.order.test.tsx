@@ -263,10 +263,12 @@ describe('placing an order', () => {
   });
 
   it('does not take an order while the new prices are unknown', async () => {
-    answers.push(() => [409, { code: 'basket-price-changed' }]);
+    answers.push(() => {
+      api.onGet(/GetBasket\/s1$/).reply(500);
+      return [409, { code: 'basket-price-changed' }];
+    });
     await openPage();
     await fillAddress();
-    api.onGet(/GetBasket\/s1$/).reply(500);
     await user.click(button());
 
     expect(
@@ -311,6 +313,8 @@ describe('placing an order', () => {
     [503, { code: 'prices-not-available' }, "We can't check the prices"],
     [429, 'Quota exceeded', 'Please wait a few seconds'],
     [409, {}, 'Your cart has changed'],
+    [400, { code: 'too-many-products' }, 'You can order 50 different products'],
+    [400, { code: 'quantity-not-allowed' }, 'You can order from 1 to 100'],
     [504, {}, "We don't know if your order was placed"],
   ])(
     'explains a %i and lets the customer try again',
@@ -326,6 +330,109 @@ describe('placing an order', () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     }
   );
+
+  it('orders nothing that the customer did not see', async () => {
+    await openPage();
+    await fillAddress();
+    // Another tab adds a product.
+    items = [...items, item('p3', 'Desk', 7)];
+    await user.click(button());
+
+    expect(await screen.findByText('Your cart has changed')).toBeTruthy();
+    expect(screen.getByText(/The total is now \$44\.00\./)).toBeTruthy();
+    expect(orders()).toHaveLength(0);
+
+    await user.click(button());
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(orders()).toHaveLength(1);
+  });
+
+  it('says so when another tab has ordered the cart', async () => {
+    await openPage();
+    await fillAddress();
+    items = [];
+    await user.click(button());
+
+    expect(await screen.findByText('Your cart is empty now')).toBeTruthy();
+    expect(orders()).toHaveLength(0);
+  });
+
+  it('orders nothing when it cannot check the cart', async () => {
+    await openPage();
+    await fillAddress();
+    api.onGet(/GetBasket\/s1$/).reply(500);
+    await user.click(button());
+
+    expect(await screen.findByText("We couldn't check your cart")).toBeTruthy();
+    expect(orders()).toHaveLength(0);
+  });
+
+  it('waits for a save of the store or another tab', async () => {
+    let finishSave: () => void = () => undefined;
+    let last: Promise<unknown> = Promise.resolve();
+    const names: string[] = [];
+    const locks = {
+      request: (name: string, _: unknown, run: () => Promise<unknown>) => {
+        names.push(name);
+        const next = last.then(run);
+        last = next.catch(() => undefined);
+        return next;
+      },
+    };
+    Object.defineProperty(navigator, 'locks', {
+      value: locks,
+      configurable: true,
+    });
+    try {
+      await openPage();
+      await fillAddress();
+      last = new Promise<void>((resolve) => (finishSave = resolve));
+      await user.click(button());
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(orders()).toHaveLength(0);
+
+      finishSave();
+      await waitFor(() => expect(orders()).toHaveLength(1));
+      // The store uses the same name.
+      expect(new Set(names)).toEqual(new Set(['ecommerce:basket']));
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
+  it('saves only products and quantities, on top of the saved cart', async () => {
+    await openPage();
+    items = [...items, item('p3', 'Desk', 7)];
+    await user.click(screen.getByLabelText('Increase quantity of Lamp'));
+
+    await waitFor(() => expect(items[0].quantity).toBe(3));
+    const saves = api.history.post.filter(({ url }) =>
+      /CreateBasket/.test(url ?? '')
+    );
+    expect(saves.map(({ data }) => JSON.parse(data))).toEqual([
+      {
+        UserName: 's1',
+        Items: [
+          { ProductId: LAMP, Quantity: 3 },
+          { ProductId: 'p2', Quantity: 2 },
+          { ProductId: 'p3', Quantity: 2 },
+        ],
+      },
+    ]);
+  });
+
+  it('saves nothing when it cannot load the saved cart', async () => {
+    await openPage();
+    api.onGet(/GetBasket\/s1$/).reply(500);
+    await user.click(screen.getByLabelText('Increase quantity of Lamp'));
+
+    expect(
+      await screen.findByText("We couldn't change your cart")
+    ).toBeTruthy();
+    expect(
+      api.history.post.filter(({ url }) => /CreateBasket/.test(url ?? ''))
+    ).toHaveLength(0);
+  });
 
   it('keeps the quantity from 1 to 100', async () => {
     items[0].quantity = 99;

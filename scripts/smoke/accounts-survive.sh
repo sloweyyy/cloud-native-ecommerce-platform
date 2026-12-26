@@ -19,6 +19,13 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 api() { curl -fsS --max-time 30 --retry 10 --retry-delay 3 --retry-all-errors -H "@$WORK/header" "$@"; }
 order_ids() { api "$GATEWAY_URL/Order/$1" | python3 -c 'import json, sys; print(*sorted(o["id"] for o in json.load(sys.stdin)))'; }
 
+# A port-forward or a new Keycloak needs a moment before it answers.
+wait_for_keycloak() {
+  curl -fsS -o /dev/null --max-time 10 --retry 40 --retry-delay 3 --retry-all-errors \
+    "$KEYCLOAK_URL/realms/ecommerce" 2>/dev/null || fail "Keycloak does not answer at $KEYCLOAK_URL"
+}
+
+wait_for_keycloak
 user="$("$HERE/sign-up.sh" "$WORK/header" "$WORK/account")"
 echo "==> $user signed up"
 
@@ -41,6 +48,7 @@ echo "==> $*"
 "$@"
 
 rm "$WORK/header"
+wait_for_keycloak
 again="$("$HERE/sign-in.sh" "$WORK/header" "$WORK/account")" || fail "the account is lost"
 [[ "$again" == "$user" ]] || fail "the user id changed from $user to $again"
 found="$(order_ids "$again")"

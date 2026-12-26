@@ -68,11 +68,15 @@ services:
       - SERVICES=s3
       - DEBUG=1
       - DATA_DIR=/var/lib/localstack/data
+      - IMAGES_DIR=/product-images
     volumes:
       - localstack-data:/var/lib/localstack
-      - /var/run/docker.sock:/var/run/docker.sock
+      # LocalStack runs it when S3 is ready: it creates the bucket with the product images.
+      - ./scripts/init-localstack-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro
+      - ./assets/product-images:/product-images:ro
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      # Healthy when the script above is done.
+      test: ["CMD-SHELL", "curl -fs http://localhost:4566/_localstack/init/ready | grep -q '\"completed\": true'"]
       interval: 10s
       timeout: 5s
       retries: 10

@@ -48,12 +48,20 @@ export function isSameProduct(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
+/**
+ * A save replaces the whole basket, so a change starts from the saved one.
+ * When that cannot be loaded, this fails and saves nothing.
+ */
+async function loadItems(userName: string): Promise<BasketItem[]> {
+  const basket = await getBasket({ params: { userName } });
+  return (basket as Basket).items;
+}
+
 export async function updateBasketItem(request: {
   payload: UpdateBasketItemInput & { userName: string };
-  currentBasket?: Basket | null;
 }) {
   const { userName, productId, quantity } = request.payload;
-  const items = request.currentBasket?.items ?? [];
+  const items = await loadItems(userName);
   return saveBasket(
     userName,
     items.map((item) =>
@@ -68,10 +76,9 @@ export async function updateBasketItem(request: {
  */
 export async function removeBasketItems(request: {
   payload: RemoveBasketItemInput & { userName: string };
-  currentBasket?: Basket | null;
 }) {
   const { userName, productIds } = request.payload;
-  const items = request.currentBasket?.items ?? [];
+  const items = await loadItems(userName);
   return saveBasket(
     userName,
     items.filter(
@@ -84,18 +91,11 @@ async function saveBasket(
   userName: string,
   items: BasketItem[]
 ): Promise<{ data: Basket } | null> {
-  // An API before the price check in Basket takes names and prices from here.
-  // A newer one reads only ProductId and Quantity.
   const command: AddToCartInput = {
     UserName: userName,
     Items: items.map((item) => ({
-      Quantity: item.quantity,
-      Price: item.price,
-      OriginalPrice: item.originalPrice,
-      DiscountAmount: item.discountAmount,
       ProductId: item.productId,
-      ImageFile: item.imageFile || undefined,
-      ProductName: item.productName,
+      Quantity: item.quantity,
     })),
   };
 
@@ -124,6 +124,38 @@ async function saveBasket(
   return { data: basketData };
 }
 
-export async function checkout(input: CheckoutInput): Promise<void> {
-  await axiosClient.post(API_CONFIG.BASKET.CHECKOUT, input);
+/** This app stopped the checkout. The API did not get an order. */
+export class CheckoutStoppedError extends Error {
+  constructor(
+    readonly code: 'basket-not-loaded' | 'basket-changed' | 'basket-empty'
+  ) {
+    super(code);
+  }
+}
+
+const toComparable = (items: BasketItem[]) =>
+  JSON.stringify(
+    items
+      .map(({ productId, quantity, price }) => [productId, quantity, price])
+      .sort()
+  );
+
+/**
+ * The API orders what it has saved. Another tab or the store can have changed
+ * that, so nothing is ordered unless it is what the customer saw.
+ */
+export async function checkout(request: {
+  payload: CheckoutInput;
+  userName: string;
+  seenItems: BasketItem[];
+}): Promise<void> {
+  const items = await loadItems(request.userName).catch(() => {
+    throw new CheckoutStoppedError('basket-not-loaded');
+  });
+  if (toComparable(items) !== toComparable(request.seenItems)) {
+    throw new CheckoutStoppedError(
+      items.length === 0 ? 'basket-empty' : 'basket-changed'
+    );
+  }
+  await axiosClient.post(API_CONFIG.BASKET.CHECKOUT, request.payload);
 }

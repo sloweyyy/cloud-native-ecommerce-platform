@@ -338,59 +338,6 @@ deploy_apis() {
     log_success "API microservices deployed"
 }
 
-# Function to migrate images to S3
-migrate_images_to_s3() {
-    log_info "Migrating product images to LocalStack S3..."
-    log_warning "Note: Catalog API cold start can take 2-3 minutes. Skipping automatic migration."
-    log_info "You can manually run migration later using:"
-    log_info "  bash scripts/migrate-images-to-localstack.sh"
-
-    log_success "Deployment complete - manual migration available"
-    return 0
-
-    # DISABLED: Automatic migration during deployment
-    # The Catalog API takes too long to cold start (2+ minutes)
-    # Run migration manually after deployment when API is warmed up
-    #
-    # # Wait for catalog service to be ready
-    # log_info "Waiting for Catalog service..."
-    # kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=eshopping-catalog \
-    #     -n default --timeout=300s || log_warning "Catalog pod may not be ready"
-    #
-    # # Port-forward to catalog and localstack
-    # log_info "Setting up port-forwards for migration..."
-    #
-    # # Clean up any existing port-forwards
-    # pkill -f "port-forward svc/eshopping-catalog" 2>/dev/null || true
-    # pkill -f "port-forward svc/localstack" 2>/dev/null || true
-    # sleep 2
-    #
-    # # Start fresh port-forwards
-    # kubectl port-forward svc/eshopping-catalog 8000:80 -n default > /dev/null 2>&1 &
-    # CATALOG_PF_PID=$!
-    # kubectl port-forward svc/localstack 4566:4566 -n default > /dev/null 2>&1 &
-    # LOCALSTACK_PF_PID=$!
-    # sleep 10
-    #
-    # # Verify port-forwards are working
-    # if ! curl -s http://localhost:4566/_localstack/health > /dev/null 2>&1; then
-    #     log_warning "Port-forward to LocalStack not ready, waiting longer..."
-    #     sleep 5
-    # fi
-    #
-    # # Run migration script
-    # if [ -f "scripts/migrate-images-to-localstack.sh" ]; then
-    #     bash scripts/migrate-images-to-localstack.sh http://localhost:8000 http://localhost:4566
-    # else
-    #     log_warning "Migration script not found, products may still have local image paths"
-    # fi
-    #
-    # # Clean up port-forwards
-    # kill $CATALOG_PF_PID $LOCALSTACK_PF_PID 2>/dev/null || true
-    #
-    # log_success "Product images migrated to LocalStack S3"
-}
-
 # Function to deploy monitoring stack
 deploy_monitoring() {
     
@@ -630,7 +577,6 @@ main() {
     deploy_localstack
     wait_for_pods
     deploy_apis
-    migrate_images_to_s3
     deploy_monitoring
     configure_frontend
     setup_port_forwards
