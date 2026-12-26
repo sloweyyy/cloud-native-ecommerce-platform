@@ -71,7 +71,7 @@ These are pragmatic shortcuts, and they are called out on each service page.
 
 ## Service boundaries and data ownership
 
-Each service owns exactly one datastore, chosen for its access pattern. No service reads another service's database. Data that crosses a boundary moves either inside a request (Basket asks Discount for a coupon) or inside an event (Basket hands checkout data to Ordering).
+Each service owns exactly one datastore, chosen for its access pattern. No service reads another service's database. Data that crosses a boundary moves either inside a request (Basket asks Catalog for prices and Discount for coupons) or inside an event (Basket hands checkout data to Ordering).
 
 | Service | Responsibility | Store | Why this store | Access code |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ flowchart LR
 
 ### What crosses a boundary
 
-- **Product identity and price** are copied into the cart. `ShoppingCartItem` stores `ProductId`, `ProductName`, `ImageFile` and `Price` as sent by the client (<Src path="src/Services/Basket/Basket.Core/Entities/ShoppingCartItem.cs" />). Basket does not re-read Catalog, so the price is whatever the client submitted.
+- **Product name, image and price** are copied into the cart. Basket reads them from Catalog when a cart is saved, and compares the prices again at checkout. Values from the client are ignored (<Src path="src/Services/Basket/Basket.Application/Pricing/BasketPricing.cs" />).
 - **Discounts are keyed by product name**, not ID. Basket sends `ProductName` over gRPC, and Discount looks up `Coupon.ProductName` (<Src path="src/Services/Discount/Discount.Infrastructure/Repositories/DiscountRepository.cs" />). Renaming a product in Catalog silently detaches its coupon.
 - **Orders are denormalised snapshots.** `Order` holds the user name, total price, address and payment fields from the checkout event, with no line items (<Src path="src/Services/Ordering/Ordering.Core/Entities/Order.cs" />).
 
@@ -112,8 +112,9 @@ flowchart LR
   client(["Client"]) -- "1: REST via Ocelot" --> gw["Gateway"]
   gw -- "REST" --> bas["Basket"]
   bas -- "2: gRPC, HTTP/2 (sync, in-request)" --> dis["Discount"]
+  bas -- "HTTP (sync, prices)" --> cat["Catalog"]
   bas -. "3: AMQP publish (async)" .-> mq{{"RabbitMQ"}}
-  cat["Catalog"] -. "AMQP publish" .-> mq
+  cat -. "AMQP publish" .-> mq
   mq -. "consume" .-> ord["Ordering"]
   ord -. "publish OrderActivityEvent (to itself)" .-> mq
 ```
@@ -126,9 +127,11 @@ Controllers use URL-segment API versioning (`api/v{version:apiVersion}/[controll
 
 ### 2. gRPC between Basket and Discount (east-west, synchronous)
 
-When a cart is saved, Basket calls `DiscountProtoService.GetDiscount` for each item that does not have a discount yet. The contract is a single `.proto` file owned by Discount (<Src path="src/Services/Discount/Discount.Application/Protos/discount.proto" />). Basket compiles it with `GrpcServices="Client"`, and Discount compiles it with `GrpcServices="Server"`. gRPC fits here because the call is on the request path, internal only, and benefits from a typed, compact contract.
+When a cart is saved and at checkout, Basket calls `DiscountProtoService.GetDiscount` for each product. The contract is a single `.proto` file owned by Discount (<Src path="src/Services/Discount/Discount.Application/Protos/discount.proto" />). Basket compiles it with `GrpcServices="Client"`, and Discount compiles it with `GrpcServices="Server"`. gRPC fits here because the call is on the request path, internal only, and benefits from a typed, compact contract.
 
-Basket degrades gracefully. `DiscountGrpcService` catches `RpcException` and returns a zero-amount coupon, so an unavailable Discount service does not break adding to the cart (<Src path="src/Services/Basket/Basket.Application/GrpcService/DiscountGrpcService.cs" />).
+When a cart is saved, an unavailable Discount service only means that there is no discount (<Src path="src/Services/Basket/Basket.Application/GrpcService/DiscountGrpcService.cs" />). At checkout, it stops the order with 503.
+
+Basket reads prices from Catalog with a plain HTTP call to the public `GetProductById`, directly and not through the gateway. If Catalog does not answer, a cart cannot be saved or ordered. Reading a cart still works. See [Where prices come from](/services/basket/#where-prices-come-from).
 
 ### 3. Integration events over RabbitMQ (asynchronous)
 

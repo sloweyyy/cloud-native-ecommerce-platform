@@ -61,18 +61,18 @@ The Playwright suite is not wired into CI yet.
 
 ## Backend tests
 
-`dotnet test Ecommerce.sln` runs **398 tests** (95 unit, 303 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
+`dotnet test Ecommerce.sln` runs **444 tests** (101 unit, 343 integration), all under <Src path="tests" tree />. They use xUnit, NSubstitute and Shouldly, with shared settings in `tests/Directory.Build.props` and package versions in `Directory.Packages.props`.
 
 | Project | Tests | What it covers |
 |---|---|---|
 | `tests/unit/Common.Mediator.Tests` | 8 | Dispatch, pipeline-behaviour ordering, and a DI regression test with `ValidateScopes = true` |
-| `tests/unit/Common.Api.Tests` | 21 | Exception to RFC 7807 mapping (400 / 404 / 409 / 500), no stack traces outside Development, health endpoints, health requests not traced |
-| `tests/unit/Basket.Application.Tests` | 25 | Discount application, gRPC failure fallback, empty basket for new users, checkout validation |
+| `tests/unit/Common.Api.Tests` | 22 | Exception to RFC 7807 mapping (400 / 404 / 409 / 500, and errors with a code), no stack traces outside Development, health endpoints, health requests not traced |
+| `tests/unit/Basket.Application.Tests` | 30 | Discount application, gRPC failure fallback, empty basket for new users, checkout validation |
 | `tests/unit/Catalog.Application.Tests` | 14 | Not-found handling, paging clamps |
 | `tests/unit/Ordering.Application.Tests` | 27 | Validators, not-found handling in handlers |
 | `tests/integration/Ordering.IntegrationTests` | 16 | Migrations on a fresh and a legacy SQL Server (Testcontainers), dropped card columns, card fields from old clients and messages are ignored, fail-fast startup, readiness, consumer retries and error queue, no personal data in the logs, consumer idempotency via the MassTransit test harness |
 | `tests/integration/Catalog.IntegrationTests` | 4 | Seeding waits for a late MongoDB and fails fast on a wrong password, readiness (Testcontainers) |
-| `tests/integration/Basket.IntegrationTests` | 4 | Checkout with and without card fields, readiness with Redis (Testcontainers) |
+| `tests/integration/Basket.IntegrationTests` | 44 | Prices with a fake Catalog over HTTP: false values, changes, missing answers, two requests at once. Checkout with and without card fields, readiness with Redis (Testcontainers) |
 | `tests/integration/Authentication.IntegrationTests` | 274 | A table of every endpoint and gRPC method for five callers (it finds new ones itself), public reads with bad tokens, gateway forwards the token, has no cache and no route to Discount, Good and bad tokens with a test key, admin and owner rules, missing or unsafe settings stop every service, tokens are not logged, gateway preflight, and a real Keycloak with the local realm file (Testcontainers) |
 | `tests/integration/Discount.IntegrationTests` | 5 | Coupons survive restart, idempotent seeding, concurrent startups, startup waits for a late database (Testcontainers PostgreSQL) |
 
