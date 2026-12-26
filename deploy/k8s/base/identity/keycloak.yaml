@@ -31,6 +31,10 @@ metadata:
     app.kubernetes.io/name: keycloak
     app.kubernetes.io/instance: eshopping-keycloak
     app.kubernetes.io/component: identity
+  annotations:
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-image-pull-policy
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -61,7 +65,7 @@ spec:
         # start-dev builds the server again and writes the result to lib/quarkus.
         - name: copy-build
           image: quay.io/keycloak/keycloak:26.8.4
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           command: ["cp", "-r", "/opt/keycloak/lib/quarkus/.", "/build/"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -83,7 +87,7 @@ spec:
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.8.4
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           args: ["start-dev", "--import-realm"]
           ports:
             - name: http

@@ -29,7 +29,9 @@ metadata:
   annotations:
     # User and group: the image and the files on the volume use its "postgres" user.
     # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
-    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-discountdb
   replicas: 1
@@ -58,7 +60,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:16.16-alpine
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: postgres
               containerPort: 5432

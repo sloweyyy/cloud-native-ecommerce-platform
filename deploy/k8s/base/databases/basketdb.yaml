@@ -29,7 +29,9 @@ metadata:
   annotations:
     # User and group: the image and the files on the volume use its "redis" user.
     # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
-    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-basketdb
   replicas: 1
@@ -58,7 +60,7 @@ spec:
       containers:
         - name: redis
           image: redis:7.2.17-alpine
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           args: ["redis-server", "--appendonly", "yes"]
           ports:
             - name: redis

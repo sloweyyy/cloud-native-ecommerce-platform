@@ -42,6 +42,10 @@ metadata:
     app.kubernetes.io/name: localstack
     app.kubernetes.io/instance: eshopping-localstack
     app.kubernetes.io/component: storage
+  annotations:
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-image-pull-policy
 spec:
   replicas: 1
   selector:
@@ -67,7 +71,7 @@ spec:
       containers:
         - name: localstack
           image: localstack/localstack:3.8.1
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: edge
               containerPort: 4566

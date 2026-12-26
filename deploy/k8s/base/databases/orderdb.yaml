@@ -28,7 +28,9 @@ metadata:
     app.kubernetes.io/component: database
   annotations:
     # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
-    kube-score/ignore: statefulset-has-servicename
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-orderdb
   replicas: 1
@@ -57,7 +59,7 @@ spec:
       containers:
         - name: mssql
           image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: mssql
               containerPort: 1433

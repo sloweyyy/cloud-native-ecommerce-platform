@@ -25,6 +25,10 @@ metadata:
     app.kubernetes.io/name: kibana
     app.kubernetes.io/instance: eshopping-kibana
     app.kubernetes.io/component: logging
+  annotations:
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-image-pull-policy
 spec:
   replicas: 1
   selector:
@@ -50,7 +54,7 @@ spec:
       containers:
         - name: kibana
           image: docker.elastic.co/kibana/kibana:8.19.27
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 5601

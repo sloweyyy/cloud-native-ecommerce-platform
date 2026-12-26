@@ -33,7 +33,9 @@ metadata:
   annotations:
     # User and group: the image and the files on the volume use its "rabbitmq" user.
     # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
-    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-rabbitmq
   replicas: 1
@@ -64,7 +66,7 @@ spec:
         # start when others than the owner can read its cookie.
         - name: cookie
           image: rabbitmq:3.13.7-management-alpine
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           command: ["sh", "-c", "f=/var/lib/rabbitmq/.erlang.cookie; [ ! -f $f ] || chmod 600 $f"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -86,7 +88,7 @@ spec:
       containers:
         - name: rabbitmq
           image: rabbitmq:3.13.7-management-alpine
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: amqp
               containerPort: 5672

@@ -28,7 +28,9 @@ metadata:
   annotations:
     # User and group: the image and the files on the volume use its "elasticsearch" user.
     # serviceName: it cannot change on an existing StatefulSet, and one replica needs no headless Service.
-    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename
+    # Pull policy: the version is exact. With "Always" a crashed container cannot restart while the
+    # registry does not answer or limits the pulls.
+    kube-score/ignore: container-security-context-user-group-id,statefulset-has-servicename,container-image-pull-policy
 spec:
   serviceName: eshopping-elasticsearch
   replicas: 1
@@ -57,7 +59,7 @@ spec:
         # Elasticsearch writes its keystore to the config folder.
         - name: copy-config
           image: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           command: ["cp", "-r", "/usr/share/elasticsearch/config/.", "/config/"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -79,7 +81,7 @@ spec:
       containers:
         - name: elasticsearch
           image: docker.elastic.co/elasticsearch/elasticsearch:8.19.27
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 9200
