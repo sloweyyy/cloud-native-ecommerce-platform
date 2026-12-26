@@ -1,5 +1,5 @@
 # All public traffic enters through the Ocelot API gateway, which owns the
-# route table (ocelot.k8s.json: /Catalog/*, /Basket/*, /Discount/*, /Order/*,
+# route table (ocelot.k8s.json: /Catalog/*, /Basket/*, /Order/*,
 # ...). Routing straight to the backends would bypass the gateway's rate
 # limiting/caching and use paths the backends do not serve, so the mesh
 # ingress forwards everything to eshopping-ocelotapigw.

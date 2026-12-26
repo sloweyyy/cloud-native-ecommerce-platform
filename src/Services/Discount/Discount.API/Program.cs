@@ -48,8 +48,9 @@ builder.Services.AddScoped<IDiscountRepository, DiscountRepository>();
 // Map exceptions to proper gRPC status codes (NotFound, AlreadyExists, InvalidArgument, Internal)
 builder.Services.AddGrpc(options => options.Interceptors.Add<ExceptionInterceptor>());
 
-// Checks the tokens. No call requires sign-in yet.
+// Every call requires sign-in, except the ones with [AllowAnonymous].
 builder.Services.AddApiAuthentication();
+builder.Services.RequireSignInByDefault();
 
 var app = builder.Build();
 app.CheckApiAuthentication();
@@ -73,7 +74,7 @@ app.UseEndpoints(endpoints =>
     endpoints.MapGet("/", async context =>
     {
         await context.Response.WriteAsync("Communication with grpc endpoints must be made through a grpc client");
-    });
+    }).AllowAnonymous();
 });
 
 app.Run();
