@@ -6,8 +6,9 @@ out of sync.
 
 ## Automated updates (Dependabot)
 
-`.github/dependabot.yml` manages four ecosystems on a weekly (Monday) schedule:
-NuGet, npm (`/frontend/web`), Docker, and GitHub Actions.
+`.github/dependabot.yml` manages five ecosystems on a weekly (Monday) schedule:
+NuGet, npm (`/frontend/web`), Docker (the Dockerfiles, `deploy/k8s` and the database and tool charts in `deploy/helm`), Docker
+Compose, and GitHub Actions.
 
 - **Grouping** — non-major bumps are batched into a single `minor-and-patch` PR
   per ecosystem (Docker and GitHub Actions each group into one PR) to cut review
@@ -15,6 +16,24 @@ NuGet, npm (`/frontend/web`), Docker, and GitHub Actions.
 - **Auto-merge** — `.github/workflows/dependabot-auto-merge.yml` auto-approves and
   enables auto-merge for **patch/minor** Dependabot PRs. **Major** bumps are left
   for manual review.
+- **Images of databases and tools** (`deploy/k8s`, `deploy/helm` and Compose) never merge by
+  themselves, because the required checks do not start them. Check
+  `k8s-deployment-test` and the logging stack before you merge.
+
+## Database images
+
+Dependabot does not propose a new **major** of a database. The old data does not
+open with only a new image: PostgreSQL needs a dump or `pg_upgrade`, and MongoDB
+needs one major at a time. Plan the migration first, then change the image by
+hand. MongoDB stays on 7.0 and Redis on 7.2, for the reasons in `dependabot.yml`.
+
+Dependabot cannot read the SQL Server tag (`2022-CU28-GDR1-ubuntu-22.04`). Look for
+a new cumulative update by hand and change `deploy/k8s/base/databases/orderdb.yaml` and
+`deploy/helm/orderdb/values.yaml`. CI fails when a database chart and its manifest differ.
+
+In Compose only Keycloak, Elasticsearch, Kibana and LocalStack have an exact
+version. The other tags move by themselves. Keep the versions in Compose and
+`deploy/k8s` the same.
 
 ## Nx is upgraded manually, not by Dependabot
 

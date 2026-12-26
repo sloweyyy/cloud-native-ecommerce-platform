@@ -10,7 +10,7 @@ import Src from '../../components/Src.astro';
 |---|---|---|
 | Load and performance | k6, in <Src path="tests/load/k6" tree /> | <span class="pill ok">substantial</span> |
 | Frontend unit | Jest via Nx (`nx run-many --target=test`) | <span class="pill partial">5 spec files</span> |
-| Frontend end-to-end | Playwright, in <Src path="frontend/web/e2e" tree /> | <span class="pill ok">5 suites for Module Federation behaviour</span> |
+| Frontend end-to-end | Playwright, in <Src path="frontend/web/e2e" tree /> | <span class="pill ok">4 suites against the production builds, in CI</span> |
 | Backend unit and integration | none yet | <span class="pill gap">being added</span> |
 
 ## Load testing with k6
@@ -51,13 +51,11 @@ In CI, <Src path=".github/workflows/performance-test.yml" /> runs on demand only
 ## Frontend tests
 
 - **Unit (Jest, via Nx):** `host/src/app/app.spec.tsx`, the store's route test and utility tests (`productUtils`, `formatUtils`), and checkout's `formatUtils` test. CI runs `nx affected --target=test --passWithNoTests`, so only projects touched by the PR run.
-- **End to end (Playwright):** <Src path="frontend/web/playwright.config.ts" /> starts the host with `--devRemotes=store,account,checkout` on port 4200 and runs Chromium. The suites cover what is specific to micro-frontends:
-  - `module-federation.spec.ts`: each remote loads dynamically, remotes load in sequence, load errors are handled, and state survives navigation.
-  - `cross-microfrontend.spec.ts`: navigation and shared state across remotes.
-  - `deep-linking.spec.ts` and `browser-history.spec.ts`: URLs inside a remote survive reloads and back/forward.
-  - `error-handling.spec.ts`: an unavailable remote degrades gracefully.
-
-The Playwright suite is not wired into CI yet.
+- **End to end (Playwright):** <Src path="frontend/web/playwright.smoke.config.ts" /> serves the five production builds and runs Chromium. The API and the sign-in provider are mocked. The `frontend-quality` job runs all of them:
+  - `production-build.smoke.ts`: every app loads from its own remote, only the API gets the token, sign-in, and the admin role.
+  - `navigation.smoke.ts`: back and forward across the apps, product links, filters in the address, Buy Now, sign-out, an app that does not load, an unknown address, and an API error.
+  - `checkout.smoke.ts`: keyboard, field errors, a changed price, and a small screen.
+  - `outside-scripts.smoke.ts`: no page loads a script from another host.
 
 ## Backend tests
 

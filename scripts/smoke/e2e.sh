@@ -73,8 +73,8 @@ request() {
   HTTP_CODE="${HTTP_CODE:-000}"
 }
 
-# request_retry_429 METHOD PATH [DATA]: like request, but backs off while the
-# gateway's rate limiter answers 429 (e.g. /Basket/Checkout allows 1 call per 3s).
+# request_retry_429 METHOD PATH [DATA]: like request, but waits and tries again while
+# Basket answers 429. Each customer can check out 3 times at once, then once every 3s.
 request_retry_429() {
   local attempt
   for attempt in 1 2 3 4 5; do
@@ -291,6 +291,24 @@ request GET "/Basket/GetBasket/$USER_NAME"
 expect_status 200
 [[ "$(json "len(d['items'])")" == "0" ]] || fail "basket should be empty after checkout"
 ok "basket emptied"
+
+step "Too many checkouts of one customer get 429, also with another ClientId header"
+# The basket is empty, so an allowed checkout gets 400.
+LIMITED=""
+for attempt in 1 2 3 4 5 6 7 8; do
+  : >"$BODY_FILE"
+  HTTP_CODE="$(curl -sS -o "$BODY_FILE" -w '%{http_code} %header{retry-after}' -X POST --max-time 30 -H "@$AUTH_FILE" \
+    -H 'Content-Type: application/json' -H "ClientId: client-$attempt" -H "X-Forwarded-For: 10.0.0.$attempt" \
+    --data "$(checkout_json "smoke@example.com")" "$GATEWAY_URL/Basket/Checkout" || true)"
+  RETRY_AFTER="${HTTP_CODE#* }"
+  HTTP_CODE="${HTTP_CODE%% *}"
+  if [[ "$HTTP_CODE" == "429" ]]; then LIMITED=1; break; fi
+  expect_status 400
+done
+[[ -n "$LIMITED" ]] || fail "no 429 after 8 checkouts"
+[[ "$(json "d['code']")" == "too-many-requests" ]] || fail "expected the code too-many-requests"
+[[ "$RETRY_AFTER" =~ ^[1-9][0-9]*$ ]] || fail "expected a Retry-After header in seconds, got '$RETRY_AFTER'"
+ok "429 with a code and Retry-After: $RETRY_AFTER"
 
 step "Wait for order in Ordering (up to ${ORDER_TIMEOUT}s)"
 deadline=$((SECONDS + ORDER_TIMEOUT))

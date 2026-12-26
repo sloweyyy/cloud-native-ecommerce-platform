@@ -522,10 +522,10 @@ Controllers/Endpoints → Mediator Pipeline → Commands/Queries
 
 ```bash
 cd frontend/web
+npm run build:prod            # The tests use these builds
 npm run test:e2e              # Run all tests
 npm run test:e2e:ui           # Interactive mode
 npm run test:e2e:debug        # Debug mode
-npm run test:e2e:report       # View report
 ```
 
 Tests cover:

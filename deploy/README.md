@@ -218,7 +218,7 @@ show the error and continue with the old database. Do these steps for each datab
    kubectl exec deploy/eshopping-rabbitmq -- rabbitmqadmin -f raw_json get queue=<name> count=10000 ackmode=ack_requeue_true > <name>.json
 
    # Elasticsearch: only logs. This saves at most 10,000 lines, to read and not to restore.
-   kubectl exec deploy/eshopping-elasticsearch -- curl -fsS 'localhost:9200/ecommerce-logs-*/_search?size=10000' > logs.json
+   kubectl exec deploy/eshopping-elasticsearch -- curl -fsS 'localhost:9200/ecommerce-logs-*,logs-ecommerce-*/_search?size=10000' > logs.json
    ```
 
 4. Look into the files: `ls -l`. An empty file is not a backup.
@@ -353,8 +353,8 @@ to `emptyDir` folders. A database runs as the user of its image, because the fil
 volume belong to that user. Do not change these user IDs: the database then cannot read its data.
 
 Images from a registry have an exact version and `imagePullPolicy: IfNotPresent`. A pod can
-therefore restart on its node while the registry does not answer. Nothing updates these
-versions automatically.
+therefore restart on its node while the registry does not answer. Dependabot
+proposes new versions, and a person merges them.
 
 ### Quick start (kind)
 
