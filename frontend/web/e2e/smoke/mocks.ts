@@ -45,6 +45,17 @@ const responses: [RegExp, unknown][] = [
   [/\/Catalog\/GetAllTypes/, [product.types]],
   [/\/Basket\//, { userName: 'smoke-sub', items: [orderLine] }],
   [/\/Order\//, [order]],
+  // All orders, for admins. The total is higher than this page shows.
+  [
+    /\/Order$/,
+    {
+      items: [order],
+      totalCount: 25,
+      pageIndex: 0,
+      pageSize: 10,
+      totalPages: 3,
+    },
+  ],
   [
     /\/Activity/,
     { items: [], totalCount: 0, pageIndex: 0, pageSize: 10, totalPages: 0 },

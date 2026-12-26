@@ -29,22 +29,24 @@ Scripts:
 
 | Script | Purpose |
 |---|---|
-| <Src path="tests/load/k6/gateway-smoke-test.js" /> | 10 VUs for 30 s through the gateway; p95 below 2 s, errors below 5%. Used by the CI workflow |
+| <Src path="tests/load/k6/gateway-smoke-test.js" /> | 10 VUs for 30 s through the gateway; p95 below 2 s, errors below 5%. Signs in as customer and admin. Used by the CI workflow |
 | <Src path="tests/load/k6/catalog-test.js" />, <Src path="tests/load/k6/basket-test.js" />, <Src path="tests/load/k6/ordering-test.js" />, <Src path="tests/load/k6/discount-test.js" /> | Per-service scenarios |
 | <Src path="tests/load/k6/stress-test.js" />, <Src path="tests/load/k6/spike-test.js" />, <Src path="tests/load/k6/soak-test.js" /> | Profile-driven tests with custom summaries |
-| <Src path="tests/load/k6/workflow-shopping.js" /> | End-to-end journey (browse, view product, add to basket, view basket, checkout, order history) with custom `workflow_duration`, `workflow_success` and `workflow_failed` metrics; p95 workflow below 10 s |
-| <Src path="tests/load/k6/workflow-website.js" /> | The journey as the website performs it |
+| <Src path="tests/load/k6/workflow-shopping.js" /> | End-to-end journey (browse, view product, view basket, order history), read only, with custom `workflow_duration`, `workflow_success` and `workflow_failed` metrics; p95 workflow below 10 s |
+| <Src path="tests/load/k6/workflow-website.js" /> | The journey as the website performs it. The first virtual user also fills the basket and checks out |
 | <Src path="tests/load/k6/verify-failures-test.js" /> | Checks that failures are detected and reported |
 
 Runner scripts (`run-all-tests.sh`, `run-with-gateway.sh`, `smart-port-forward.sh`) handle port-forwarding or targeting a gateway URL. <Src path="tests/load/k6/push-metrics.sh" /> pushes results to a Prometheus Pushgateway for the Grafana k6 dashboard.
 
+The scripts [sign in](/building-blocks/authentication/) with the client `ecommerce-scripts` (<Src path="tests/load/k6/auth.js" />), so they need the local Keycloak. Tokens are renewed during a test, the user name is the `sub` claim, and one 401 or 403 fails the test.
+
 ```bash
 cd tests/load/k6
 k6 run gateway-smoke-test.js                                   # local gateway on :8010
-AWS_GATEWAY_URL=http://<nlb-host> k6 run -e TEST_TYPE=stress stress-test.js
+GATEWAY_URL=http://<host> KEYCLOAK_URL=http://<keycloak> k6 run stress-test.js
 ```
 
-In CI, <Src path=".github/workflows/performance-test.yml" /> runs on demand only. The weekly schedule was removed because the workflow does not yet provision the databases and the Discount service, so scheduled runs only failed. <Src path="docs/dependency-management.md" /> records this decision.
+In CI, <Src path=".github/workflows/performance-test.yml" /> runs on demand only. It starts the databases and Keycloak with Docker Compose, and Catalog, Basket, Ordering and the gateway on the runner. Discount does not run there, because these tests only read baskets. <Src path="docs/dependency-management.md" /> records this decision.
 
 ## Frontend tests
 

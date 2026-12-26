@@ -552,6 +552,7 @@ for p in tests/integration/*/; do dotnet test "$p"; done  # Integration tests on
 
 - Pre-built Postman collections for all services
 - Located in: [tools/postman/](tools/postman/)
+- Run **Sign in as customer** first. It saves a token for five minutes in the collection variables. The addresses are variables too
 
 ## 🔒 Security
 

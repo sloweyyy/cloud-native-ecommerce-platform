@@ -58,11 +58,9 @@ Commit only `package-lock.json`. Verify locally with
 ## Performance tests are on-demand
 
 `.github/workflows/performance-test.yml` (K6) runs via **`workflow_dispatch`
-only** — there is no schedule. The full-stack smoke test needs an environment
-this workflow does not yet provision (the `MONGODB_URL` / `REDIS_URL` /
-`SQLSERVER_URL` connection-string env vars, a SQL Server container for the
-Ordering service, and the Discount service running). Re-add the weekly cron once
-that wiring exists; until then a scheduled run would only fail.
+only** — there is no schedule. It starts the databases and Keycloak with Docker
+Compose and the services on the runner, with the local passwords from
+`.env.example`. It does not start the Discount service.
 
 Run it manually from the **Actions** tab → *Performance Testing (K6)* → *Run
 workflow*, choosing a `test_type` (`smoke`, `stress`, `spike`, or `soak`).

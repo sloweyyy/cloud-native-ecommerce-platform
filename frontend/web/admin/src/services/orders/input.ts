@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { createApiInputFactory } from '../factory/createApiInputFactory';
 
-// Input for list orders by userName
+// One page of all orders. The API counts pages from 0.
 export const ordersParamsInput = createApiInputFactory(
   z.object({
-    userName: z.string().min(1, 'userName is required'),
+    pageIndex: z.number().int().min(0),
+    pageSize: z.number().int().min(1).max(100),
   })
 );
 
@@ -15,25 +16,6 @@ export const orderByIdInput = createApiInputFactory(
   })
 );
 
-// Input for update order operation
-export const updateOrderInput = createApiInputFactory(
-  z.object({
-    id: z.number(),
-    userName: z.string().optional(),
-    totalPrice: z.number().optional(),
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
-    emailAddress: z.string().optional(),
-    addressLine: z.string().optional(),
-    country: z.string().optional(),
-    state: z.string().optional(),
-    zipCode: z.string().optional(),
-    paymentMethod: z.number().optional(),
-  })
-);
-
 // Export inferred types
 export type OrdersParamsInput = z.infer<typeof ordersParamsInput>;
 export type OrderByIdInput = z.infer<typeof orderByIdInput>;
-export type UpdateOrderInput = z.infer<typeof updateOrderInput>;
-

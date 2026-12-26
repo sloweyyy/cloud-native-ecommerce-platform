@@ -7,12 +7,10 @@ import { OrdersParamsInput } from './input';
 const createOrderKeys = createCacheKeyWithScope('_order');
 
 export const ordersKeys = {
-  // Aligned with useGetOrders hook
+  // Without input, the key matches every page.
   all: createCacheSection((input?: OrdersParamsInput) =>
-    createOrderKeys(['orders', input])
+    createOrderKeys(input ? ['orders', input] : ['orders'])
   ),
   // Aligned with useGetOrderById hook
-  detail: createCacheSection((id?: number) =>
-    createOrderKeys(['order', id])
-  ),
+  detail: createCacheSection((id?: number) => createOrderKeys(['order', id])),
 };

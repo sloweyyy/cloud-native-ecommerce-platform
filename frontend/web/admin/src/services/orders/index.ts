@@ -2,11 +2,7 @@
 export type * from './types';
 
 // Export input types (needed by consumers for params)
-export type {
-  OrdersParamsInput,
-  OrderByIdInput,
-  UpdateOrderInput,
-} from './input';
+export type { OrdersParamsInput, OrderByIdInput } from './input';
 
 // Export hooks (primary way to interact with service)
 export * from './hooks';

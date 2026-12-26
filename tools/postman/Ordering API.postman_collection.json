@@ -7,18 +7,170 @@
 	},
 	"item": [
 		{
-			"name": "GetOrderByUserName",
+			"name": "Sign in as customer",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Signed in', () => pm.response.to.have.status(200));",
+							"const { access_token } = pm.response.json();",
+							"pm.collectionVariables.set('token', access_token);",
+							"// The owner of a basket or an order is the \"sub\" claim.",
+							"const claims = access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+							"pm.collectionVariables.set('userName', JSON.parse(atob(claims)).sub);"
+						]
+					}
+				}
+			],
 			"request": {
 				"auth": {
 					"type": "noauth"
 				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
+						{
+							"key": "grant_type",
+							"value": "password",
+							"type": "text"
+						},
+						{
+							"key": "client_id",
+							"value": "ecommerce-scripts",
+							"type": "text"
+						},
+						{
+							"key": "scope",
+							"value": "openid",
+							"type": "text"
+						},
+						{
+							"key": "username",
+							"value": "customer",
+							"type": "text"
+						},
+						{
+							"key": "password",
+							"value": "customer-local-only",
+							"type": "text"
+						}
+					]
+				},
+				"url": {
+					"raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token",
+					"host": [
+						"{{keycloakUrl}}"
+					],
+					"path": [
+						"realms",
+						"ecommerce",
+						"protocol",
+						"openid-connect",
+						"token"
+					]
+				},
+				"description": "Local Keycloak only. Saves the token, which is valid for five minutes."
+			},
+			"response": []
+		},
+		{
+			"name": "Sign in as admin",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Signed in', () => pm.response.to.have.status(200));",
+							"const { access_token } = pm.response.json();",
+							"pm.collectionVariables.set('adminToken', access_token);"
+						]
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
+						{
+							"key": "grant_type",
+							"value": "password",
+							"type": "text"
+						},
+						{
+							"key": "client_id",
+							"value": "ecommerce-scripts",
+							"type": "text"
+						},
+						{
+							"key": "scope",
+							"value": "openid",
+							"type": "text"
+						},
+						{
+							"key": "username",
+							"value": "admin",
+							"type": "text"
+						},
+						{
+							"key": "password",
+							"value": "admin-local-only",
+							"type": "text"
+						}
+					]
+				},
+				"url": {
+					"raw": "{{keycloakUrl}}/realms/ecommerce/protocol/openid-connect/token",
+					"host": [
+						"{{keycloakUrl}}"
+					],
+					"path": [
+						"realms",
+						"ecommerce",
+						"protocol",
+						"openid-connect",
+						"token"
+					]
+				},
+				"description": "Local Keycloak only. Saves the token, which is valid for five minutes."
+			},
+			"response": []
+		},
+		{
+			"name": "GetOrderByUserName",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{token}}",
+							"type": "string"
+						}
+					]
+				},
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "localhost:9003/api/v1/Order/slowey",
-					"host": ["localhost"],
-					"port": "9003",
-					"path": ["api", "v1", "Order", "slowey"]
+					"raw": "{{orderingUrl}}/api/v1/Order/{{userName}}",
+					"host": [
+						"{{orderingUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"Order",
+						"{{userName}}"
+					]
 				}
 			},
 			"response": []
@@ -27,13 +179,20 @@
 			"name": "CreateOrder",
 			"request": {
 				"auth": {
-					"type": "noauth"
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{adminToken}}",
+							"type": "string"
+						}
+					]
 				},
 				"method": "POST",
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n  \"userName\": \"slowey\",\n  \"totalPrice\": 1900,\n  \"firstName\": \"Slowey\",\n  \"lastName\": \"Truong\",\n  \"emailAddress\": \"slowey@eshop.net\",\n  \"addressLine\": \"Bangalore\",\n  \"country\": \"India\",\n  \"state\": \"Karnataka\",\n  \"zipCode\": \"560001\",\n  \"paymentMethod\": 1\n}",
+					"raw": "{\n  \"userName\": \"{{userName}}\",\n  \"totalPrice\": 1900,\n  \"firstName\": \"Slowey\",\n  \"lastName\": \"Truong\",\n  \"emailAddress\": \"slowey@eshop.net\",\n  \"addressLine\": \"Bangalore\",\n  \"country\": \"India\",\n  \"state\": \"Karnataka\",\n  \"zipCode\": \"560001\",\n  \"paymentMethod\": 1\n}",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -41,10 +200,15 @@
 					}
 				},
 				"url": {
-					"raw": "localhost:9003/api/v1/Order/",
-					"host": ["localhost"],
-					"port": "9003",
-					"path": ["api", "v1", "Order", ""]
+					"raw": "{{orderingUrl}}/api/v1/Order",
+					"host": [
+						"{{orderingUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"Order"
+					]
 				}
 			},
 			"response": []
@@ -56,7 +220,7 @@
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n  \"userName\": \"slowey\",\n  \"totalPrice\": 1900,\n  \"firstName\": \"Slowey\",\n  \"lastName\": \"Truong\",\n  \"emailAddress\": \"slowey@eshop.net\",\n  \"addressLine\": \"Bangalore\",\n  \"country\": \"India\",\n  \"state\": \"Karnataka\",\n  \"zipCode\": \"560002\",\n  \"paymentMethod\": 1\n}",
+					"raw": "{\n  \"userName\": \"{{userName}}\",\n  \"totalPrice\": 1900,\n  \"firstName\": \"Slowey\",\n  \"lastName\": \"Truong\",\n  \"emailAddress\": \"slowey@eshop.net\",\n  \"addressLine\": \"Bangalore\",\n  \"country\": \"India\",\n  \"state\": \"Karnataka\",\n  \"zipCode\": \"560002\",\n  \"paymentMethod\": 1\n}",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -64,10 +228,25 @@
 					}
 				},
 				"url": {
-					"raw": "localhost:9003/api/v1/Order/",
-					"host": ["localhost"],
-					"port": "9003",
-					"path": ["api", "v1", "Order", ""]
+					"raw": "{{orderingUrl}}/api/v1/Order",
+					"host": [
+						"{{orderingUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"Order"
+					]
+				},
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{adminToken}}",
+							"type": "string"
+						}
+					]
 				}
 			},
 			"response": []
@@ -78,13 +257,51 @@
 				"method": "DELETE",
 				"header": [],
 				"url": {
-					"raw": "localhost:9003/api/v1/Order/1",
-					"host": ["localhost"],
-					"port": "9003",
-					"path": ["api", "v1", "Order", "1"]
+					"raw": "{{orderingUrl}}/api/v1/Order/1",
+					"host": [
+						"{{orderingUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"Order",
+						"1"
+					]
+				},
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{adminToken}}",
+							"type": "string"
+						}
+					]
 				}
 			},
 			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "orderingUrl",
+			"value": "http://localhost:8003"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "userName",
+			"value": ""
+		},
+		{
+			"key": "token",
+			"value": ""
+		},
+		{
+			"key": "adminToken",
+			"value": ""
 		}
 	]
 }
