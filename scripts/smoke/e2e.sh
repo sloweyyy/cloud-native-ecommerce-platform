@@ -5,13 +5,17 @@
 #   cp .env.example .env            # once; compose needs the DB/RabbitMQ credentials
 #   docker compose up -d --build
 #
+# Signs in as the local customer (scripts/smoke/sign-in.sh) and replaces the basket of that user.
+#
 # Flow: wait for gateway + Catalog -> list products -> get one product -> create a
 # basket (preferring a product with a seeded coupon) -> get basket -> checkout ->
 # poll Ordering until the order shows up. Also checks a few error contracts
-# (404 for unknown product, empty basket for a new user, 400 for invalid checkout).
+# (404 for unknown product, 400 for invalid checkout) and the access rules (401 without a
+# token, 403 for the data of another user).
 #
 # Env:
 #   GATEWAY_URL   gateway base URL            (default http://localhost:8010)
+#   KEYCLOAK_URL  sign-in provider            (default http://localhost:8180)
 #   WAIT_TIMEOUT  seconds to wait for startup (default 300)
 #   ORDER_TIMEOUT seconds to wait for order   (default 90)
 #   COUPON_PRODUCT product name with a seeded Discount coupon
@@ -24,13 +28,14 @@ GATEWAY_URL="${GATEWAY_URL:-http://localhost:8010}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-300}"
 ORDER_TIMEOUT="${ORDER_TIMEOUT:-90}"
 COUPON_PRODUCT="${COUPON_PRODUCT:-ASUS ZenBook 13 OLED Ultrabook}"
-USER_NAME="smoke-$(date +%s)-$$"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 command -v curl >/dev/null || { echo "curl is required" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 2; }
 
 BODY_FILE="$(mktemp)"
-trap 'rm -f "$BODY_FILE"' EXIT
+AUTH_FILE="$(mktemp)"   # Authorization header of the signed-in user; empty before sign-in
+trap 'rm -f "$BODY_FILE" "$AUTH_FILE"' EXIT
 
 STEP=""
 HTTP_CODE=""
@@ -56,6 +61,8 @@ request() {
   local method="$1" path="$2" data="${3:-}"
   local args=(-sS -o "$BODY_FILE" -w '%{http_code}' -X "$method" --max-time 30
     -H 'Accept: application/json')
+  # From a file, so that the token is not in the process list.
+  [[ -s "$AUTH_FILE" ]] && args+=(-H "@$AUTH_FILE")
   [[ -n "$data" ]] && args+=(-H 'Content-Type: application/json' --data "$data")
   : >"$BODY_FILE"
   # curl prints 000 for connection errors; don't let set -e abort on them.
@@ -129,7 +136,29 @@ request GET "/Catalog/GetProductById/not-an-object-id"
 expect_status 404
 ok "404 problem details"
 
-step "New user's basket is empty (not 500)"
+step "Basket and orders need sign-in"
+request GET "/Basket/GetBasket/anyone"
+expect_status 401
+request GET "/Order/anyone"
+expect_status 401
+ok "401 without a token"
+
+step "Sign in as the local customer"
+USER_NAME="$("$SCRIPT_DIR/sign-in.sh" "$AUTH_FILE")" || fail "no token from Keycloak"
+ok "signed in as $USER_NAME"
+
+step "Data of another user is refused"
+request GET "/Basket/GetBasket/anyone"
+expect_status 403
+request GET "/Order/anyone"
+expect_status 403
+request GET "/Activity"
+expect_status 403
+ok "403 for another user and for admin data"
+
+step "Basket without items is empty (not 500)"
+request DELETE "/Basket/DeleteBasket/$USER_NAME"
+expect_status 200
 request GET "/Basket/GetBasket/$USER_NAME"
 expect_status 200
 [[ "$(json "len(d['items'])")" == "0" ]] || fail "expected an empty basket"
@@ -179,6 +208,10 @@ request GET "/Basket/GetBasket/$USER_NAME"
 ok "400 with errors.EmailAddress; basket intact"
 
 step "Checkout"
+# Orders of earlier runs stay, so remember the newest one.
+request GET "/Order/$USER_NAME"
+expect_status 200
+LAST_ORDER="$(json "max([o['id'] for o in d] or [0])")"
 request_retry_429 POST "/Basket/Checkout" "$(checkout_json "smoke@example.com")"
 expect_status 202
 ok "checkout accepted"
@@ -193,12 +226,13 @@ step "Wait for order in Ordering (up to ${ORDER_TIMEOUT}s)"
 deadline=$((SECONDS + ORDER_TIMEOUT))
 while :; do
   request GET "/Order/$USER_NAME"
-  if [[ "$HTTP_CODE" == "200" && "$(json "len(d)")" -ge 1 ]]; then break; fi
+  if [[ "$HTTP_CODE" == "200" && "$(json "sum(o['id'] > $LAST_ORDER for o in d)")" -ge 1 ]]; then break; fi
   (( SECONDS < deadline )) || fail "order for $USER_NAME not found after ${ORDER_TIMEOUT}s (check ordering.api logs: consumer/DB)"
   sleep 3
 done
-ORDER_TOTAL="$(json "d[0]['totalPrice']")"
-[[ "$(json "d[0]['emailAddress']")" == "smoke@example.com" ]] || fail "order has unexpected email"
+NEWEST="max(d, key=lambda o: o['id'])"
+ORDER_TOTAL="$(json "$NEWEST['totalPrice']")"
+[[ "$(json "$NEWEST['emailAddress']")" == "smoke@example.com" ]] || fail "order has unexpected email"
 python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) < 0.01 else 1)" "$ORDER_TOTAL" "$TOTAL" \
   || fail "order total $ORDER_TOTAL does not match basket total $TOTAL"
 ok "order created for $USER_NAME, total $ORDER_TOTAL"
