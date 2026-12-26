@@ -14,17 +14,17 @@ namespace Authentication.IntegrationTests;
 /// <summary>The real Discount with PostgreSQL. The tests share one database.</summary>
 public sealed class DiscountFixture : IAsyncLifetime
 {
-    private readonly PostgresFixture _postgres = new();
+    public PostgresFixture Postgres { get; } = new();
 
     public TestProvider Provider { get; } = new();
     public ServiceHost<DiscountService> Host { get; private set; } = null!;
 
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_postgres.InitializeAsync(), Provider.InitializeAsync());
+        await Task.WhenAll(Postgres.InitializeAsync(), Provider.InitializeAsync());
         Host = new ServiceHost<DiscountService>(Provider, new()
         {
-            ["DatabaseSettings:ConnectionString"] = _postgres.NewDatabaseConnectionString()
+            ["DatabaseSettings:ConnectionString"] = Postgres.NewDatabaseConnectionString()
         });
     }
 
@@ -32,7 +32,7 @@ public sealed class DiscountFixture : IAsyncLifetime
     {
         await Host.DisposeAsync();
         await Provider.DisposeAsync();
-        await _postgres.DisposeAsync();
+        await Postgres.DisposeAsync();
     }
 }
 
@@ -49,7 +49,7 @@ public class DiscountAccessTests(DiscountFixture fixture) : IClassFixture<Discou
         StatusCode.Unimplemented, StatusCode.Unimplemented, StatusCode.Unimplemented];
 
     /// <summary>
-    /// Every endpoint of Discount except the text at "/". A new gRPC method needs a row here.
+    /// Every endpoint of Discount except the text at "/" and the health endpoints. A new gRPC method needs a row here.
     /// The request gets the name and the id of a saved coupon.
     /// </summary>
     private static readonly Dictionary<string, (string Method, Func<string, int, IMessage> Request, StatusCode[] Expected)> Table = new()
@@ -68,7 +68,7 @@ public class DiscountAccessTests(DiscountFixture fixture) : IClassFixture<Discou
 
     [Fact]
     public void Every_gRPC_method_has_a_row_in_the_table() =>
-        fixture.Host.Endpoints().Select(WithoutConstraint).ShouldBe([.. Table.Keys, "GET /"], ignoreOrder: true);
+        fixture.Host.Endpoints().Select(WithoutConstraint).ShouldBe([.. Table.Keys, "GET /", "ANY /health/live", "ANY /health/ready"], ignoreOrder: true);
 
     [Theory]
     [MemberData(nameof(Rows))]
@@ -99,6 +99,32 @@ public class DiscountAccessTests(DiscountFixture fixture) : IClassFixture<Discou
     {
         (await fixture.Host.StatusAsync("GET", "/", null)).ShouldBe(HttpStatusCode.OK);
         (await fixture.Host.StatusAsync("GET", "/api/v1/Discount", null)).ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("/health/live")]
+    [InlineData("/health/ready")]
+    public async Task Health_endpoints_are_public(string path) =>
+        (await fixture.Host.StatusAsync("GET", path, null)).ShouldBe(HttpStatusCode.OK);
+
+    [Fact]
+    public async Task Ready_fails_without_PostgreSQL_and_live_does_not()
+    {
+        // Its own database, because the other tests share theirs.
+        var own = new DiscountFixture();
+        await own.InitializeAsync();
+        try
+        {
+            (await own.Host.StatusAsync("GET", "/health/ready", null)).ShouldBe(HttpStatusCode.OK);
+            await own.Postgres.PauseAsync();
+            (await own.Host.StatusAsync("GET", "/health/ready", null)).ShouldBe(HttpStatusCode.ServiceUnavailable);
+            (await own.Host.StatusAsync("GET", "/health/live", null)).ShouldBe(HttpStatusCode.OK);
+            await own.Postgres.UnpauseAsync();
+        }
+        finally
+        {
+            await own.DisposeAsync();
+        }
     }
 
     /// <summary>"{unimplementedMethod:regex(...)}" becomes "{unimplementedMethod}".</summary>

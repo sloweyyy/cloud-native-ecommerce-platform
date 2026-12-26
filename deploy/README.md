@@ -204,10 +204,13 @@ database.
 | Catalog / Basket / Ordering | `eshopping-<name>` | 80 → `http` (80) | startup + liveness `/health/live`, readiness `/health/ready` |
 | API gateway (Ocelot) | `eshopping-ocelotapigw` | 80 → `http` (80) | same; `ASPNETCORE_ENVIRONMENT=k8s` loads the mounted `ocelot.k8s.json` |
 | Keycloak | `eshopping-keycloak` | 8080 → `http` (8080) | `/health/started`, `/health/live` and `/health/ready` on port 9000 |
-| Discount (gRPC, h2c only) | `eshopping-discount-discount-grpc` | 8080 → `grpc` (8080), `appProtocol: grpc` | TCP (kubelet HTTP probes cannot speak h2c) |
+| Discount (gRPC, h2c only) | `eshopping-discount-discount-grpc` | 8080 → `grpc` (8080), `appProtocol: grpc` | same paths on port 8081 with HTTP/1.1 (kubelet HTTP probes cannot speak h2c); the Service does not expose this port |
 
 The HTTP probes rely on the `/health/live` and `/health/ready` endpoints of the
 services; images built before those endpoints existed never become Ready.
+
+The five service containers run as user 10001 with a read-only root file system. They can
+write only to `/tmp`, an `emptyDir` of at most 512 MiB that is lost with the pod.
 
 ### Quick start (kind)
 
@@ -215,17 +218,18 @@ services; images built before those endpoints existed never become Ready.
 kind create cluster --name eshopping
 
 # Build the images with the names the manifests expect, then side-load them
-docker build -f src/Services/Catalog/Catalog.API/Dockerfile     -t eshop/catalog.api:latest .
-docker build -f src/Services/Basket/Basket.API/Dockerfile       -t eshop/basket.api:latest .
-docker build -f src/Services/Discount/Discount.API/Dockerfile   -t eshop/discount.grpc:latest .
-docker build -f src/Services/Ordering/Ordering.API/Dockerfile   -t eshop/ordering.api:latest .
-docker build -f src/ApiGateways/Ocelot.ApiGateway/Dockerfile    -t eshop/ocelot.apigw:latest .
-kind load docker-image --name eshopping eshop/catalog.api:latest eshop/basket.api:latest \
-  eshop/discount.grpc:latest eshop/ordering.api:latest eshop/ocelot.apigw:latest
+docker build -f src/Services/Catalog/Catalog.API/Dockerfile     -t eshop/catalog.api:local .
+docker build -f src/Services/Basket/Basket.API/Dockerfile       -t eshop/basket.api:local .
+docker build -f src/Services/Discount/Discount.API/Dockerfile   -t eshop/discount.grpc:local .
+docker build -f src/Services/Ordering/Ordering.API/Dockerfile   -t eshop/ordering.api:local .
+docker build -f src/ApiGateways/Ocelot.ApiGateway/Dockerfile    -t eshop/ocelot.apigw:local .
+kind load docker-image --name eshopping eshop/catalog.api:local eshop/basket.api:local \
+  eshop/discount.grpc:local eshop/ordering.api:local eshop/ocelot.apigw:local
 # (minikube: `minikube image load <image>`; Docker Desktop shares local images automatically)
 
 deploy/k8s/deploy-all.sh                                   # overlays/local
 deploy/k8s/deploy-all.sh --with-monitoring --with-management
+deploy/k8s/deploy-all.sh --image-tag "$(git rev-parse HEAD)"  # images with this tag instead of "local"
 deploy/k8s/deploy-all.sh --with-istio                      # needs istioctl
 deploy/k8s/validate-deployment.sh
 deploy/k8s/port-forward.sh                                 # gateway on http://localhost:8010

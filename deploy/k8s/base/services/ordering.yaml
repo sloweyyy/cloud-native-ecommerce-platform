@@ -27,6 +27,9 @@ metadata:
     app.kubernetes.io/name: ordering
     app.kubernetes.io/instance: eshopping-ordering
     app.kubernetes.io/component: api
+  annotations:
+    # The image is built on this machine or in CI and is in no registry, so "Always" cannot work.
+    kube-score/ignore: container-image-pull-policy
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -43,10 +46,10 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        # "app" user of the mcr.microsoft.com/dotnet/aspnet images.
+        # A user that no node has. The service reads /app and writes only to /tmp.
         runAsNonRoot: true
-        runAsUser: 1654
-        runAsGroup: 1654
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
         # The images listen on port 80 as a non-root user. Allow that without
@@ -71,14 +74,18 @@ spec:
                 name: ordering-secrets
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           resources:
             requests:
               cpu: 50m
               memory: 128Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "1"
               memory: 512Mi
+              ephemeral-storage: 1Gi
           # /health/live and /health/ready are provided by the services' health
           # checks (liveness = process up, readiness = dependencies reachable).
           startupProbe:
@@ -102,3 +109,10 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi

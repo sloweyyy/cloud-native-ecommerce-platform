@@ -1,6 +1,7 @@
 using Common.Api;
 using Common.Mediator;
 using Common.Logging;
+using Discount.API.Extensions;
 using Discount.API.Interceptors;
 using Discount.API.Services;
 using Discount.Application.Handlers;
@@ -27,7 +28,7 @@ builder.Services.AddOpenTelemetry()
         tracerProviderBuilder
             .AddSource("Discount.API")
             .SetResourceBuilder(ResourceBuilder.CreateDefault().AddService("Discount.API"))
-            .AddAspNetCoreInstrumentation()
+            .AddAspNetCoreInstrumentation(options => options.Filter = HealthEndpoints.ShouldTrace)
             .AddOtlpExporter(opts =>
             {
                 opts.Endpoint = new Uri(builder.Configuration["Otlp:Endpoint"] ?? "http://jaeger-collector.istio-system:4317");
@@ -52,6 +53,9 @@ builder.Services.AddGrpc(options => options.Interceptors.Add<ExceptionIntercepto
 builder.Services.AddApiAuthentication();
 builder.Services.RequireSignInByDefault();
 
+// Liveness and readiness
+builder.Services.AddDiscountHealthChecks();
+
 var app = builder.Build();
 app.CheckApiAuthentication();
 
@@ -75,6 +79,8 @@ app.UseEndpoints(endpoints =>
     {
         await context.Response.WriteAsync("Communication with grpc endpoints must be made through a grpc client");
     }).AllowAnonymous();
+    // The probes use these on port 8081, because they cannot use HTTP/2.
+    endpoints.MapHealthEndpoints();
 });
 
 app.Run();
