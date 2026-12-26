@@ -1,8 +1,9 @@
-# Keycloak, the default sign-in provider. It runs in development mode with an embedded
-# database, so users and changes are lost when the pod is replaced.
+# Keycloak, the default sign-in provider. It runs in development mode. The accounts and all
+# settings are in PostgreSQL (databases/keycloakdb.yaml).
 #
-# The base has no users and no admin account. The pod does not start until the Secret
-# "keycloak-admin" exists. components/local-sign-in adds one for a laptop and for CI.
+# The base has no users and no passwords. The pod does not start until the Secrets
+# "keycloak-admin" and "keycloakdb-credentials" exist. components/local-sign-in adds them for
+# a laptop and for CI.
 apiVersion: v1
 kind: Service
 metadata:
@@ -87,6 +88,19 @@ spec:
                 secretKeyRef:
                   name: keycloak-admin
                   key: KC_BOOTSTRAP_ADMIN_PASSWORD
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL_HOST
+              value: eshopping-keycloakdb
+            - name: KC_DB_URL_DATABASE
+              value: keycloak
+            - name: KC_DB_USERNAME
+              value: keycloak
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloakdb-credentials
+                  key: POSTGRES_PASSWORD
             # The public address. Tokens always carry it as issuer. Locally it is the
             # port-forward to this service.
             - name: KC_HOSTNAME

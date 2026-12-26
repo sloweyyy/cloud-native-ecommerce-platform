@@ -138,3 +138,23 @@ spec:
       ports:
         - protocol: TCP
           port: 4566
+---
+# PostgreSQL of Keycloak: only Keycloak
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloakdb
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keycloakdb
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - protocol: TCP
+          port: 5432

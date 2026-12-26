@@ -79,7 +79,7 @@ rm customer.header admin.header
 
 An access token is valid for five minutes. The web client `ecommerce-web` uses the authorization code flow with PKCE and returns to `http://localhost:4200/auth/callback`.
 
-The admin console is at `http://localhost:8180`, with `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD` from <Src path=".env.example" />. Changes there are lost when the container is removed. To keep a change, edit the realm file, and then run `docker compose rm -sf keycloak` before the next start.
+The admin console is at `http://localhost:8180`, with `KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD` from <Src path=".env.example" />. Keycloak reads the two values only when its database is new. Changes in the console stay in your database. To give them to everybody, change the realm file too.
 
 In Kubernetes, run <Src path="deploy/k8s/port-forward.sh" />. It opens Keycloak on the same address.
 
@@ -116,7 +116,7 @@ With `true`, Keycloak needs a mail server. Without one, nobody can finish the si
 | `REALM_SMTP_STARTTLS`, `REALM_SMTP_AUTH` | `true` |
 | `REALM_SMTP_USER`, `REALM_SMTP_PASSWORD` | none |
 
-Keycloak reads these values only when it creates the realm. With `components/network-policies`, also allow Keycloak to connect to the mail server.
+Keycloak reads these values only when it creates the realm. Later, change them with step 3 [below](#a-keycloak-that-already-has-the-realm). With `components/network-policies`, also allow Keycloak to connect to the mail server.
 
 **While the check is off:**
 
@@ -129,15 +129,50 @@ Keycloak reads these values only when it creates the realm. With `components/net
 
 ### Where the accounts are
 
-Keycloak runs here with its embedded database. **All new accounts are lost when the container or the pod is replaced**, for example after `docker compose down`. A person who signs up again gets a new `sub`, so the old orders are visible only to an admin. A shared environment needs Keycloak with a real database.
+The accounts are in a PostgreSQL database of their own, `keycloakdb`, on a volume. They stay when the container or the pod of Keycloak or of the database is replaced, also after `docker compose down`. This matters for orders: a person who signs up again gets a new `sub` and does not see the old orders.
+
+| | Embedded database on a volume | PostgreSQL (used here) |
+|---|---|---|
+| Parts | One volume | One more container (about 30 MB of memory), a volume and a password |
+| Hard stop directly after a sign-up | The account was lost in 3 of 3 tests | The account was there in 3 of 3 tests |
+| Upgrade from 26.0.8 to 26.8.4 | Does not start without a fixed database login | Works |
+| Support | Keycloak says that it is not suitable for production | Supported |
+
+<Src path="scripts/smoke/accounts-survive.sh" /> checks it: a customer signs up and orders, a command replaces Keycloak, and the customer signs in again and sees the order. CI runs it in Kubernetes with new pods.
+
+```bash
+scripts/smoke/accounts-survive.sh docker compose up -d --wait --force-recreate keycloakdb keycloak
+```
+
+In the Kubernetes base, the Secret `keycloakdb-credentials` with the key `POSTGRES_PASSWORD` must exist. The base has no default for it. PostgreSQL reads the password only when the volume is new. To change it later, run `ALTER ROLE keycloak PASSWORD ...` in the database too.
+
+**A real environment** needs more than this database: back-ups, TLS, its own public address, and the production mode of Keycloak (`start` in place of `start-dev`). A managed PostgreSQL is a good choice there.
+
+### Start again with an empty Keycloak
+
+This removes all accounts, except the test users in the local realm file. Orders of removed accounts stay in Ordering, but only an admin sees them.
+
+```bash
+# Docker Compose
+docker compose rm -sf keycloak keycloakdb
+docker volume rm "$(docker volume ls -q -f label=com.docker.compose.volume=keycloakdb-data -f label=com.docker.compose.project=<project>)"
+docker compose up -d --wait keycloak
+
+# Kubernetes, local overlay
+kubectl delete -n ecommerce deployment/eshopping-keycloak statefulset/eshopping-keycloakdb pvc/data-eshopping-keycloakdb-0
+kubectl apply -k deploy/k8s/overlays/local
+```
+
+`<project>` is the name of your Compose project, by default the name of the folder. `docker compose ls` shows it.
 
 ### A Keycloak that already has the realm
 
-Keycloak imports the realm file only when the realm does not exist. A change of the file does not change an existing realm.
+Keycloak imports the realm file only when the realm does not exist. A change of the file does not change an existing realm. The log says `Realm 'ecommerce' already exists. Import skipped`.
 
-- **Docker Compose:** `docker compose up -d` replaces the container when its settings in the Compose file changed. When only the realm file changed, run `docker compose rm -sf keycloak` first. Both remove all accounts except the two from the file.
-- **Kubernetes base and overlays:** `kubectl apply -k` replaces the pod, because the name of the ConfigMap changes. This also removes the accounts.
-- **Your own Keycloak with a database, also for Helm:** there is no Helm chart for Keycloak. Run these steps once, in this order. They keep all accounts.
+- **On your machine**, when the accounts do not matter: [start again with an empty Keycloak](#start-again-with-an-empty-keycloak).
+- **Everywhere else**, make the same change in the running Keycloak, in the admin console or with `kcadm.sh`. A pull request that changes the realm file must therefore name the commands. This is also true for `kubectl apply -k`: it starts a new pod, but the realm stays as it was.
+
+A realm from before the sign-up feature needs these steps once, in this order. They keep all accounts. There is no Helm chart for Keycloak, so they are also for a Keycloak of your own.
 
 ```bash
 # In the Keycloak container. It asks for the password of the operator.

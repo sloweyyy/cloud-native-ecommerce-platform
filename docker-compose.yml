@@ -18,6 +18,9 @@ services:
   pgadmin:
     image: dpage/pgadmin4
 
+  keycloakdb:
+    image: postgres:16-alpine
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
 
@@ -89,6 +92,7 @@ volumes:
  elasticsearch-data:
  orderdb-data:
  localstack-data:
+ keycloakdb-data:
 
 
 
