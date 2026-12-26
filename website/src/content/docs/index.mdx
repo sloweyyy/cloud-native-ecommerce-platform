@@ -77,7 +77,7 @@ The [architecture page](/architecture/) covers service boundaries, data ownershi
 | Validation | FluentValidation 12.2 (Ordering) | <Src path="src/Services/Ordering/Ordering.Application/Validators" tree /> |
 | Messaging | MassTransit 8.5 on RabbitMQ 3 | <Src path="src/BuildingBlocks/EventBus.Messages" tree /> |
 | Sync RPC | gRPC (`Grpc.AspNetCore` 2.83), protobuf contract | <Src path="src/Services/Discount/Discount.Application/Protos/discount.proto" /> |
-| Gateway | Ocelot 24.0 | <Src path="src/ApiGateways/Ocelot.ApiGateway" tree /> |
+| Gateway | Ocelot 25.0 | <Src path="src/ApiGateways/Ocelot.ApiGateway" tree /> |
 | Data | MongoDB.Driver 3.12, StackExchange.Redis cache, Npgsql 10 + Dapper, EF Core 10 (SQL Server) | service `Infrastructure` projects |
 | Object storage | AWSSDK.S3, with LocalStack for local development | <Src path="src/Services/Catalog/Catalog.Infrastructure/Services/S3ImageStorageService.cs" /> |
 | Logging | Serilog 8 with Console and Elasticsearch sinks | <Src path="src/BuildingBlocks/Common.Logging/Logging.cs" /> |

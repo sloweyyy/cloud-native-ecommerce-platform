@@ -71,10 +71,11 @@
     <!-- Pin to override 10.0.2, which JwtBearer brings (GHSA-jhxf-6qff-p2jg, high). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
-    <!-- API gateway. Stay on 24.0.x. Ocelot 24.1.0 has a new rate limiter that returns
-         503 when a request has no client ID header. No route uses a limit now, so an
-         update is possible after a test of all routes. -->
-    <PackageVersion Include="Ocelot" Version="24.0.1" />
+    <!-- API gateway. From 24.1.0 on, a route with a rate limit returns 503 when a request has
+         no client ID header. No route has one: Basket limits the checkouts. -->
+    <PackageVersion Include="Ocelot" Version="25.0.3" />
+    <!-- Pin to override 10.0.15, which Ocelot brings (GHSA-ffhp-5cmr-mj35, high). -->
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
 
     <!-- Observability. 1.15.3 fixes 3 moderate CVEs reported against 1.15.0:
          GHSA-4625-4j76-fww9, GHSA-mr8r-92fq-pj8p, GHSA-q834-8qmm-v933. -->

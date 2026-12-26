@@ -25,10 +25,6 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # Ocelot 24.1.0 returns 503 on rate-limited routes when the client ID header
-      # is missing. No frontend sends that header, so checkout would break.
-      - dependency-name: "Ocelot"
-        versions: [">=24.1.0"]
       # Ignore major version updates for stability
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

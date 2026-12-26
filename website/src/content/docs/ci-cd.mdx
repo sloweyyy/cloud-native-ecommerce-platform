@@ -72,7 +72,7 @@ Path filtering keeps PRs fast. A frontend-only change skips the .NET build, and 
 
 | Ecosystem | Directory | Grouping | Ignored |
 |---|---|---|---|
-| NuGet | `/` (central `Directory.Packages.props`) | `dotnet-minor-and-patch` | `Ocelot` >= 24.1.0, semver-major |
+| NuGet | `/` (central `Directory.Packages.props`) | `dotnet-minor-and-patch` | semver-major |
 | npm | `/frontend/web` | `minor-and-patch` | `nx`, `@nx/*`, `@nrwl/*`, semver-major |
 | Docker | `/src/Services/*/*.API`, `/src/ApiGateways/*` | `docker-images` | semver-major |
 | Docker | `/deploy/k8s/base/*`, `/deploy/k8s/components/*`, `/deploy/k8s/addons/*` | `platform-images` | semver-major, minor of `mongo` and `redis` |
