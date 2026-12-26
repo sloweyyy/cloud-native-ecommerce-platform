@@ -26,16 +26,23 @@ serviceAccount:
 podAnnotations:
   sidecar.istio.io/inject: "true"
 
-podSecurityContext: {}
-  # fsGroup: 2000
+# Same settings as deploy/k8s/base.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+  # The image listens on port 80 without root.
+  sysctls:
+    - name: net.ipv4.ip_unprivileged_port_start
+      value: "0"
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# readOnlyRootFilesystem is not set: it needs a volume at /tmp, and the chart has no field for it.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
 
 service:
   type: LoadBalancer
@@ -78,17 +85,15 @@ ingress:
   #    hosts:
   #      - chart-example.local
 
-resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+resources:
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+    ephemeral-storage: 1Gi
+  requests:
+    cpu: 50m
+    memory: 128Mi
+    ephemeral-storage: 100Mi
 
 # Same paths and times as deploy/k8s/base. The startup probe allows 180 seconds.
 # Live: the process runs. Ready: the service can serve requests.

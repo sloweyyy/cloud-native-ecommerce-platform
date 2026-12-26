@@ -8,13 +8,15 @@
 #                        if Istio is not present yet). Only with --overlay local.
 #   --with-monitoring    also apply addons/monitoring (Prometheus + Grafana)
 #   --with-management    also apply addons/management (pgAdmin + Portainer)
+#   --image-tag <tag>    tag of the five eshop/<service> images (default: local).
+#                        A new tag for each build also restarts the pods.
 #   --timeout <dur>      per-workload rollout timeout (default 600s)
 #   --no-wait            apply only, do not wait for rollouts
 #   -h | --help
 #
-# Images: the manifests reference eshop/<service>:latest with
+# Images: the manifests reference eshop/<service>:local with
 # imagePullPolicy IfNotPresent. Build them and load them into your cluster
-# first (see deploy/README.md), e.g. `kind load docker-image eshop/catalog.api:latest`.
+# first (see deploy/README.md), e.g. `kind load docker-image eshop/catalog.api:local`.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,6 +26,7 @@ OVERLAY=local
 WITH_ISTIO=false
 WITH_MONITORING=false
 WITH_MANAGEMENT=false
+IMAGE_TAG=local
 TIMEOUT=600s
 WAIT=true
 
@@ -35,12 +38,15 @@ while [[ $# -gt 0 ]]; do
     --with-istio) WITH_ISTIO=true; shift ;;
     --with-monitoring) WITH_MONITORING=true; shift ;;
     --with-management) WITH_MANAGEMENT=true; shift ;;
+    --image-tag) IMAGE_TAG="$2"; shift 2 ;;
     --timeout) TIMEOUT="$2"; shift 2 ;;
     --no-wait) WAIT=false; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+[[ "${IMAGE_TAG}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || { echo "Not a valid image tag: ${IMAGE_TAG}" >&2; exit 2; }
 
 log() { printf '\n==> %s\n' "$*"; }
 
@@ -65,7 +71,9 @@ if [[ "${WITH_ISTIO}" == "true" ]]; then
 fi
 
 log "Applying ${target}"
-kubectl apply -k "${SCRIPT_DIR}/${target}"
+kubectl kustomize "${SCRIPT_DIR}/${target}" |
+  sed -E "s#(image: eshop/[a-z.]+):local\$#\1:${IMAGE_TAG}#" |
+  kubectl apply -f -
 
 if [[ "${WITH_ISTIO}" == "true" ]]; then
   log "Applying Istio gateway, routes and tracing (deploy/istio)"

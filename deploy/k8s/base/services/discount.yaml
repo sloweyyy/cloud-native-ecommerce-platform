@@ -31,6 +31,9 @@ metadata:
     app.kubernetes.io/name: discount
     app.kubernetes.io/instance: eshopping-discount
     app.kubernetes.io/component: api
+  annotations:
+    # The image is built on this machine or in CI and is in no registry, so "Always" cannot work.
+    kube-score/ignore: container-image-pull-policy
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -47,10 +50,10 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        # "app" user of the mcr.microsoft.com/dotnet/aspnet images.
+        # A user that no node has. The service reads /app and writes only to /tmp.
         runAsNonRoot: true
-        runAsUser: 1654
-        runAsGroup: 1654
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -61,6 +64,9 @@ spec:
             - name: grpc
               containerPort: 8080
               protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
           envFrom:
             - configMapRef:
                 name: authentication-config
@@ -70,31 +76,46 @@ spec:
                 name: discount-secrets
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           resources:
             requests:
               cpu: 50m
               memory: 128Mi
+              ephemeral-storage: 100Mi
             limits:
+              cpu: "1"
               memory: 512Mi
-          # Kestrel serves ONLY cleartext HTTP/2 (h2c) on 8080
-          # (src/Services/Discount/Discount.API/appsettings.json), and kubelet HTTP
-          # probes speak HTTP/1.1, so /health/* cannot be probed on this port.
-          # Use TCP until the service exposes an HTTP/1.1 health port or the
-          # grpc.health.v1 service (then switch to httpGet or `grpc:` probes).
+              ephemeral-storage: 1Gi
+          # gRPC needs HTTP/2, which the probes cannot use. Discount serves the health
+          # endpoints a second time with HTTP/1.1 on this port (src/Services/Discount/
+          # Discount.API/appsettings.json). Ready means that PostgreSQL answers.
           startupProbe:
-            tcpSocket:
-              port: grpc
+            httpGet:
+              path: /health/live
+              port: health
             periodSeconds: 5
+            timeoutSeconds: 3
             failureThreshold: 36
           livenessProbe:
-            tcpSocket:
-              port: grpc
+            httpGet:
+              path: /health/live
+              port: health
             periodSeconds: 15
+            timeoutSeconds: 3
             failureThreshold: 3
           readinessProbe:
-            tcpSocket:
-              port: grpc
+            httpGet:
+              path: /health/ready
+              port: health
             periodSeconds: 10
+            timeoutSeconds: 3
             failureThreshold: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi

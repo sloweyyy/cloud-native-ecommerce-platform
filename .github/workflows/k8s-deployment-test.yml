@@ -15,6 +15,7 @@ env:
   IMAGE_NAME: ${{ github.repository }}
   # Set in deploy/k8s/base/kustomization.yaml
   NAMESPACE: ecommerce
+  IMAGE_TAG: ${{ github.sha }}
 
 jobs:
   k8s-deployment-test:
@@ -52,18 +53,18 @@ jobs:
           echo "🔨 Building Docker images for testing..."
           
           # Build all service images
-          docker build -f src/Services/Catalog/Catalog.API/Dockerfile -t eshop/catalog.api:latest .
-          docker build -f src/Services/Basket/Basket.API/Dockerfile -t eshop/basket.api:latest .
-          docker build -f src/Services/Discount/Discount.API/Dockerfile -t eshop/discount.grpc:latest .
-          docker build -f src/Services/Ordering/Ordering.API/Dockerfile -t eshop/ordering.api:latest .
-          docker build -f src/ApiGateways/Ocelot.ApiGateway/Dockerfile -t eshop/ocelot.apigw:latest .
+          docker build -f src/Services/Catalog/Catalog.API/Dockerfile -t eshop/catalog.api:$IMAGE_TAG .
+          docker build -f src/Services/Basket/Basket.API/Dockerfile -t eshop/basket.api:$IMAGE_TAG .
+          docker build -f src/Services/Discount/Discount.API/Dockerfile -t eshop/discount.grpc:$IMAGE_TAG .
+          docker build -f src/Services/Ordering/Ordering.API/Dockerfile -t eshop/ordering.api:$IMAGE_TAG .
+          docker build -f src/ApiGateways/Ocelot.ApiGateway/Dockerfile -t eshop/ocelot.apigw:$IMAGE_TAG .
           
           # Load images into Minikube
-          minikube image load eshop/catalog.api:latest
-          minikube image load eshop/basket.api:latest
-          minikube image load eshop/discount.grpc:latest
-          minikube image load eshop/ordering.api:latest
-          minikube image load eshop/ocelot.apigw:latest
+          minikube image load eshop/catalog.api:$IMAGE_TAG
+          minikube image load eshop/basket.api:$IMAGE_TAG
+          minikube image load eshop/discount.grpc:$IMAGE_TAG
+          minikube image load eshop/ordering.api:$IMAGE_TAG
+          minikube image load eshop/ocelot.apigw:$IMAGE_TAG
           
           echo "✅ All images built and loaded into Minikube"
 
@@ -76,7 +77,7 @@ jobs:
           chmod +x *.sh
 
           # Deploy the platform
-          ./deploy-all.sh
+          ./deploy-all.sh --image-tag "$IMAGE_TAG"
 
           echo "✅ Deployment completed"
 
@@ -110,6 +111,16 @@ jobs:
           echo "🔍 Validating deployment..."
           ./deploy/k8s/validate-deployment.sh --namespace "$NAMESPACE"
           echo "✅ Validation completed"
+
+      - name: Check the file system and the user of the services
+        run: |
+          for name in catalog basket discount ordering ocelotapigw; do
+            echo "--- $name"
+            kubectl exec -n "$NAMESPACE" "deploy/eshopping-$name" -- sh -ec '
+              id
+              touch /tmp/write-test && rm /tmp/write-test
+              if touch /app/write-test 2>/dev/null; then echo "/app is writable"; exit 1; fi'
+          done
 
       - name: Test service connectivity
         run: |

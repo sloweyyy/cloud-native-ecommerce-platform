@@ -27,16 +27,23 @@ serviceAccount:
 podAnnotations:
   sidecar.istio.io/inject: "false"
 
-podSecurityContext: {}
-  # fsGroup: 2000
+# Same settings as deploy/k8s/base.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+  # The image listens on port 80 without root.
+  sysctls:
+    - name: net.ipv4.ip_unprivileged_port_start
+      value: "0"
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# readOnlyRootFilesystem is not set: it needs a volume at /tmp, and the chart has no field for it.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
 
 service:
   type: ClusterIP
@@ -62,9 +69,11 @@ resources:
   limits:
     cpu: 100m
     memory: 128Mi
+    ephemeral-storage: 1Gi
   requests:
     cpu: 100m
     memory: 128Mi
+    ephemeral-storage: 100Mi
 
 # Same paths and times as deploy/k8s/base. The startup probe allows 180 seconds.
 # Live: the process runs. Ready: the service can serve requests.
