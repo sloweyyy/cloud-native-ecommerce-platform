@@ -50,7 +50,9 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 
 | Gap | Evidence |
 |---|---|
-| Test gates are soft in CI | 273 backend tests exist, but the CI integration job is still `continue-on-error` |
+| Backend coverage is below its minimum | About 39% of lines, minimum 60%. CI shows a warning and does not block on it |
+| kube-score findings do not block | The manifests have critical findings, for example no read-only root file system. CI shows a warning with the list |
+| The Terraform plan cannot run on PRs | The repository has no AWS credentials for the `plan` job, so the job fails |
 | Security scans and CD smoke test never block | `exit-code: 0`, `fail-build: false`, smoke test exits 0 when the LB is not ready |
 | Two IaC paths that disagree | Terraform provisions managed data stores; CD deploys in-cluster databases with Helm; resource names differ |
 | Terraform state is local | Backend block commented out in <Src path="deploy/terraform/backend.tf" /> |

@@ -124,10 +124,13 @@ jobs:
 
       - name: Terraform plan
         id: plan
+        # This shell sets pipefail. Without it, tee hides a failed plan.
+        shell: bash
         run: terraform -chdir=${{ env.TF_DIR }} plan -no-color -input=false 2>&1 | tee plan_output.txt
-        continue-on-error: true
 
+      # Also runs when the plan failed, so that the PR shows the error.
       - name: Comment plan on PR
+        if: ${{ !cancelled() && (steps.plan.outcome == 'success' || steps.plan.outcome == 'failure') }}
         uses: actions/github-script@v9
         with:
           script: |
@@ -180,7 +183,3 @@ jobs:
                 body,
               });
             }
-
-      - name: Fail if plan failed
-        if: steps.plan.outcome == 'failure'
-        run: exit 1
