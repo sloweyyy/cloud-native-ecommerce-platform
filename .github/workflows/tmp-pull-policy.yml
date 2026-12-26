@@ -18,29 +18,30 @@ jobs:
       - uses: actions/checkout@v7
       - run: |
           kind create cluster --wait 120s
-          echo "FROM $R" | docker build -q --provenance=false -t $R -t $O -
-          kind load docker-image $R $O
+          echo "FROM $R" | docker build -q --provenance=false -t $R -
+          printf 'FROM busybox:1.36\nRUN echo own > /own\nCMD ["sleep","3600"]\n' | docker build -q --provenance=false -t $O -
+          kind load docker-image $R; kind load docker-image $O
+          docker exec kind-control-plane crictl images | grep -E 'redis|fake'
           kubectl create ns ecommerce
           kubectl create deployment own -n ecommerce --image=$O --dry-run=client -o yaml | sed 's/resources: {}/imagePullPolicy: IfNotPresent/' | kubectl apply -f -
+          kubectl get deployment own -n ecommerce -o jsonpath='{.spec.template.spec.containers[0].imagePullPolicy}{"\n"}'
           kubectl apply -n ecommerce -f deploy/k8s/base/databases/basketdb.yaml
       - name: Registry reachable
         run: |
-          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=120s
-          kubectl rollout status -n ecommerce deployment/own --timeout=60s
-      - name: Registry blocked, new pods
+          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=120s && echo "RESULT online, Always: starts"
+          kubectl rollout status -n ecommerce deployment/own --timeout=60s && echo "RESULT online, own: starts"
+          docker exec kind-control-plane crictl images | grep -E 'redis|fake'
+      - name: Registry blocked
         run: |
           docker exec kind-control-plane sh -c 'for h in registry-1.docker.io auth.docker.io docker.io; do echo "127.0.0.1 $h" >> /etc/hosts; done'
+          sleep 15
+          if docker exec kind-control-plane crictl pull docker.io/library/busybox:1.35 > /dev/null 2>&1; then echo "the block does not work"; exit 1; fi
+          kubectl exec -n ecommerce eshopping-basketdb-0 -- redis-cli shutdown nosave || true
+          sleep 45; kubectl get pods -n ecommerce | sed 's/^/RESULT offline, container restart: /'
           kubectl delete pod -n ecommerce --all
-          sleep 45
-          kubectl get pods -n ecommerce
-          kubectl get events -n ecommerce --sort-by=.lastTimestamp | tail -12
-          kubectl rollout status -n ecommerce deployment/own --timeout=20s && echo "RESULT own image: starts"
-          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=20s && echo "RESULT Always: starts" || echo "RESULT Always: does not start"
-      - name: Registry blocked, container restart in the same pod
+          sleep 45; kubectl get pods -n ecommerce | sed 's/^/RESULT offline, new pod: /'
+          kubectl get events -n ecommerce --sort-by=.lastTimestamp | grep -iE 'pull' | tail -8 | cut -c1-260
+      - name: Registry reachable again
         run: |
           docker exec kind-control-plane sh -c 'sed "/docker.io/d" /etc/hosts > /tmp/h; cat /tmp/h > /etc/hosts'
-          kubectl delete pod -n ecommerce eshopping-basketdb-0
-          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=120s
-          docker exec kind-control-plane sh -c 'for h in registry-1.docker.io auth.docker.io; do echo "127.0.0.1 $h" >> /etc/hosts; done'
-          kubectl exec -n ecommerce eshopping-basketdb-0 -- redis-cli shutdown nosave || true
-          sleep 45; kubectl get pods -n ecommerce
+          kubectl rollout status -n ecommerce statefulset/eshopping-basketdb --timeout=360s && echo "RESULT online again, Always: starts"
