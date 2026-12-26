@@ -79,6 +79,8 @@ Resources:
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy
         - arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
+        # The EBS CSI driver creates the volumes of the databases with this role.
+        - arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy
         - arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy
       Tags:
         - Key: Name

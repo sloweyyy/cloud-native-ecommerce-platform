@@ -98,7 +98,7 @@ The templates are modular and driven end to end by <Src path="scripts/deploy/dep
 | <Src path="deploy/aws/cloudformation/s3-bucket.yaml" /> | Product-image bucket and bucket policy |
 | <Src path="deploy/aws/cloudformation/alb-ingress.yaml" /> | ALB, target group, listener (referenced but commented out in the deploy script) |
 
-The script's flow: create or update the VPC, S3 and EKS stacks; install the EBS CSI driver add-on with an IRSA role (the database charts need persistent volumes); build and push images to ECR; `helm upgrade --install` the database, service and gateway charts; then install the community Prometheus, Grafana and Pushgateway charts for monitoring and k6 metrics. <Src path="scripts/cleanup/cleanup-aws.sh" /> tears everything down.
+The script's flow: create or update the VPC, S3 and EKS stacks; install the EBS CSI driver add-on, which uses the role of the nodes (the database charts need persistent volumes); build and push images to ECR; `helm upgrade --install` the database, service and gateway charts; then install the community Prometheus, Grafana and Pushgateway charts for monitoring and k6 metrics. <Src path="scripts/cleanup/cleanup-aws.sh" /> tears everything down.
 
 ```mermaid
 sequenceDiagram
@@ -111,7 +111,7 @@ sequenceDiagram
   Dev->>CFN: deploy vpc.yaml
   Dev->>CFN: deploy s3-bucket.yaml
   Dev->>CFN: deploy eks-cluster.yaml
-  Dev->>EKS: install aws-ebs-csi-driver add-on + IRSA role
+  Dev->>EKS: install aws-ebs-csi-driver add-on
   Dev->>ECR: docker build + push (5 images)
   Dev->>Helm: upgrade --install DB charts, then API charts, then gateway
   Dev->>Helm: install Prometheus, Grafana, Pushgateway

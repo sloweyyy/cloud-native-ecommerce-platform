@@ -410,9 +410,11 @@ for db in "${DATABASES[@]}"; do
         "./${db}" \
         -n "${NAMESPACE}" \
         --set image.registry="${ECR_REGISTRY}" \
+        --set persistence.storageClass=gp2 \
         --wait \
-        --timeout 300s &>/dev/null || log_warning "    ${db} deployment may need manual check"
-    log_success "    ${db} deployed"
+        --timeout 300s >/dev/null \
+        && log_success "    ${db} deployed" \
+        || log_warning "    ${db} was not deployed, see the message above"
 done
 
 log_success "Databases deployed"

@@ -87,6 +87,7 @@ main() {
     echo ""
 
     log_success "Helm charts uninstallation completed!"
+    log_warning "The volumes of the databases stay, with their data. To see them: kubectl get pvc. To delete them, see deploy/README.md"
     echo ""
     log_info "Remaining releases:"
     helm list

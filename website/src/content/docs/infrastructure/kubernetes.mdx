@@ -49,12 +49,18 @@ Each service, datastore and tool has its own chart. Every chart has the standard
 | <Src path="deploy/helm/discount" tree /> | API | Service named `eshopping-discount-discount-grpc`, port 8080 |
 | <Src path="deploy/helm/ordering" tree /> | API | |
 | <Src path="deploy/helm/ocelotapigw" tree /> | Gateway | `ASPNETCORE_ENVIRONMENT=k8s`, `Service` type `LoadBalancer` with the AWS NLB annotation |
-| `catalogdb`, `basketdb`, `discountdb`, `orderdb` | Datastores | In-cluster MongoDB, Redis, PostgreSQL, SQL Server |
-| `rabbitmq`, `elasticsearch`, `kibana` | Infra | |
+| `catalogdb`, `basketdb`, `discountdb`, `orderdb` | Datastores | In-cluster MongoDB, Redis, PostgreSQL, SQL Server, each with a persistent volume |
+| `rabbitmq`, `elasticsearch`, `kibana` | Infra | RabbitMQ and Elasticsearch have a persistent volume |
 | `localstack`, `pgadmin`, `portainer` | Dev tooling | |
 | <Src path="deploy/helm/prometheus/prometheus-values.yaml" /> | Values only | For the community Prometheus chart |
 
-The four API charts need `authentication.authority`, the address of the [sign-in provider](/building-blocks/authentication/). There is no chart for Keycloak. A Keycloak of your own needs [the settings for new accounts](/building-blocks/authentication/#a-keycloak-that-already-has-the-realm).
+The four API charts need `authentication.authority`, the address of the [sign-in provider](/building-blocks/authentication/). There is no chart for Keycloak: only the raw manifests run it. A Keycloak of your own needs [the settings for new accounts](/building-blocks/authentication/#a-keycloak-that-already-has-the-realm).
+
+The six charts `catalogdb`, `basketdb`, `discountdb`, `orderdb`, `rabbitmq` and `elasticsearch` run one StatefulSet with a persistent volume, with the same image, user, security settings, probes and resources as the raw manifests. CI compares both. `persistence.size` and `persistence.storageClass` set the volume.
+
+<Aside type="caution" title="Volumes and old releases">
+`helm uninstall` keeps the volume, and a new install uses its data again. A release from a chart before version 1.0.0 has no volume: `helm upgrade` stops until you have saved the data and deleted the old Deployment. The commands are in <Src path="deploy/README.md" />.
+</Aside>
 
 Configuration reaches the pods through a per-chart ConfigMap. `values.yaml` lists which keys become environment variables, for example `DatabaseSettings__ConnectionString` and `EventBusSettings__HostAddress`. Images default to `repository: catalogapi, tag: latest`. The CD workflow overrides `image.registry` with the ECR registry.
 
@@ -78,7 +84,7 @@ flowchart LR
 
 The `deploy-to-eks` job in <Src path=".github/workflows/cd.yml" /> runs, in order:
 
-1. `helm upgrade --install eshopping-{catalogdb,basketdb,discountdb,orderdb,rabbitmq}` with `--wait`.
+1. `helm upgrade --install eshopping-{catalogdb,basketdb,discountdb,orderdb,rabbitmq}` with `--wait` and the storage class `gp2`.
 2. `helm upgrade --install eshopping-{catalog,basket,discount,ordering}`. Catalog additionally gets `env.USE_LOCALSTACK='false'` and an empty `AWS__S3__ServiceUrl`, so it talks to real S3.
 3. `helm upgrade --install eshopping-ocelotapigw`.
 4. `kubectl wait` for all Deployments, then <Src path="scripts/migrate-products-to-aws-s3.sh" /> rewrites product image URLs of older databases to the AWS bucket. New databases hold only keys, so it finds nothing to do.

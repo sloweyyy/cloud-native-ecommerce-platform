@@ -559,7 +559,7 @@ install_ebs_csi_driver() {
     done
 
     log_info "EBS CSI driver addon installation complete"
-    log_warning "Skipping IRSA setup for EBS CSI - not required for this deployment"
+    log_info "The driver uses the role of the nodes, which has AmazonEBSCSIDriverPolicy (eks-cluster.yaml)"
 }
 
 # ==================== Deploy Databases ====================
@@ -582,6 +582,7 @@ deploy_databases() {
             log_info "Deploying ${chart}..."
             helm upgrade --install "eshopping-${chart}" "./${chart}" \
                 --namespace "$NAMESPACE" \
+                --set persistence.storageClass=gp2 \
                 --create-namespace \
                 --wait --timeout 600s || log_warning "${chart} deployment may need more time"
         else

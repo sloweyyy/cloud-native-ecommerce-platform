@@ -2,12 +2,10 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-replicaCount: 1
-
 image:
   repository: docker.elastic.co/elasticsearch/elasticsearch
   pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion.
+  # The same version as in deploy/k8s. CI compares them.
   tag: "8.19.27"
 
 imagePullSecrets: []
@@ -26,48 +24,42 @@ serviceAccount:
 podAnnotations:
   sidecar.istio.io/inject: "true"
 
-podSecurityContext: {}
-  # fsGroup: 2000
+podSecurityContext:
+  # elasticsearch user in the official image
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
 
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
 
 service:
   type: ClusterIP
   port: 9200
 
-ingress:
-  enabled: false
-  className: ""
-  annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
-  hosts:
-    - host: chart-example.local
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-  tls: []
-  #  - secretName: chart-example-tls
-  #    hosts:
-  #      - chart-example.local
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+    ephemeral-storage: 200Mi
+  limits:
+    cpu: "2"
+    memory: 1536Mi
+    ephemeral-storage: 2Gi
 
-resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+# One volume with the data. "helm uninstall" keeps it. deploy/README.md explains how to delete it.
+persistence:
+  # false: each new pod starts without data.
+  enabled: true
+  size: 5Gi
+  # Empty: the default storage class of the cluster. EKS has no default since 1.30, use "gp2" there.
+  storageClass: ""
 
 nodeSelector: {}
 
@@ -80,9 +72,10 @@ env:
       # For local use only: no login and no TLS. Version 8 turns security on by default.
       - name: xpack.security.enabled
         value: false
-      - name: xpack.watcher.enabled
-        value: false
       - name: ES_JAVA_OPTS
         value: "-Xms512m -Xmx512m"
       - name: discovery.type
         value: single-node
+      # Single node: do not make indices read-only on a small disk.
+      - name: cluster.routing.allocation.disk.threshold_enabled
+        value: false

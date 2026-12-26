@@ -8,10 +8,11 @@
 #   3. kubeconform        strict schema validation of the rendered manifests
 #                         and of deploy/istio (Istio CRDs from the CRDs catalog)
 #   4. helm               `helm lint` + `helm template | kubeconform` per chart
-#   5. drift              deploy/k8s/base/gateway/ocelot.k8s.json must equal
+#   5. database charts    must start the same database as deploy/k8s
+#   6. drift              deploy/k8s/base/gateway/ocelot.k8s.json must equal
 #                         src/ApiGateways/Ocelot.ApiGateway/ocelot.k8s.json
 #
-# Requirements: kubectl (for `kubectl kustomize`), helm, kubeconform, yamllint.
+# Requirements: kubectl (for `kubectl kustomize`), helm, kubeconform, yamllint, python3 with PyYAML.
 # Usage: .github/scripts/validate-k8s-manifests.sh   (from any directory)
 set -euo pipefail
 
@@ -104,7 +105,10 @@ for chart in deploy/helm/*/; do
   done
 done
 
-section "5. gateway routing drift"
+section "5. database charts and manifests are the same"
+python3 .github/scripts/compare-helm-with-manifests.py || fail "a database chart differs from its manifest (change both)"
+
+section "6. gateway routing drift"
 if ! diff -u src/ApiGateways/Ocelot.ApiGateway/ocelot.k8s.json deploy/k8s/base/gateway/ocelot.k8s.json; then
   fail "deploy/k8s/base/gateway/ocelot.k8s.json differs from src/ApiGateways/Ocelot.ApiGateway/ocelot.k8s.json (copy the src/ file)"
 fi

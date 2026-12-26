@@ -51,7 +51,8 @@ The mediator's root-provider lifetime bug, Discount dropping its table on startu
 | Gap | Evidence |
 |---|---|
 | Backend coverage is below its minimum | About 39% of lines, minimum 60%. CI shows a warning and does not block on it |
-| The add-ons and Helm charts are less strict than the manifests | <Src path="deploy/k8s/addons" tree /> is not checked with kube-score. The Helm charts have no field for the volumes that a read-only root file system needs |
+| The add-ons and some Helm charts are less strict than the manifests | <Src path="deploy/k8s/addons" tree /> is not checked with kube-score. The Helm charts of the services and tools have no field for the volumes that a read-only root file system needs. The six database charts equal the manifests |
+| Terraform clusters cannot create volumes for the Helm databases | <Src path="deploy/terraform/modules/eks/main.tf" /> has no EBS CSI driver and no permission for it |
 | The Terraform plan cannot run on PRs | The repository has no AWS credentials for the `plan` job, so the job fails |
 | Security scans and CD smoke test never block | `exit-code: 0`, `fail-build: false`, smoke test exits 0 when the LB is not ready |
 | Two IaC paths that disagree | Terraform provisions managed data stores; CD deploys in-cluster databases with Helm; resource names differ |

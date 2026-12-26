@@ -96,7 +96,7 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
-  # Databases and tools in the Kubernetes manifests.
+  # Databases and tools in the Kubernetes manifests and Helm charts.
   # These PRs do not merge automatically, see dependabot-auto-merge.yml.
   # Dependabot cannot follow the SQL Server tag, because the name of the update
   # (CU28-GDR1) is not a version number for it. Update that one by hand.
@@ -105,6 +105,15 @@ updates:
       - "/deploy/k8s/base/*"
       - "/deploy/k8s/components/*"
       - "/deploy/k8s/addons/*"
+      # These charts have the same versions. CI fails when a database chart differs.
+      - "/deploy/helm/basketdb"
+      - "/deploy/helm/catalogdb"
+      - "/deploy/helm/discountdb"
+      - "/deploy/helm/elasticsearch"
+      - "/deploy/helm/kibana"
+      - "/deploy/helm/localstack"
+      - "/deploy/helm/orderdb"
+      - "/deploy/helm/rabbitmq"
     schedule:
       interval: "weekly"
       day: "monday"

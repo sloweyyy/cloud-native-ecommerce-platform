@@ -8,12 +8,12 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 5672
+      targetPort: amqp
       protocol: TCP
-      name: amqp
+      name: tcp-amqp
     - port: 15672
-      targetPort: 15672
+      targetPort: management
       protocol: TCP
-      name: management
+      name: http-management
   selector:
     {{- include "rabbitmq.selectorLabels" . | nindent 4 }}

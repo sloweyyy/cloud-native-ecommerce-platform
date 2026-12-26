@@ -66,6 +66,10 @@ Path filtering keeps PRs fast. A frontend-only change skips the .NET build, and 
 
 `kubernetes-validation` keeps the kubeconform schemas in a cache and retries failed schema downloads. A real validation error still fails at once.
 
+It also fails when a database chart and its manifest differ, for example in the image version: change both.
+
+<Src path=".github/workflows/helm-data.yml" /> runs on PRs that change one of the six database charts. For each chart it writes data in a kind cluster, then changes the pod with `helm upgrade`, deletes the pod, and uninstalls and installs the chart, and reads the data after each step.
+
 ## Dependabot policy
 
 <Src path=".github/dependabot.yml" /> covers five ecosystems every Monday at 06:00. The rationale is written up in <Src path="docs/dependency-management.md" />.
@@ -75,7 +79,7 @@ Path filtering keeps PRs fast. A frontend-only change skips the .NET build, and 
 | NuGet | `/` (central `Directory.Packages.props`) | `dotnet-minor-and-patch` | semver-major |
 | npm | `/frontend/web` | `minor-and-patch` | `nx`, `@nx/*`, `@nrwl/*`, semver-major |
 | Docker | `/src/Services/*/*.API`, `/src/ApiGateways/*` | `docker-images` | semver-major |
-| Docker | `/deploy/k8s/base/*`, `/deploy/k8s/components/*`, `/deploy/k8s/addons/*` | `platform-images` | semver-major, minor of `mongo` and `redis` |
+| Docker | `/deploy/k8s/base/*`, `/deploy/k8s/components/*`, `/deploy/k8s/addons/*`, the database and tool charts in `/deploy/helm` | `platform-images` | semver-major, minor of `mongo` and `redis` |
 | Docker Compose | `/` (exact versions only) | `compose-images` | semver-major |
 | GitHub Actions | `/` | `github-actions` | |
 
