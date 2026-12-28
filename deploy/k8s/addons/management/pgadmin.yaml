@@ -42,7 +42,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: pgadmin
-          image: dpage/pgadmin4:8.12
+          image: dpage/pgadmin4:8.14
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
